@@ -1,0 +1,27 @@
+import { defineConfig } from 'vitest/config';
+import solid from '@solidjs/vite-plugin';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  plugins: [
+    solid(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      manifest: {
+        name: 'Bhinzi',
+        short_name: 'Bhinzi',
+        description: 'Log coffee beans and brews',
+        display: 'standalone',
+        theme_color: '#3b2a20',
+        background_color: '#f6f1ea',
+        icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+      },
+    }),
+  ],
+  // Tauri dev server expectations
+  clearScreen: false,
+  server: { port: 1420, strictPort: true },
+  // Unit tests run the client build of Solid (the default in Node is the server build).
+  ssr: { resolve: { conditions: ['browser', 'development'] } },
+  test: { environment: 'node', server: { deps: { inline: [/solid-js/, /@solidjs\//] } } },
+});

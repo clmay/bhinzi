@@ -1,0 +1,217 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { all, canUndo, create, get, purge, resetDb, restore, revisionsOf, rollback, softDelete, undo, update } from './db/store';
+import type { Step, Values } from './db/types';
+import { uuidv7 } from './db/uuid';
+import {
+  adjustDialIn,
+  applyOverrides,
+  brewWater,
+  currentDialIn,
+  diffValues,
+  kettleWater,
+  pickStage,
+  remaining,
+  scaleValues,
+  warnings,
+} from './domain';
+
+// AeroPress inverted, from the plan: Bloom → Steep → Press → Dilute.
+const steps: Step[] = [
+  { name: 'Bloom', instructions: 'stir', kettle: true, postBrew: false },
+  { name: 'Steep', instructions: 'stir, attach cap', kettle: true, postBrew: false },
+  { name: 'Press', instructions: 'flip', kettle: false, postBrew: false },
+  { name: 'Dilute', instructions: '', kettle: true, postBrew: true },
+];
+const values: Values = {
+  dose: 18,
+  temp: 93,
+  grind: 14,
+  filter: 'Paper',
+  steps: [
+    { water: 40, duration: 30 },
+    { water: 120, duration: 60 },
+    { water: null, duration: 30 },
+    { water: 120, duration: null },
+  ],
+};
+
+beforeEach(resetDb);
+
+describe('uuidv7', () => {
+  it('is time-ordered and unique', () => {
+    const ids = Array.from({ length: 5000 }, () => uuidv7());
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual(ids);
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+});
+
+describe('scaling', () => {
+  it('bigger batch scales coffee and all water, not times', () => {
+    const v = scaleValues(values, 27, 'batch');
+    expect(v.dose).toBe(27);
+    expect(v.steps.map((s) => s.water)).toEqual([60, 180, null, 180]);
+    expect(v.steps.map((s) => s.duration)).toEqual([30, 60, 30, null]);
+  });
+  it('stronger scales only coffee', () => {
+    const v = scaleValues(values, 27, 'strength');
+    expect(v.dose).toBe(27);
+    expect(v.steps).toEqual(values.steps);
+  });
+});
+
+describe('capacity', () => {
+  it('ignores everything after the brewer is emptied', () => {
+    expect(brewWater(steps, values)).toBe(160);
+    expect(kettleWater(steps, values)).toBe(160);
+  });
+  it('warns about brewer, kettle and grind range', () => {
+    const eq = (over: object) =>
+      create('equipment', {
+        type: 'brewer',
+        make: '',
+        model: '',
+        purchaseDate: '',
+        filterTypes: [],
+        maxCapacity: null,
+        grindMin: null,
+        grindMax: null,
+        ...over,
+      });
+    const gear = {
+      brewer: eq({ maxCapacity: 150 }),
+      kettle: eq({ type: 'kettle', maxCapacity: 100 }),
+      grinder: eq({ type: 'grinder', grindMin: 0, grindMax: 10 }),
+    };
+    expect(warnings(steps, values, gear)).toHaveLength(3);
+    expect(warnings(steps, { ...values, grind: 5 }, { brewer: eq({ maxCapacity: 250 }) })).toHaveLength(0);
+  });
+});
+
+describe('freshness stages', () => {
+  const stages = [
+    { name: 'Degassing', fromDay: 2, toDay: 4, overrides: {} },
+    { name: 'Peak', fromDay: 5, toDay: 21, overrides: {} },
+    { name: 'Stale', fromDay: 36, toDay: null, overrides: {} },
+  ];
+  it('picks by days since roast', () => {
+    expect(pickStage(stages, 1)).toBe(null);
+    expect(pickStage(stages, 4)).toBe(0);
+    expect(pickStage(stages, 21)).toBe(1);
+    expect(pickStage(stages, 30)).toBe(null);
+    expect(pickStage(stages, 400)).toBe(2);
+    expect(pickStage(stages, null)).toBe(null);
+  });
+  it('stores only the values that differ', () => {
+    const changed = structuredClone(values);
+    changed.grind = 12;
+    changed.steps[1].duration = 90;
+    const o = diffValues(values, changed);
+    expect(o).toEqual({ grind: 12, steps: { 1: { duration: 90 } } });
+    expect(applyOverrides(values, o)).toEqual(changed);
+    expect(diffValues(values, values)).toEqual({});
+  });
+});
+
+describe('records', () => {
+  const roaster = () => create('roaster', { name: 'A', website: '', location: '' });
+
+  it('undo walks back through history; rollback restores a chosen change', () => {
+    const r = roaster();
+    update(get('roaster', r.id)!, { name: 'B' });
+    update(get('roaster', r.id)!, { name: 'C' });
+    const afterB = revisionsOf(r.id)[1];
+    update(get('roaster', r.id)!, { name: 'D' });
+
+    undo(r.id);
+    expect(get('roaster', r.id)!.name).toBe('C');
+    undo(r.id);
+    expect(get('roaster', r.id)!.name).toBe('B');
+    undo(r.id);
+    expect(get('roaster', r.id)!.name).toBe('A');
+    expect(canUndo(r.id)).toBe(false);
+
+    rollback(r.id, afterB.id);
+    expect(get('roaster', r.id)!.name).toBe('B');
+    // History is append-only: 1 create + 3 edits + 3 undos + 1 rollback.
+    expect(revisionsOf(r.id)).toHaveLength(8);
+    undo(r.id);
+    expect(get('roaster', r.id)!.name).toBe('A');
+  });
+
+  it('ignores saves that change nothing', () => {
+    const r = roaster();
+    update(get('roaster', r.id)!, { name: 'A' });
+    expect(revisionsOf(r.id)).toHaveLength(1);
+  });
+
+  it('soft-deletes, restores and purges', () => {
+    const r = roaster();
+    softDelete(r.id);
+    expect(all('roaster')).toHaveLength(0);
+    restore(r.id);
+    expect(all('roaster')).toHaveLength(1);
+    purge(r.id);
+    expect(get('roaster', r.id)).toBeUndefined();
+    expect(revisionsOf(r.id)).toHaveLength(0);
+  });
+});
+
+describe('beans and dial-ins', () => {
+  it('subtracts brewed doses, but not a retained one', () => {
+    const b = create('beans', { coffeeId: 'c', roastDate: '', purchaseDate: '', qty: 340, qtyUnit: 'g' });
+    const brew = (status: 'completed' | 'discarded', doseOutcome: 'retained' | 'discarded' | null) =>
+      create('brew', {
+        beansId: b.id,
+        methodId: 'm',
+        dialInId: 'd',
+        stageIndex: null,
+        scaleMode: null,
+        steps,
+        planned: values,
+        status,
+        doseOutcome,
+        startedAt: 0,
+        endedAt: 0,
+        actualDose: 18,
+        actual: [],
+      });
+    brew('completed', null);
+    brew('discarded', 'discarded');
+    brew('discarded', 'retained');
+    expect(remaining(b)).toBe(340 - 36);
+  });
+
+  it('an adjustment makes a new version and leaves the old one alone', () => {
+    const d1 = create('dialin', {
+      methodId: 'm',
+      coffeeId: 'c',
+      version: 1,
+      values,
+      stages: [{ name: 'Peak', fromDay: 5, toDay: 21, overrides: {} }],
+    });
+    const d2 = adjustDialIn(d1, null, { ...values, grind: 13 });
+    expect(d2.version).toBe(2);
+    expect(get('dialin', d1.id)!.values.grind).toBe(14);
+    const d3 = adjustDialIn(d2, 0, { ...values, grind: 13, temp: 90 });
+    expect(d3.values.grind).toBe(13);
+    expect(d3.stages[0].overrides).toEqual({ temp: 90 });
+    expect(currentDialIn('m', 'c')!.id).toBe(d3.id);
+  });
+});
+
+describe('reactive mirror', () => {
+  it('follows nested changes made by a save', () => {
+    const d = create('dialin', { methodId: 'm', coffeeId: 'c', version: 1, values, stages: [] });
+    const stage = { name: 'Peak', fromDay: 5, toDay: 21, overrides: { temp: 90 } };
+    update(get('dialin', d.id)!, { stages: [stage] });
+    expect(get('dialin', d.id)!.stages).toEqual([stage]);
+    update(get('dialin', d.id)!, { stages: [{ ...stage, overrides: {} }, stage] });
+    expect(get('dialin', d.id)!.stages).toHaveLength(2);
+    expect(get('dialin', d.id)!.stages[0].overrides).toEqual({});
+    update(get('dialin', d.id)!, { stages: [] });
+    expect(get('dialin', d.id)!.stages).toEqual([]);
+    // History keeps the earlier states intact.
+    expect(revisionsOf(d.id).map((r) => (r.prev as typeof d | null)?.stages.length)).toEqual([undefined, 0, 1, 2]);
+  });
+});
