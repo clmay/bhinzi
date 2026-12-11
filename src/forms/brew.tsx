@@ -13,6 +13,7 @@ import {
   pickStage,
   scaleValues,
   stageValues,
+  topUp,
 } from '../domain';
 import { platform } from '../platform';
 import { Icon } from '../ui/icons';
@@ -21,11 +22,12 @@ import { closeAllSheets, Sheet } from '../ui/overlay';
 import { openForm, registerForm } from './registry';
 import { RefField, Totals } from './shared';
 
-/** "Add 120 g → 160 g total" */
-export function waterTarget(v: Values, i: number): string {
+/** "Add 120 g → 160 g total", or for a top-up after the brew, "Top up to 280 g · about 154 g more" */
+export function waterTarget(steps: Step[], v: Values, i: number): string {
   const w = v.steps[i]?.water;
   if (w == null) return 'No water';
-  const total = v.steps.slice(0, i + 1).reduce((sum, s) => sum + (s.water ?? 0), 0);
+  if (steps[i]?.postBrew) return `Top up to ${fmt('water', w)} · about ${fmt('water', Math.round(topUp(steps, v, i) ?? 0))} more`;
+  const total = v.steps.slice(0, i + 1).reduce((sum, s, j) => sum + (steps[j]?.postBrew ? 0 : (s.water ?? 0)), 0);
   return total === w ? `Add ${fmt('water', w)}` : `Add ${fmt('water', w)} → ${fmt('water', total)} total`;
 }
 
@@ -40,7 +42,7 @@ export function Plan(props: { steps: Step[]; values: Values }) {
               <span class="muted">{fmtDuration(props.values.steps[i()]?.duration)}</span>
             </div>
             <span class="muted">
-              {waterTarget(props.values, i())}
+              {waterTarget(props.steps, props.values, i())}
               {s.instructions && ` · ${s.instructions}`}
             </span>
           </li>

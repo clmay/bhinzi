@@ -2,8 +2,8 @@
 import { useNavigate, useParams } from '@solidjs/router';
 import { For, Show } from 'solid-js';
 import { all, clone, create, get, update } from '../db/store';
-import type { Brew, Review } from '../db/types';
-import { actualDuration, coffeeSub, coffeeTitle, fmt, fmtDateTime, fmtDuration } from '../domain';
+import type { Brew, Review, Values } from '../db/types';
+import { actualDuration, brewWater, coffeeSub, coffeeTitle, estYield, finalRatio, fmt, fmtDateTime, fmtDuration, fmtRatio } from '../domain';
 import { openForm } from '../forms/registry';
 import { deleteRecord, openHistory, TrashedNotice } from '../forms/shared';
 import { openTagManager } from '../forms/records';
@@ -12,6 +12,20 @@ import { Empty, pull, Rows, Section, Stars, TagInput, TextField, useDraft } from
 import { toast } from '../ui/overlay';
 import { BrewRow, reviewOf } from './home';
 import { NotFound, Page } from './page';
+
+/** What was actually weighed, in the shape the estimates are worked out from. */
+const actualValues = (b: Brew): Values => ({
+  ...b.planned,
+  dose: b.actualDose,
+  steps: b.actual.map((a) => ({ water: a.water, duration: null })),
+});
+
+/** Estimated yield and ratios for one side of the comparison; dashes until there is water to go on. */
+function estimates(b: Brew, v: Values): [string, string, string] {
+  const water = brewWater(b.steps, v);
+  if (!water || v.dose <= 0) return ['—', '—', '—'];
+  return [fmt('water', Math.round(estYield(b.steps, v))), fmtRatio(water / v.dose), fmtRatio(finalRatio(b.steps, v))];
+}
 
 export function Brews() {
   return (
@@ -165,7 +179,7 @@ export function BrewDetail() {
                           <th colspan="3">{s.name || 'Step'}</th>
                         </tr>
                         <tr>
-                          <th>Water</th>
+                          <th>{s.postBrew ? 'Topped up to' : 'Water'}</th>
                           <td>{fmt('water', b().planned.steps[i()]?.water)}</td>
                           <td>{fmt('water', b().actual[i()]?.water)}</td>
                         </tr>
@@ -175,6 +189,18 @@ export function BrewDetail() {
                           <td>{fmtDuration(actualDuration(b(), i()))}</td>
                         </tr>
                       </>
+                    )}
+                  </For>
+                  <tr class="group">
+                    <th colspan="3">Estimates</th>
+                  </tr>
+                  <For each={['Yield', 'Brew ratio', 'Final ratio']}>
+                    {(label, i) => (
+                      <tr>
+                        <th>{label}</th>
+                        <td>{estimates(b(), b().planned)[i()]}</td>
+                        <td>{estimates(b(), actualValues(b()))[i()]}</td>
+                      </tr>
                     )}
                   </For>
                 </tbody>

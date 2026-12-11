@@ -6,6 +6,10 @@ import { all, canUndo, get, restore, revisionsOf, rollback, softDelete, stateBef
 import type { AnyRec, EquipmentType, Revision, Step, Table, Values } from '../db/types';
 import {
   brewWater,
+  estYield,
+  finalRatio,
+  fmtRatio,
+  topUp,
   coffeeSub,
   coffeeTitle,
   daysSinceRoast,
@@ -391,6 +395,12 @@ export function CoreValues(props: { values: Values; set: SetValues; gear: Gear }
   );
 }
 
+/** Under a top-up's total: what that means in water to add. */
+export function topUpHint(steps: Step[], v: Values, i: number): string | undefined {
+  const add = topUp(steps, v, i);
+  return add === null ? undefined : `About ${fmt('water', Math.round(add))} more, on an estimated ${fmt('water', Math.round(estYield(steps, v)))} from the brewer`;
+}
+
 export function Totals(props: { steps: Step[]; values: Values; gear: Gear }) {
   return (
     <>
@@ -406,6 +416,18 @@ export function Totals(props: { steps: Step[]; values: Values; gear: Gear }) {
         <div>
           <dt>Total time</dt>
           <dd>{fmtDuration(totalTime(props.steps, props.values))}</dd>
+        </div>
+        <div>
+          <dt>Est. yield</dt>
+          <dd>{fmt('water', Math.round(estYield(props.steps, props.values)))}</dd>
+        </div>
+        <div>
+          <dt>Brew ratio</dt>
+          <dd>{fmtRatio(props.values.dose > 0 ? brewWater(props.steps, props.values) / props.values.dose : null)}</dd>
+        </div>
+        <div>
+          <dt>Final ratio</dt>
+          <dd>{fmtRatio(finalRatio(props.steps, props.values))}</dd>
         </div>
       </dl>
       <For each={warnings(props.steps, props.values, props.gear)}>{(w) => <Notice>{w}</Notice>}</For>
@@ -428,9 +450,10 @@ export function StepValuesFields(props: { steps: Step[]; values: Values; set: Se
           </div>
           <div class="grid2">
             <NumField
-              label={step.kettle ? 'Water (kettle)' : 'Water'}
+              label={step.postBrew ? 'Top up to' : step.kettle ? 'Water (kettle)' : 'Water'}
               kind="water"
               placeholder="None"
+              hint={topUpHint(props.steps, props.values, i())}
               value={props.values.steps[i()]?.water ?? null}
               onChange={(v) => props.set((d) => void (d.steps[i()].water = v))}
             />

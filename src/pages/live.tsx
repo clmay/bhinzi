@@ -234,7 +234,7 @@ function Live(props: { brew: Brew }) {
               <span class="eyebrow">First step</span>
               <strong>{step().name || 'Step'}</strong>
               <span>
-                {waterTarget(props.brew.planned, 0)}
+                {waterTarget(props.brew.steps, props.brew.planned, 0)}
                 {plan().duration != null && ` · ${fmtDuration(plan().duration)}`}
               </span>
             </div>
@@ -243,7 +243,7 @@ function Live(props: { brew: Brew }) {
       >
         <main class="live-main">
           <h1>{step().name || 'Step'}</h1>
-          <p class="live-target">{waterTarget(props.brew.planned, idx())}</p>
+          <p class="live-target">{waterTarget(props.brew.steps, props.brew.planned, idx())}</p>
           <Show when={step().instructions}>
             <p class="live-instructions">{step().instructions}</p>
           </Show>
@@ -276,7 +276,7 @@ function Live(props: { brew: Brew }) {
 
           <Show when={plan().water !== null}>
             <NumField
-              label="Water you actually added"
+              label={step().postBrew ? 'Total actually in the cup' : 'Water you actually added'}
               kind="water"
               value={water()}
               onChange={(v) => setTyped({ step: idx(), water: v })}
@@ -288,7 +288,7 @@ function Live(props: { brew: Brew }) {
             <Show when={nextStep()} fallback={<strong>Then enjoy!</strong>}>
               <strong>{nextStep().name || 'Step'}</strong>
               <span>
-                {waterTarget(props.brew.planned, idx() + 1)}
+                {waterTarget(props.brew.steps, props.brew.planned, idx() + 1)}
                 {props.brew.planned.steps[idx() + 1]?.duration != null &&
                   ` · ${fmtDuration(props.brew.planned.steps[idx() + 1].duration)}`}
               </span>

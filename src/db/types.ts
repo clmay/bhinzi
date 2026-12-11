@@ -89,13 +89,17 @@ export interface Step {
   instructions: string;
   /** Water comes from the kettle (counts toward kettle capacity). */
   kettle: boolean;
-  /** Happens after the brewer is emptied (outside totals and capacity warnings). */
+  /**
+   * Happens after the brewer is emptied (outside totals and capacity warnings). Its water is a
+   * top-up: the value is the total to reach in the cup, and the amount to add is worked out
+   * from the estimated yield.
+   */
   postBrew: boolean;
 }
 
 /** Free variables of one step. */
 export interface StepValues {
-  water: number | null; // grams added in this step
+  water: number | null; // grams added in this step; for a post-brew step, the total to reach in the cup
   duration: number | null; // seconds
 }
 

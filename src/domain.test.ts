@@ -9,6 +9,9 @@ import {
   currentDialIn,
   diffValues,
   dosesLeft,
+  estYield,
+  finalRatio,
+  fmtRatio,
   isLow,
   kettleWater,
   nextDose,
@@ -17,6 +20,7 @@ import {
   remaining,
   scaleValues,
   setPrefs,
+  topUp,
   warnings,
 } from './domain';
 
@@ -248,6 +252,24 @@ describe('beans left', () => {
     expect(remaining(b)).toBe(340);
     const fixed = update(b, { usedElsewhere: 51 });
     expect(remaining(fixed)).toBe(289);
+  });
+});
+
+describe('top-up after the brew', () => {
+  // WorkFlowy, Tanzania: 17 g, 160 g of brew water, "Dilute: cold water to 280g".
+  const v: Values = { ...values, dose: 17, steps: [{ water: 40, duration: 30 }, { water: 120, duration: 60 }, { water: null, duration: 30 }, { water: 280, duration: null }] };
+
+  it('works out the water to add from the estimated yield', () => {
+    expect(estYield(steps, v)).toBe(126); // "Est. yield: ~126g"
+    expect(topUp(steps, v, 3)).toBe(154);
+    expect(topUp(steps, v, 1)).toBeNull();
+    expect(fmtRatio(brewWater(steps, v) / v.dose)).toBe('1:9.4'); // "Est. brew ratio"
+    expect(fmtRatio(finalRatio(steps, v))).toBe('1:18.5'); // "Est. final ratio"
+  });
+
+  it('follows the dose: the Fading and Stale stages', () => {
+    expect([topUp(steps, { ...v, dose: 18 }, 3), fmtRatio(finalRatio(steps, { ...v, dose: 18 }))]).toEqual([156, '1:17.6']);
+    expect([topUp(steps, { ...v, dose: 19 }, 3), fmtRatio(finalRatio(steps, { ...v, dose: 19 }))]).toEqual([158, '1:16.7']);
   });
 });
 

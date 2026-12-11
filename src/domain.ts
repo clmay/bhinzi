@@ -313,6 +313,35 @@ export function brewWater(steps: Step[], v: Values): number {
   return v.steps.reduce((sum, s, i) => sum + (steps[i]?.postBrew ? 0 : (s.water ?? 0)), 0);
 }
 
+/** Grams of water the grounds hold on to, per gram of coffee. */
+export const RETAINED_PER_G = 2;
+
+/** Roughly what comes out of the brewer: the water that went in, less what the grounds keep. */
+export function estYield(steps: Step[], v: Values): number {
+  return Math.max(0, brewWater(steps, v) - v.dose * RETAINED_PER_G);
+}
+
+/**
+ * For a post-brew step: how much water takes the cup up to that step's total. Null if the
+ * step has no total. Starts from the estimated yield, or from the previous top-up's total.
+ */
+export function topUp(steps: Step[], v: Values, i: number): number | null {
+  const target = v.steps[i]?.water;
+  if (!steps[i]?.postBrew || target == null) return null;
+  let cup = estYield(steps, v);
+  for (let j = 0; j < i; j++) if (steps[j]?.postBrew && v.steps[j]?.water != null) cup = Math.max(cup, v.steps[j].water!);
+  return Math.max(0, target - cup);
+}
+
+/** All the water in the cup per gram of coffee: brew water plus every top-up. */
+export function finalRatio(steps: Step[], v: Values): number | null {
+  if (v.dose <= 0) return null;
+  const added = steps.reduce((sum, _s, i) => sum + (topUp(steps, v, i) ?? 0), 0);
+  return (brewWater(steps, v) + added) / v.dose;
+}
+
+export const fmtRatio = (r: number | null): string => (r === null || !Number.isFinite(r) ? '—' : `1:${Math.round(r * 10) / 10}`);
+
 export function kettleWater(steps: Step[], v: Values): number {
   return v.steps.reduce(
     (sum, s, i) => sum + (steps[i]?.postBrew || !steps[i]?.kettle ? 0 : (s.water ?? 0)),

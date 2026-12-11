@@ -20,7 +20,7 @@ import { Icon } from '../ui/icons';
 import { Check, Notice, NumField, Row, Rows, Section, TextField, useDraft } from '../ui/kit';
 import { Sheet, toast } from '../ui/overlay';
 import { openForm, registerForm } from './registry';
-import { CoreValues, RecordActions, RefField, type SetValues, Totals, TrashedNotice, ValuesForm } from './shared';
+import { CoreValues, RecordActions, RefField, type SetValues, topUpHint, Totals, TrashedNotice, ValuesForm } from './shared';
 
 type MethodDraft = Omit<Method, keyof Base>;
 
@@ -175,9 +175,10 @@ registerForm('method', (props) => {
                 />
                 <div class="grid2">
                   <NumField
-                    label="Water to add"
+                    label={step.postBrew ? 'Top up to' : 'Water to add'}
                     kind="water"
                     placeholder="None"
+                    hint={topUpHint(d.steps, d.values, i())}
                     value={d.values.steps[i()]?.water ?? null}
                     onChange={(v) => setValues((x) => void (x.steps[i()].water = v))}
                   />
