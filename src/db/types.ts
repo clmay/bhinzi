@@ -198,13 +198,19 @@ export type AnyRec =
 
 export type RecOf<T extends Table> = Extract<AnyRec, { table: T }>;
 
-/** Append-only. Holds the record's state before the change (null = created). */
+/**
+ * One per change, append-only: a snapshot of the whole record as it stood right after the
+ * change, and which snapshot the change was made on top of. A record's current state is its
+ * newest snapshot. Two devices changing the same record give two snapshots with one parent.
+ */
 export interface Revision {
-  id: string; // UUIDv7: orders revisions consistently across devices
+  id: string; // UUIDv7: orders revisions by time across devices
   recordId: string;
   table: Table;
   kind: 'edit' | 'undo' | 'rollback';
+  /** The revision this change was made on top of; null = the record was created. */
+  parent: string | null;
   undoes: string | null;
-  prev: AnyRec | null;
+  state: AnyRec;
   at: number;
 }

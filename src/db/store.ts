@@ -4,9 +4,9 @@ import type { AnyRec, Base, RecOf, Revision, Table } from './types';
 import { uuidv7 } from './uuid';
 
 // The UI reads and writes only this local database. Every change also appends
-// a revision (the record's previous state); undo and rollback are themselves
-// new changes, so history is never rewritten and a future sync layer can ship
-// records and revisions as plain rows.
+// a revision (a snapshot of the record after the change); undo and rollback are
+// themselves new changes, so history is never rewritten and a future sync layer
+// can ship records and revisions as plain rows.
 
 interface State {
   ready: boolean;
@@ -19,6 +19,12 @@ const [state, setState] = createStore<State>({ ready: false, records: {}, revisi
 // Plain source of truth for write logic. Solid stages store writes, so a write
 // must never depend on reading the mirror back.
 const raw = new Map<string, AnyRec>();
+/** Each record's newest revision: the one the next change is made on top of. */
+const heads = new Map<string, string>();
+function findHeads(revisions: Revision[]) {
+  heads.clear();
+  for (const r of revisions) if (r.id > (heads.get(r.recordId) ?? '')) heads.set(r.recordId, r.id);
+}
 let persistence: Persistence = memoryPersistence();
 
 /**
@@ -34,12 +40,48 @@ export async function initDb(p: Persistence) {
   const data = await p.load();
   raw.clear();
   for (const r of data.records) raw.set(r.id, r);
-  const revisions = data.revisions.sort((a, b) => (a.id < b.id ? -1 : 1));
+  const old = new Set(data.revisions.filter((r) => 'prev' in r).map((r) => r.id));
+  const revisions = upgradeRevisions(data.records, data.revisions).sort((a, b) => (a.id < b.id ? -1 : 1));
+  if (old.size) {
+    // Store the upgraded rows, and drop the ones that couldn't be upgraded so they aren't retried on every start.
+    const upgraded = revisions.filter((r) => old.has(r.id));
+    if (upgraded.length) await p.batch({ clear: false, records: [], revisions: upgraded });
+    for (const r of upgraded) old.delete(r.id);
+    for (const id of old) p.del('revisions', id);
+  }
+  findHeads(revisions);
   setState((s) => {
     s.records = Object.fromEntries(data.records.map((r) => [r.id, clone(r)]));
     s.revisions = revisions;
     s.ready = true;
   });
+}
+
+/**
+ * Revisions used to hold the record as it was *before* a change. Rewrites those as snapshots
+ * of the record after the change, each pointing at the one before it. Anything else passes through.
+ */
+export function upgradeRevisions(records: AnyRec[], revisions: Revision[]): Revision[] {
+  type Old = Omit<Revision, 'parent' | 'state'> & { prev: AnyRec | null };
+  const isOld = (r: Old | Revision): r is Old => 'prev' in r;
+  if (!revisions.some(isOld)) return revisions;
+  const current = new Map(records.map((r) => [r.id, r]));
+  const lines = new Map<string, (Old | Revision)[]>();
+  for (const r of revisions as (Old | Revision)[]) lines.set(r.recordId, [...(lines.get(r.recordId) ?? []), r]);
+  const out: Revision[] = [];
+  for (const line of lines.values()) {
+    line.sort((a, b) => (a.id < b.id ? -1 : 1));
+    line.forEach((row, i) => {
+      // Rows already in the new shape hold their own snapshot: never rebuild it.
+      if (!isOld(row)) return void out.push(row);
+      const { prev: _prev, ...r } = row;
+      const next = line[i + 1];
+      // What this change left behind is what the next one started from; for the newest, the record as it is now.
+      const state = next ? (isOld(next) ? (next.prev ?? current.get(r.recordId)) : undefined) : current.get(r.recordId);
+      if (state) out.push({ ...r, parent: line[i - 1]?.id ?? null, state });
+    });
+  }
+  return out;
 }
 
 export function get<T extends Table>(table: T, id: string | null | undefined): RecOf<T> | undefined {
@@ -88,8 +130,18 @@ function write(next: AnyRec, kind: Revision['kind'] = 'edit', undoes: string | n
   const prev = raw.get(next.id) ?? null;
   const rec: AnyRec = { ...clone(next), updatedAt: now };
   if (prev && same(prev, rec)) return prev;
-  const rev: Revision = { id: uuidv7(now), recordId: rec.id, table: rec.table, kind, undoes, prev, at: now };
+  const rev: Revision = {
+    id: uuidv7(now),
+    recordId: rec.id,
+    table: rec.table,
+    kind,
+    parent: heads.get(rec.id) ?? null,
+    undoes,
+    state: clone(rec),
+    at: now,
+  };
   raw.set(rec.id, rec);
+  heads.set(rec.id, rev.id);
   // flush: callers (event handlers) see the change as soon as this returns.
   flush(() =>
     setState((s) => {
@@ -137,6 +189,7 @@ export function restore(id: string) {
 export function purge(id: string) {
   const revs = state.revisions.filter((r) => r.recordId === id).map((r) => r.id);
   raw.delete(id);
+  heads.delete(id);
   flush(() =>
     setState((s) => {
       delete s.records[id];
@@ -152,38 +205,37 @@ export function revisionsOf(id: string): Revision[] {
   return state.revisions.filter((r) => r.recordId === id);
 }
 
-/** The record as it was right after a revision was made. */
-export function stateAfter(rev: Revision): AnyRec | undefined {
-  const revs = revisionsOf(rev.recordId);
-  const next = revs[revs.findIndex((r) => r.id === rev.id) + 1];
-  return next ? (next.prev ?? undefined) : state.records[rev.recordId];
+/** The record as it was right before a revision's change (undefined for its creation). */
+export function stateBefore(rev: Revision): AnyRec | undefined {
+  return rev.parent ? state.revisions.find((r) => r.id === rev.parent)?.state : undefined;
 }
 
 /** The newest change that hasn't been undone yet (creation can't be undone). */
 function undoTarget(id: string): Revision | undefined {
   const revs = revisionsOf(id);
   const undone = new Set(revs.map((r) => r.undoes));
-  return revs.findLast((r) => r.kind !== 'undo' && !undone.has(r.id) && r.prev !== null);
+  return revs.findLast((r) => r.kind !== 'undo' && !undone.has(r.id) && !!stateBefore(r));
 }
 
 export const canUndo = (id: string) => !!undoTarget(id);
 
 export function undo(id: string) {
   const t = undoTarget(id);
-  if (t?.prev) write(clone(t.prev), 'undo', t.id);
+  const before = t && stateBefore(t);
+  if (before) write(clone(before), 'undo', t.id);
 }
 
-/** Restore the record to how it was right after change `revId`. */
+/** Make the record what it was in snapshot `revId` again. */
 export function rollback(id: string, revId: string) {
   const rev = revisionsOf(id).find((r) => r.id === revId);
-  const target = rev && stateAfter(rev);
-  if (target) write(clone(target), 'rollback');
+  if (rev) write(clone(rev.state), 'rollback');
 }
 
 /** Tests only. */
 export function resetDb() {
   persistence = memoryPersistence();
   raw.clear();
+  heads.clear();
   flush(() =>
     setState((s) => {
       s.ready = true;

@@ -2,7 +2,7 @@
 // need, the history/delete actions, and the brew-values editor.
 import type { JSX } from '@solidjs/web';
 import { For, Show } from 'solid-js';
-import { all, canUndo, get, restore, revisionsOf, rollback, softDelete, stateAfter, undo } from '../db/store';
+import { all, canUndo, get, restore, revisionsOf, rollback, softDelete, stateBefore, undo } from '../db/store';
 import type { AnyRec, EquipmentType, Revision, Step, Table, Values } from '../db/types';
 import {
   brewWater,
@@ -250,10 +250,10 @@ const fieldNames: Record<string, string> = {
 const words = (key: string) => fieldNames[key] ?? key.replace(/([A-Z])/g, ' $1').toLowerCase();
 
 function describe(rev: Revision): string {
-  const after = stateAfter(rev) as Record<string, unknown> | undefined;
-  const prev = rev.prev as Record<string, unknown> | null;
-  if (!prev) return 'Created';
-  if (!after) return 'Changed';
+  const after = rev.state as unknown as Record<string, unknown>;
+  const prev = stateBefore(rev) as Record<string, unknown> | undefined;
+  if (!rev.parent) return 'Created';
+  if (!prev) return 'Changed';
   if (prev.deletedAt === null && after.deletedAt !== null) return 'Deleted';
   if (prev.deletedAt !== null && after.deletedAt === null) return 'Restored';
   const verb = rev.kind === 'undo' ? 'Undid a change to' : rev.kind === 'rollback' ? 'Rolled back' : 'Changed';

@@ -7,12 +7,15 @@ export interface Persistence {
   load(): Promise<{ records: AnyRec[]; revisions: Revision[] }>;
   put(store: StoreName, value: AnyRec | Revision): void;
   del(store: StoreName, id: string): void;
+  /** Write many rows in one transaction; with `clear`, they replace everything stored. */
+  batch(data: { clear: boolean; records: AnyRec[]; revisions: Revision[] }): Promise<void>;
 }
 
 export const memoryPersistence = (): Persistence => ({
   load: async () => ({ records: [], revisions: [] }),
   put: () => {},
   del: () => {},
+  batch: async () => {},
 });
 
 const req = <T>(r: IDBRequest<T>) =>
@@ -77,5 +80,22 @@ export async function idbPersistence(name = 'bhinzi'): Promise<Persistence> {
     },
     put: (store, value) => journal(store, value.id, JSON.stringify(value), (s) => s.put(value)),
     del: (store, id) => journal(store, id, '', (s) => s.delete(id)),
+    batch({ clear, records, revisions }) {
+      // Writes still journalled belong to the data being replaced; they must not be replayed over it.
+      if (clear) for (const k of Object.keys(localStorage)) if (k.startsWith(WAL)) localStorage.removeItem(k);
+      const t = db.transaction(['records', 'revisions'], 'readwrite');
+      const rec = t.objectStore('records');
+      const rev = t.objectStore('revisions');
+      if (clear) {
+        rec.clear();
+        rev.clear();
+      }
+      for (const r of records) rec.put(r);
+      for (const r of revisions) rev.put(r);
+      return new Promise<void>((res, rej) => {
+        t.oncomplete = () => res();
+        t.onerror = t.onabort = () => rej(t.error);
+      });
+    },
   };
 }

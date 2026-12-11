@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { all, canUndo, create, get, purge, resetDb, restore, revisionsOf, rollback, softDelete, undo, update } from './db/store';
+import { all, canUndo, create, get, purge, resetDb, restore, revisionsOf, rollback, softDelete, undo, update, upgradeRevisions } from './db/store';
 import type { Step, Values } from './db/types';
 import { uuidv7 } from './db/uuid';
 import {
@@ -212,6 +212,16 @@ describe('reactive mirror', () => {
     update(get('dialin', d.id)!, { stages: [] });
     expect(get('dialin', d.id)!.stages).toEqual([]);
     // History keeps the earlier states intact.
-    expect(revisionsOf(d.id).map((r) => (r.prev as typeof d | null)?.stages.length)).toEqual([undefined, 0, 1, 2]);
+    expect(revisionsOf(d.id).map((r) => (r.state as typeof d).stages.length)).toEqual([0, 1, 2, 0]);
+  });
+});
+
+describe('revision upgrade', () => {
+  it('upgrades only the revisions still in the old shape, leaving snapshots as they are', () => {
+    const rec = (name: string) => ({ table: 'roaster', website: '', location: '', createdAt: 1, updatedAt: 1, deletedAt: null, id: 'r', name });
+    const row = { recordId: 'r', table: 'roaster', kind: 'edit', undoes: null, at: 1 };
+    const mixed = [{ ...row, id: '1', parent: null, state: rec('A') }, { ...row, id: '2', parent: '1', state: rec('B') }, { ...row, id: '3', prev: rec('B') }];
+    const out = upgradeRevisions([rec('C')] as never, mixed as never);
+    expect(out.map((r) => [(r.state as { name: string }).name, r.parent])).toEqual([['A', null], ['B', '1'], ['C', '2']]);
   });
 });
