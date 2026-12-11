@@ -806,6 +806,9 @@ button.row:active {
   background: var(--surface);
   box-shadow: var(--shadow-1);
 }
+.file-name {
+  overflow-wrap: anywhere;
+}
 .card.flush {
   padding: 4px 0;
 }
