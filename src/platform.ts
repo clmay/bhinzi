@@ -12,7 +12,11 @@ export interface Platform {
   /** Start the alarm (sound + vibration); it repeats until stopAlarm(). */
   startAlarm(): void;
   stopAlarm(): void;
+  /** Let the user keep `text` as a file. Resolves false if they backed out. */
+  saveFile(name: string, text: string): Promise<boolean>;
 }
+
+const inTauri = () => '__TAURI_INTERNALS__' in window;
 
 let audio: AudioContext | undefined;
 let alarmTimer: ReturnType<typeof setInterval> | undefined;
@@ -100,5 +104,26 @@ export const platform: Platform = {
     clearInterval(alarmTimer);
     alarmTimer = undefined;
     navigator.vibrate?.(0);
+  },
+
+  async saveFile(name, text) {
+    if (inTauri()) {
+      // A webview has no downloads: ask where to save, then write the file natively.
+      const { save } = await import('@tauri-apps/plugin-dialog');
+      const { writeTextFile } = await import('@tauri-apps/plugin-fs');
+      const path = await save({ defaultPath: name, filters: [{ name: 'Bhinzi backup', extensions: ['json'] }] });
+      if (!path) return false;
+      await writeTextFile(path, text);
+      return true;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return true;
   },
 };
