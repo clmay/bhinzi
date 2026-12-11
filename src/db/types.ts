@@ -54,7 +54,7 @@ export interface Tag extends Base {
 }
 
 export type WeightUnit = 'g' | 'oz';
-export type VolumeUnit = 'ml' | 'floz';
+export type VolumeUnit = 'ml' | 'l' | 'floz';
 export type TempUnit = 'C' | 'F';
 
 /** One bag. */
@@ -177,9 +177,13 @@ export interface Review extends Base {
 
 export interface Prefs extends Base {
   table: 'prefs';
-  weight: WeightUnit;
-  volume: VolumeUnit;
-  temp: TempUnit;
+  // One unit per kind of quantity: a bag can be sold in ounces while doses are weighed in grams.
+  bag: WeightUnit; // bag weight, what's left in a bag
+  dose: WeightUnit; // coffee dose
+  water: WeightUnit; // water added in a step, brew totals
+  kettle: VolumeUnit; // kettle capacity
+  brewer: VolumeUnit; // brewer capacity
+  temp: TempUnit; // water temperature
   lowStock: number | null; // grams
   lowStockUnit: WeightUnit;
 }

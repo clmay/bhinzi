@@ -195,11 +195,11 @@ function Live(props: { brew: Brew }) {
                 <Icon name="bean" size={22} />
                 <div>
                   <span>
-                    Weigh <strong>{fmt('weight', props.brew.planned.dose)}</strong> of coffee
+                    Weigh <strong>{fmt('dose', props.brew.planned.dose)}</strong> of coffee
                   </span>
                   <NumField
                     label="What you actually weighed"
-                    kind="weight"
+                    kind="dose"
                     value={dose() ?? props.brew.planned.dose}
                     onChange={setDose}
                   />
@@ -277,7 +277,7 @@ function Live(props: { brew: Brew }) {
           <Show when={plan().water !== null}>
             <NumField
               label="Water you actually added"
-              kind="weight"
+              kind="water"
               value={water()}
               onChange={(v) => setTyped({ step: idx(), water: v })}
             />

@@ -140,8 +140,8 @@ export function BrewDetail() {
                 <tbody>
                   <tr>
                     <th>Dose</th>
-                    <td>{fmt('weight', b().planned.dose)}</td>
-                    <td>{fmt('weight', b().actualDose)}</td>
+                    <td>{fmt('dose', b().planned.dose)}</td>
+                    <td>{fmt('dose', b().actualDose)}</td>
                   </tr>
                   <tr>
                     <th>Temperature</th>
@@ -166,8 +166,8 @@ export function BrewDetail() {
                         </tr>
                         <tr>
                           <th>Water</th>
-                          <td>{fmt('weight', b().planned.steps[i()]?.water)}</td>
-                          <td>{fmt('weight', b().actual[i()]?.water)}</td>
+                          <td>{fmt('water', b().planned.steps[i()]?.water)}</td>
+                          <td>{fmt('water', b().actual[i()]?.water)}</td>
                         </tr>
                         <tr>
                           <th>Time</th>

@@ -27,9 +27,11 @@ export { clone };
 export const G_PER_OZ = 28.349523125;
 export const ML_PER_FLOZ = 29.5735295625;
 
-export type UnitKind = 'weight' | 'volume' | 'temp';
+/** The kinds of quantity the app shows. Each has its own unit setting. */
+export type UnitKind = 'bag' | 'dose' | 'water' | 'kettle' | 'brewer' | 'temp';
+type Unit = WeightUnit | VolumeUnit | TempUnit;
 
-function localeDefaults(): Pick<Prefs, 'weight' | 'volume' | 'temp' | 'lowStockUnit'> {
+function localeDefaults(): Pick<Prefs, UnitKind | 'lowStockUnit'> {
   let region = '';
   try {
     region = new Intl.Locale(navigator.language).maximize().region ?? '';
@@ -37,16 +39,25 @@ function localeDefaults(): Pick<Prefs, 'weight' | 'volume' | 'temp' | 'lowStockU
     /* keep metric */
   }
   const imperial = ['US', 'LR', 'MM'].includes(region);
+  // Coffee is dosed in grams nearly everywhere, even where bags are sold by the ounce.
   return imperial
-    ? { weight: 'oz', volume: 'floz', temp: 'F', lowStockUnit: 'oz' }
-    : { weight: 'g', volume: 'ml', temp: 'C', lowStockUnit: 'g' };
+    ? { bag: 'oz', dose: 'g', water: 'g', kettle: 'floz', brewer: 'floz', temp: 'F', lowStockUnit: 'oz' }
+    : { bag: 'g', dose: 'g', water: 'g', kettle: 'l', brewer: 'ml', temp: 'C', lowStockUnit: 'g' };
 }
 
 const PREFS_ID = 'prefs';
 
 /** Stored prefs, or locale defaults until the user changes something. */
 export function prefs(): Omit<Prefs, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> {
-  return get('prefs', PREFS_ID) ?? { table: 'prefs', ...localeDefaults(), lowStock: null };
+  const stored = get('prefs', PREFS_ID) as (Prefs & { weight?: WeightUnit; volume?: Exclude<VolumeUnit, 'l'> }) | undefined;
+  // Prefs saved when there was one weight unit and one volume unit: bags and capacities keep
+  // the unit that was chosen then. Doses and water take the new default.
+  const earlier = {
+    ...(stored?.weight && { bag: stored.weight }),
+    ...(stored?.volume && { kettle: stored.volume, brewer: stored.volume }),
+  };
+  // Defaults fill in any unit the stored prefs don't have yet.
+  return { table: 'prefs', ...localeDefaults(), lowStock: null, ...earlier, ...stored };
 }
 
 export function setPrefs(patch: Partial<Prefs>) {
@@ -55,41 +66,44 @@ export function setPrefs(patch: Partial<Prefs>) {
   else create('prefs', { ...localeDefaults(), lowStock: null, ...patch }, PREFS_ID);
 }
 
-export const unitLabels: Record<WeightUnit | VolumeUnit | TempUnit, string> = {
+export const unitLabels: Record<Unit, string> = {
   g: 'g',
   oz: 'oz',
   ml: 'ml',
+  l: 'L',
   floz: 'fl oz',
   C: '°C',
   F: '°F',
 };
 
-export function unitOf(kind: UnitKind): WeightUnit | VolumeUnit | TempUnit {
+export function unitOf(kind: UnitKind): Unit {
   return prefs()[kind];
 }
 
-export function toDisplay(kind: UnitKind, v: number, unit = unitOf(kind)): number {
+export function toDisplay(kind: UnitKind, v: number, unit: Unit = unitOf(kind)): number {
   if (unit === 'oz') return v / G_PER_OZ;
   if (unit === 'floz') return v / ML_PER_FLOZ;
+  if (unit === 'l') return v / 1000;
   if (unit === 'F') return (v * 9) / 5 + 32;
   return v;
 }
 
-export function fromDisplay(kind: UnitKind, v: number, unit = unitOf(kind)): number {
+export function fromDisplay(kind: UnitKind, v: number, unit: Unit = unitOf(kind)): number {
   if (unit === 'oz') return v * G_PER_OZ;
   if (unit === 'floz') return v * ML_PER_FLOZ;
+  if (unit === 'l') return v * 1000;
   if (unit === 'F') return ((v - 32) * 5) / 9;
   return v;
 }
 
-const decimals: Record<string, number> = { g: 1, oz: 2, ml: 0, floz: 1, C: 1, F: 0 };
+const decimals: Record<string, number> = { g: 1, oz: 2, ml: 0, l: 2, floz: 1, C: 1, F: 0 };
 
 export function round(v: number, unit: string): number {
   const f = 10 ** (decimals[unit] ?? 1);
   return Math.round(v * f) / f;
 }
 
-export function fmt(kind: UnitKind, v: number | null | undefined, unit = unitOf(kind)): string {
+export function fmt(kind: UnitKind, v: number | null | undefined, unit: Unit = unitOf(kind)): string {
   if (v === null || v === undefined) return '—';
   return `${round(toDisplay(kind, v, unit), unit)} ${unitLabels[unit]}`;
 }
@@ -304,9 +318,9 @@ export function warnings(steps: Step[], v: Values, gear: Gear): string[] {
   const bc = gear.brewer?.maxCapacity;
   const kc = gear.kettle?.maxCapacity;
   if (bc != null && bw > bc)
-    out.push(`${fmt('weight', bw)} of water is more than the brewer holds (${fmt('volume', bc)}).`);
+    out.push(`${fmt('water', bw)} of water is more than the brewer holds (${fmt('brewer', bc)}).`);
   if (kc != null && kw > kc)
-    out.push(`${fmt('weight', kw)} of kettle water is more than the kettle holds (${fmt('volume', kc)}).`);
+    out.push(`${fmt('water', kw)} of kettle water is more than the kettle holds (${fmt('kettle', kc)}).`);
   const g = gear.grinder;
   if (v.grind !== null && g && ((g.grindMin !== null && v.grind < g.grindMin) || (g.grindMax !== null && v.grind > g.grindMax)))
     out.push(`Grind setting ${v.grind} is outside the grinder's range (${g.grindMin ?? '…'}–${g.grindMax ?? '…'}).`);

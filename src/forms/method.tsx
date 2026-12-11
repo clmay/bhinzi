@@ -176,7 +176,7 @@ registerForm('method', (props) => {
                 <div class="grid2">
                   <NumField
                     label="Water to add"
-                    kind="weight"
+                    kind="water"
                     placeholder="None"
                     value={d.values.steps[i()]?.water ?? null}
                     onChange={(v) => setValues((x) => void (x.steps[i()].water = v))}

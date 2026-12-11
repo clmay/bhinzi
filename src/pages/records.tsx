@@ -87,7 +87,7 @@ function EquipmentGroup(props: { type: EquipmentType; label: string; plural: str
               e.type === 'grinder' && (e.grindMin !== null || e.grindMax !== null)
                 ? `Settings ${e.grindMin ?? '…'}–${e.grindMax ?? '…'}`
                 : e.maxCapacity !== null && (e.type === 'brewer' || e.type === 'kettle')
-                  ? `Holds ${fmt('volume', e.maxCapacity)}${e.filterTypes.length ? ` · ${e.filterTypes.join(', ')}` : ''}`
+                  ? `Holds ${fmt(e.type === 'kettle' ? 'kettle' : 'brewer', e.maxCapacity)}${e.filterTypes.length ? ` · ${e.filterTypes.join(', ')}` : ''}`
                   : e.filterTypes.join(', ')
             }
             onClick={() => openForm('equipment', { id: e.id })}
@@ -114,7 +114,7 @@ export const BeansPage = () => (
           badgeTone="warn"
           sub={[
             get('roaster', get('coffee', b.coffeeId)?.roasterId)?.name,
-            `${fmt('weight', remaining(b), b.qtyUnit)} of ${fmt('weight', b.qty, b.qtyUnit)} left`,
+            `${fmt('bag', remaining(b), b.qtyUnit)} of ${fmt('bag', b.qty, b.qtyUnit)} left`,
             daysSinceRoast(b) === null ? null : `day ${daysSinceRoast(b)}`,
           ]
             .filter(Boolean)

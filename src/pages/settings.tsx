@@ -1,7 +1,7 @@
 import { For, Show } from 'solid-js';
 import { deleted, purge, restore } from '../db/store';
 import type { AnyRec, Prefs } from '../db/types';
-import { fmtDateTime, prefs, recordLabel, setPrefs, tableNames, tagKinds } from '../domain';
+import { fmtDateTime, prefs, recordLabel, setPrefs, tableNames, tagKinds, type UnitKind } from '../domain';
 import { Icon } from '../ui/icons';
 import { Choice, Empty, NumField, Row, Rows, Section } from '../ui/kit';
 import { confirmDialog, toast } from '../ui/overlay';
@@ -11,38 +11,42 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** What kind of thing a record is, e.g. "Beans" or "Tasting note". */
 const kindName = (r: AnyRec) => (r.table === 'tag' ? capital(tagKinds[r.kind].one) : tableNames[r.table]);
 
+const weightUnits = [
+  { value: 'g', label: 'Grams' },
+  { value: 'oz', label: 'Ounces' },
+];
+const volumeUnits = [
+  { value: 'ml', label: 'Millilitres' },
+  { value: 'l', label: 'Litres' },
+  { value: 'floz', label: 'Fluid ounces' },
+];
+const tempUnits = [
+  { value: 'C', label: 'Celsius' },
+  { value: 'F', label: 'Fahrenheit' },
+];
+
+function UnitChoice(props: { kind: UnitKind; label: string; options: { value: string; label: string }[] }) {
+  return (
+    <Choice
+      label={props.label}
+      value={prefs()[props.kind]}
+      options={props.options}
+      onChange={(v) => v && setPrefs({ [props.kind]: v } as Partial<Prefs>)}
+    />
+  );
+}
 export function Settings() {
   return (
     <Page title="Settings">
       <Section title="Units">
         <div class="card">
-          <Choice
-            label="Weight"
-            value={prefs().weight}
-            options={[
-              { value: 'g', label: 'Grams' },
-              { value: 'oz', label: 'Ounces' },
-            ]}
-            onChange={(v) => v && setPrefs({ weight: v as Prefs['weight'] })}
-          />
-          <Choice
-            label="Volume"
-            value={prefs().volume}
-            options={[
-              { value: 'ml', label: 'Millilitres' },
-              { value: 'floz', label: 'Fluid ounces' },
-            ]}
-            onChange={(v) => v && setPrefs({ volume: v as Prefs['volume'] })}
-          />
-          <Choice
-            label="Temperature"
-            value={prefs().temp}
-            options={[
-              { value: 'C', label: 'Celsius' },
-              { value: 'F', label: 'Fahrenheit' },
-            ]}
-            onChange={(v) => v && setPrefs({ temp: v as Prefs['temp'] })}
-          />
+          <p class="field-hint">Each kind of measurement has its own unit, so a bag can be in ounces while a dose is in grams.</p>
+          <UnitChoice kind="bag" label="Bag of beans" options={weightUnits} />
+          <UnitChoice kind="dose" label="Coffee dose" options={weightUnits} />
+          <UnitChoice kind="water" label="Brew water" options={weightUnits} />
+          <UnitChoice kind="kettle" label="Kettle capacity" options={volumeUnits} />
+          <UnitChoice kind="temp" label="Water temperature" options={tempUnits} />
+          <UnitChoice kind="brewer" label="Brewer capacity" options={volumeUnits} />
         </div>
       </Section>
 
@@ -51,7 +55,7 @@ export function Settings() {
           <div class="grid2 end">
             <NumField
               label="Warn me when beans run below"
-              kind="weight"
+              kind="bag"
               unit={prefs().lowStockUnit}
               placeholder="Off"
               value={prefs().lowStock}

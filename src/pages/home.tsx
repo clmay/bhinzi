@@ -57,7 +57,7 @@ function Bag(props: { beans: Beans }) {
         <span class="row-sub">{get('roaster', coffee()?.roasterId)?.name ?? 'No roaster'}</span>
         <Meter value={remaining(props.beans)} max={props.beans.qty} low={isLow(props.beans)} />
         <span class="bag-meta">
-          <span>{fmt('weight', remaining(props.beans), props.beans.qtyUnit)} left</span>
+          <span>{fmt('bag', remaining(props.beans), props.beans.qtyUnit)} left</span>
           <Show when={days() !== null}>
             <span>Day {days()}</span>
           </Show>

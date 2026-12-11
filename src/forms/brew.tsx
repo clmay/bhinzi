@@ -26,7 +26,7 @@ export function waterTarget(v: Values, i: number): string {
   const w = v.steps[i]?.water;
   if (w == null) return 'No water';
   const total = v.steps.slice(0, i + 1).reduce((sum, s) => sum + (s.water ?? 0), 0);
-  return total === w ? `Add ${fmt('weight', w)}` : `Add ${fmt('weight', w)} → ${fmt('weight', total)} total`;
+  return total === w ? `Add ${fmt('water', w)}` : `Add ${fmt('water', w)} → ${fmt('water', total)} total`;
 }
 
 export function Plan(props: { steps: Step[]; values: Values }) {
@@ -182,7 +182,7 @@ registerForm('brew', (props) => {
                 }}
               />
             </Show>
-            <NumField label="Coffee dose for this brew" kind="weight" value={dose() ?? base()!.dose} onChange={setDose} />
+            <NumField label="Coffee dose for this brew" kind="dose" value={dose() ?? base()!.dose} onChange={setDose} />
             <Show when={scaled()}>
               <Choice
                 label="Scale as"
@@ -205,7 +205,7 @@ registerForm('brew', (props) => {
             <dl class="stats">
               <div>
                 <dt>Coffee</dt>
-                <dd>{fmt('weight', planned()!.dose)}</dd>
+                <dd>{fmt('dose', planned()!.dose)}</dd>
               </div>
               <div>
                 <dt>Water</dt>

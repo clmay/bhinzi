@@ -10,8 +10,10 @@ import {
   diffValues,
   kettleWater,
   pickStage,
+  prefs,
   remaining,
   scaleValues,
+  setPrefs,
   warnings,
 } from './domain';
 
@@ -223,5 +225,15 @@ describe('revision upgrade', () => {
     const mixed = [{ ...row, id: '1', parent: null, state: rec('A') }, { ...row, id: '2', parent: '1', state: rec('B') }, { ...row, id: '3', prev: rec('B') }];
     const out = upgradeRevisions([rec('C')] as never, mixed as never);
     expect(out.map((r) => [(r.state as { name: string }).name, r.parent])).toEqual([['A', null], ['B', '1'], ['C', '2']]);
+  });
+});
+
+describe('prefs', () => {
+  it('keeps the units chosen before each quantity had its own', () => {
+    resetDb();
+    create('prefs', { weight: 'oz', volume: 'floz', temp: 'C', lowStock: null, lowStockUnit: 'g' } as never, 'prefs');
+    expect(prefs()).toMatchObject({ bag: 'oz', dose: 'g', water: 'g', kettle: 'floz', brewer: 'floz', temp: 'C' });
+    setPrefs({ bag: 'g' });
+    expect(prefs().bag).toBe('g');
   });
 });

@@ -79,7 +79,7 @@ const refs = {
           title: coffeeTitle(c),
           sub: [
             get('roaster', c?.roasterId)?.name,
-            `${fmt('weight', remaining(b), b.qtyUnit)} left`,
+            `${fmt('bag', remaining(b), b.qtyUnit)} left`,
             days === null ? null : `day ${days}`,
           ]
             .filter(Boolean)
@@ -241,8 +241,11 @@ const fieldNames: Record<string, string> = {
   lowStock: 'low-stock warning',
   lowStockUnit: 'low-stock unit',
   temp: 'temperature unit',
-  weight: 'weight unit',
-  volume: 'volume unit',
+  bag: 'bag unit',
+  dose: 'dose unit',
+  water: 'water unit',
+  kettle: 'kettle capacity unit',
+  brewer: 'brewer capacity unit',
   endedAt: 'end time',
   startedAt: 'start time',
   doseOutcome: 'what happened to the dose',
@@ -347,7 +350,7 @@ export function CoreValues(props: { values: Values; set: SetValues; gear: Gear }
       <div class="grid2">
         <NumField
           label="Coffee dose"
-          kind="weight"
+          kind="dose"
           value={props.values.dose}
           onChange={(v) => props.set((d) => void (d.dose = v ?? 0))}
         />
@@ -392,11 +395,11 @@ export function Totals(props: { steps: Step[]; values: Values; gear: Gear }) {
       <dl class="stats">
         <div>
           <dt>Brew water</dt>
-          <dd>{fmt('weight', brewWater(props.steps, props.values))}</dd>
+          <dd>{fmt('water', brewWater(props.steps, props.values))}</dd>
         </div>
         <div>
           <dt>From kettle</dt>
-          <dd>{fmt('weight', kettleWater(props.steps, props.values))}</dd>
+          <dd>{fmt('water', kettleWater(props.steps, props.values))}</dd>
         </div>
         <div>
           <dt>Total time</dt>
@@ -424,7 +427,7 @@ export function StepValuesFields(props: { steps: Step[]; values: Values; set: Se
           <div class="grid2">
             <NumField
               label={step.kettle ? 'Water (kettle)' : 'Water'}
-              kind="weight"
+              kind="water"
               placeholder="None"
               value={props.values.steps[i()]?.water ?? null}
               onChange={(v) => props.set((d) => void (d.steps[i()].water = v))}

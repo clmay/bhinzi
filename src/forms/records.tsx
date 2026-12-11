@@ -188,7 +188,7 @@ registerForm('beans', (props) => {
     const b = rec();
     return b
       ? clone(b)
-      : { coffeeId: props.preset?.coffeeId ?? '', roastDate: '', purchaseDate: '', qty: 0, qtyUnit: prefs().weight };
+      : { coffeeId: props.preset?.coffeeId ?? '', roastDate: '', purchaseDate: '', qty: 0, qtyUnit: prefs().bag };
   });
   const onSave = () => {
     const saved = props.id ? save(clone(d) as Beans) : create('beans', clone(d));
@@ -203,8 +203,8 @@ registerForm('beans', (props) => {
         {(b) => (
           <div class="card stock">
             <div class="stock-line">
-              <strong>{fmt('weight', remaining(b()), b().qtyUnit)}</strong>
-              <span class="muted">of {fmt('weight', b().qty, b().qtyUnit)} left</span>
+              <strong>{fmt('bag', remaining(b()), b().qtyUnit)}</strong>
+              <span class="muted">of {fmt('bag', b().qty, b().qtyUnit)} left</span>
               <Show when={isLow(b())}>
                 <span class="badge warn">Low</span>
               </Show>
@@ -239,7 +239,7 @@ registerForm('beans', (props) => {
       <div class="grid2 end">
         <NumField
           label="Bag weight"
-          kind="weight"
+          kind="bag"
           unit={d.qtyUnit}
           value={d.qty || null}
           onChange={(v) => set((x) => void (x.qty = v ?? 0))}
@@ -319,7 +319,7 @@ registerForm('equipment', (props) => {
       <Show when={d.type === 'brewer' || d.type === 'kettle'}>
         <NumField
           label="Max capacity"
-          kind="volume"
+          kind={d.type === 'kettle' ? 'kettle' : 'brewer'}
           hint={
             d.type === 'brewer'
               ? "You'll be warned before a brew needs more water than this holds."
