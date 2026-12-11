@@ -63,8 +63,10 @@ export interface Beans extends Base {
   coffeeId: string;
   roastDate: string;
   purchaseDate: string;
-  qty: number; // grams
+  qty: number; // grams, as bought
   qtyUnit: WeightUnit; // the unit it was entered in
+  /** Grams gone without a brew logged here: set by correcting what's left in the bag. */
+  usedElsewhere?: number;
 }
 
 export type EquipmentType = 'scale' | 'kettle' | 'grinder' | 'brewer';

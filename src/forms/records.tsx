@@ -9,10 +9,13 @@ import {
   fmt,
   isLow,
   prefs,
+  brewed,
   remaining,
+  round,
   tagKinds,
   tagsOf,
   tagUsage,
+  toDisplay,
 } from '../domain';
 import { Icon } from '../ui/icons';
 import {
@@ -190,6 +193,16 @@ registerForm('beans', (props) => {
       ? clone(b)
       : { coffeeId: props.preset?.coffeeId ?? '', roastDate: '', purchaseDate: '', qty: 0, qtyUnit: prefs().bag };
   });
+  // What's left is derived; correcting it records how much went unlogged.
+  const logged = () => (props.id ? brewed(props.id) : 0);
+  const left = () => Math.max(0, d.qty - logged() - (d.usedElsewhere ?? 0));
+  const setLeft = (v: number | null) =>
+    set((x) => {
+      const gone = v === null ? 0 : x.qty - logged() - Math.max(0, v);
+      // Rounding in the field's unit shouldn't leave a stray fraction of a gram: an amount too
+      // small to show in that unit (ounces round more coarsely than grams) counts as none.
+      x.usedElsewhere = round(toDisplay('bag', gone, x.qtyUnit), x.qtyUnit) === 0 ? 0 : gone;
+    });
   const onSave = () => {
     const saved = props.id ? save(clone(d) as Beans) : create('beans', clone(d));
     props.close();
@@ -253,6 +266,16 @@ registerForm('beans', (props) => {
           onChange={(v) => v && set((x) => void (x.qtyUnit = v))}
         />
       </div>
+      <Show when={d.qty > 0}>
+        <NumField
+          label="Left in the bag"
+          kind="bag"
+          unit={d.qtyUnit}
+          value={left()}
+          onChange={setLeft}
+          hint="Counts down as you brew. If some went unlogged, type what's really left."
+        />
+      </Show>
       <Show when={props.id}>
         <RecordActions id={props.id!} name="Beans" close={props.close} />
       </Show>

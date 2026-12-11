@@ -237,3 +237,13 @@ describe('prefs', () => {
     expect(prefs().bag).toBe('g');
   });
 });
+
+describe('beans left', () => {
+  it('takes off logged brews and the unlogged amount', () => {
+    resetDb();
+    const b = create('beans', { coffeeId: '', roastDate: '', purchaseDate: '', qty: 340, qtyUnit: 'g' });
+    expect(remaining(b)).toBe(340);
+    const fixed = update(b, { usedElsewhere: 51 });
+    expect(remaining(fixed)).toBe(289);
+  });
+});

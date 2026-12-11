@@ -193,12 +193,16 @@ export const tagNames = (ids: string[]): string[] =>
 
 // ---------- Beans ----------
 
-/** Grams left: bag weight minus the dose of every brew that used it up. */
-export function remaining(b: Beans): number {
-  const used = all('brew')
-    .filter((x) => x.beansId === b.id && !(x.status === 'discarded' && x.doseOutcome === 'retained'))
+/** Grams taken out of a bag by the brews logged against it. */
+export function brewed(beansId: string): number {
+  return all('brew')
+    .filter((x) => x.beansId === beansId && !(x.status === 'discarded' && x.doseOutcome === 'retained'))
     .reduce((sum, x) => sum + x.actualDose, 0);
-  return b.qty - used;
+}
+
+/** Grams left: bag weight, minus every logged brew, minus whatever went unlogged. */
+export function remaining(b: Beans): number {
+  return b.qty - brewed(b.id) - (b.usedElsewhere ?? 0);
 }
 
 export function isLow(b: Beans): boolean {
