@@ -209,10 +209,7 @@ export const TagsPage = () => (
   <Page title="Tags">
     <For each={['tasting', 'review'] as const}>
       {(kind) => (
-        <Section
-          title={tagKinds[kind].title}
-          action={<AddButton label={kind === 'tasting' ? 'Tasting note' : 'Review tag'} onClick={() => openForm('tag', { preset: { kind } })} />}
-        >
+        <Section title={tagKinds[kind].title}>
           <p class="field-hint">{tagKinds[kind].where}.</p>
           <TagList kind={kind} />
         </Section>

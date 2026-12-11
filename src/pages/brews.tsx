@@ -7,7 +7,6 @@ import type { Brew, Review, Values } from '../db/types';
 import { actualDuration, brewWater, coffeeSub, coffeeTitle, estYield, finalRatio, fmt, fmtDateTime, fmtDuration, fmtRatio } from '../domain';
 import { openForm } from '../forms/registry';
 import { deleteRecord, openHistory, TrashedNotice } from '../forms/shared';
-import { openTagManager } from '../forms/records';
 import { Icon } from '../ui/icons';
 import { Empty, pull, Rows, Section, Stars, TagInput, TextField, useDraft } from '../ui/kit';
 import { toast } from '../ui/overlay';
@@ -82,7 +81,6 @@ function ReviewCard(props: { brew: Brew }) {
         ids={d.tagIds}
         onAdd={(id) => set((x) => void x.tagIds.push(id))}
         onRemove={(id) => set((x) => pull(x.tagIds, id))}
-        onManage={() => openTagManager('review')}
       />
       <TextField label="Notes" multiline placeholder="How was it?" value={d.text} onInput={(v) => set((x) => void (x.text = v))} />
       <button type="button" class="btn primary block" disabled={!dirty() && !!review()} onClick={onSave}>

@@ -264,7 +264,6 @@ export function TagInput(props: {
   ids: string[];
   onAdd: (id: string) => void;
   onRemove: (id: string) => void;
-  onManage?: () => void;
 }) {
   const id = createUniqueId();
   const [q, setQ] = createSignal('');
@@ -345,11 +344,6 @@ export function TagInput(props: {
           </ul>
         </Show>
       </div>
-      <Show when={props.onManage}>
-        <button type="button" class="btn text sm start" onClick={() => props.onManage?.()}>
-          Rename or delete {info().title.toLowerCase()}
-        </button>
-      </Show>
     </Field>
   );
 }

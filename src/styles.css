@@ -646,6 +646,51 @@ input[type='date'].input::-webkit-datetime-edit {
   font-weight: 600;
 }
 
+/* Tags, managed in place */
+.tag-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tag-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 6px 8px 14px;
+}
+.tag-row + .tag-row {
+  border-top: 1px solid var(--line);
+}
+.tag-name {
+  width: 100%;
+  margin: -4px -8px 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.tag-name:hover {
+  background: var(--sunken);
+}
+.tag-name:focus {
+  outline: none;
+  background: var(--sunken);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.tag-row .row-sub.clash {
+  color: var(--danger);
+}
+.tag-new {
+  display: flex;
+  gap: 8px;
+}
+.tag-new .btn {
+  min-height: 48px;
+}
+
 /* Reference picker */
 .ref {
   display: flex;

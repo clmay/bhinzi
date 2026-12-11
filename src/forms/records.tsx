@@ -1,6 +1,6 @@
 // Forms for Roaster, Coffee, Beans, Equipment and Tag.
-import { For, Show } from 'solid-js';
-import { all, clone, create, get, save } from '../db/store';
+import { createSignal, For, Show } from 'solid-js';
+import { all, clone, create, get, save, update } from '../db/store';
 import type { Base, Beans, Coffee, Equipment, EquipmentType, Roaster, Tag, TagKind } from '../db/types';
 import {
   coffeeTitle,
@@ -22,7 +22,6 @@ import {
 import { Icon } from '../ui/icons';
 import {
   Choice,
-  Empty,
   ListInput,
   Meter,
   NumField,
@@ -36,7 +35,7 @@ import {
 } from '../ui/kit';
 import { openSheet, Sheet } from '../ui/overlay';
 import { openForm, registerForm } from './registry';
-import { RecordActions, RefField, TrashedNotice } from './shared';
+import { deleteRecord, RecordActions, RefField, TrashedNotice } from './shared';
 
 type Fields<T> = Omit<T, keyof Base>;
 
@@ -123,7 +122,6 @@ registerForm('coffee', (props) => {
         ids={d.tagIds}
         onAdd={(id) => set((x) => void x.tagIds.push(id))}
         onRemove={(id) => set((x) => pull(x.tagIds, id))}
-        onManage={() => openTagManager('tasting')}
       />
       <TextField
         label="Product page"
@@ -386,36 +384,18 @@ registerForm('equipment', (props) => {
 
 const kindOptions = (Object.keys(tagKinds) as TagKind[]).map((k) => ({ value: k, label: tagKinds[k].title }));
 
+// Creating a tag from the Add menu. Renaming and deleting happen in place on the Tags page.
 registerForm('tag', (props) => {
-  const rec = () => get('tag', props.id);
-  const { d, set, dirty } = useDraft<Fields<Tag>>(() => {
-    const t = rec();
-    return t ? clone(t) : { kind: props.preset?.kind ?? 'tasting', name: '' };
-  });
-  const kindLocked = () => !!props.id || !!props.preset?.kind;
-  const duplicate = () =>
-    tagsOf(d.kind).some((t) => t.id !== props.id && t.name.toLowerCase() === d.name.trim().toLowerCase());
+  const { d, set, dirty } = useDraft<Fields<Tag>>(() => ({ kind: props.preset?.kind ?? 'tasting', name: '' }));
+  const kindLocked = () => !!props.preset?.kind;
+  const duplicate = () => tagsOf(d.kind).some((t) => t.name.toLowerCase() === d.name.trim().toLowerCase());
   const onSave = () => {
-    const fields = { ...clone(d), name: d.name.trim() };
-    const saved = props.id ? save(fields as Tag) : create('tag', fields);
+    const saved = create('tag', { ...clone(d), name: d.name.trim() });
     props.onSaved?.(saved);
     props.close();
   };
-  const usage = () => {
-    const t = rec();
-    if (!t) return '';
-    const n = tagUsage(t);
-    const noun = t.kind === 'tasting' ? (n === 1 ? 'coffee' : 'coffees') : n === 1 ? 'review' : 'reviews';
-    return n ? `Used on ${n} ${noun}. Deleting it removes it from ${n === 1 ? 'that one' : 'all of them'}.` : 'Not used yet.';
-  };
   return (
-    <Sheet
-      title={props.id ? tagKinds[d.kind].one.replace(/^./, (c) => c.toUpperCase()) : `New ${kindLocked() ? tagKinds[d.kind].one : 'tag'}`}
-      onSave={onSave}
-      canSave={!!d.name.trim() && !duplicate()}
-      dirty={dirty()}
-    >
-      <TrashedNotice rec={rec()} />
+    <Sheet title={`New ${kindLocked() ? tagKinds[d.kind].one : 'tag'}`} onSave={onSave} canSave={!!d.name.trim() && !duplicate()} dirty={dirty()}>
       <Show when={!kindLocked()}>
         <Choice
           label="Kind"
@@ -427,56 +407,117 @@ registerForm('tag', (props) => {
       </Show>
       <TextField
         label="Name"
-        autofocus={!props.id}
+        autofocus
         value={d.name}
-        hint={duplicate() ? `There's already a ${tagKinds[d.kind].one} with this name.` : usage()}
+        hint={duplicate() ? `There's already a ${tagKinds[d.kind].one} with this name.` : undefined}
         onInput={(v) => set((x) => void (x.name = v))}
       />
-      <Show when={props.id}>
-        <RecordActions id={props.id!} name={tagKinds[d.kind].one.replace(/^./, (c) => c.toUpperCase())} close={props.close} />
-      </Show>
     </Sheet>
   );
 });
 
-export function TagList(props: { kind: TagKind }) {
+/** One tag, edited where it stands: type over the name to rename it. */
+function TagRow(props: { tag: Tag }) {
+  const info = () => tagKinds[props.tag.kind];
+  // null until the name is being edited
+  const [typed, setTyped] = createSignal<string | null>(null);
+  const clash = () => {
+    const name = typed()?.trim().toLowerCase();
+    return !!name && tagsOf(props.tag.kind).some((t) => t.id !== props.tag.id && t.name.toLowerCase() === name);
+  };
+  // Escape sets this before blurring. A signal write isn't readable until the next flush, so
+  // the blur handler can't learn about the cancel from `typed`.
+  let cancelled = false;
+  const commit = (value: string) => {
+    const name = value.trim();
+    const taken = tagsOf(props.tag.kind).some((t) => t.id !== props.tag.id && t.name.toLowerCase() === name.toLowerCase());
+    if (!cancelled && name && name !== props.tag.name && !taken) update(props.tag, { name });
+    cancelled = false;
+    setTyped(null);
+  };
+  const usage = () => {
+    const n = tagUsage(props.tag);
+    const noun = props.tag.kind === 'tasting' ? (n === 1 ? 'coffee' : 'coffees') : n === 1 ? 'review' : 'reviews';
+    return n ? `On ${n} ${noun}` : 'Not used yet';
+  };
   return (
-    <Show
-      when={tagsOf(props.kind).length}
-      fallback={
-        <Empty
-          icon="tag"
-          title={`No ${tagKinds[props.kind].title.toLowerCase()} yet`}
-          text={`${tagKinds[props.kind].where}. Add them here, or as you type in the form.`}
+    <li class="tag-row">
+      <span class={['row-icon', props.tag.kind]}>
+        <Icon name="tag" size={18} />
+      </span>
+      <span class="row-text">
+        <input
+          type="text"
+          class="tag-name"
+          autocomplete="off"
+          aria-label={`Rename ${props.tag.name}`}
+          value={typed() ?? props.tag.name}
+          onInput={(e) => setTyped(e.currentTarget.value)}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+            if (e.key === 'Escape') {
+              e.stopPropagation();
+              cancelled = true;
+              e.currentTarget.blur();
+            }
+          }}
         />
-      }
-    >
-      <Rows>
-        <For each={tagsOf(props.kind)}>
-          {(t) => (
-            <Row
-              icon="tag"
-              tone={props.kind}
-              title={t.name}
-              sub={tagUsage(t) ? `Used ${tagUsage(t)}×` : 'Not used yet'}
-              onClick={() => openForm('tag', { id: t.id })}
-            />
-          )}
-        </For>
-      </Rows>
-    </Show>
+        <span class={['row-sub', { clash: clash() }]}>{clash() ? `There's already a ${info().one} with this name` : usage()}</span>
+      </span>
+      <button
+        type="button"
+        class="btn icon-only danger"
+        aria-label={`Delete ${props.tag.name}`}
+        onClick={() => deleteRecord(props.tag.id, info().one.replace(/^./, (c) => c.toUpperCase()))}
+      >
+        <Icon name="trash" size={18} />
+      </button>
+    </li>
   );
 }
 
-/** Rename or delete the tags of one kind, without leaving the form you're in. */
-export function openTagManager(kind: TagKind) {
-  openSheet(() => (
-    <Sheet title={tagKinds[kind].title} compact>
-      <p class="lede">{tagKinds[kind].where}. Tap one to rename or delete it.</p>
-      <TagList kind={kind} />
-      <button type="button" class="btn block" onClick={() => openForm('tag', { preset: { kind } })}>
-        <Icon name="plus" size={18} /> New {tagKinds[kind].one}
-      </button>
-    </Sheet>
-  ));
+/**
+ * Every tag of one kind, managed in place on the Tags page: rename by typing, delete, and add a
+ * new one at the foot. A tag is just a name, so it has no form of its own to edit and no history.
+ */
+export function TagList(props: { kind: TagKind }) {
+  const info = () => tagKinds[props.kind];
+  const [fresh, setFresh] = createSignal('');
+  const name = () => fresh().trim();
+  const taken = () => tagsOf(props.kind).some((t) => t.name.toLowerCase() === name().toLowerCase());
+  return (
+    <div class="tag-editor">
+      <Show when={tagsOf(props.kind).length}>
+        <ul class="rows">
+          <For each={tagsOf(props.kind)}>{(t) => <TagRow tag={t} />}</For>
+        </ul>
+      </Show>
+      <form
+        class="tag-new"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!name() || taken()) return;
+          create('tag', { kind: props.kind, name: name() });
+          setFresh('');
+        }}
+      >
+        <input
+          type="text"
+          class="input"
+          autocomplete="off"
+          aria-label={`New ${info().one}`}
+          placeholder={`New ${info().one}`}
+          value={fresh()}
+          onInput={(e) => setFresh(e.currentTarget.value)}
+        />
+        <button type="submit" class="btn primary" disabled={!name() || taken()}>
+          <Icon name="plus" size={18} /> Add
+        </button>
+      </form>
+      <Show when={name() && taken()}>
+        <p class="field-hint">There's already a {info().one} with this name.</p>
+      </Show>
+    </div>
+  );
 }
