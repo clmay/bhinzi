@@ -27,6 +27,9 @@ function findHeads(revisions: Revision[]) {
 }
 let persistence: Persistence = memoryPersistence();
 
+/** A tag is only a name that exists or doesn't, so tags keep no history: no revisions, no undo. */
+export const unversioned = (table: Table) => table === 'tag';
+
 /**
  * Deep, plain copy. Reads through store proxies at any depth, so inside a
  * computation it also subscribes to every value it copies.
@@ -41,7 +44,10 @@ export async function initDb(p: Persistence) {
   raw.clear();
   for (const r of data.records) raw.set(r.id, r);
   const old = new Set(data.revisions.filter((r) => 'prev' in r).map((r) => r.id));
-  const revisions = upgradeRevisions(data.records, data.revisions).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const kept = upgradeRevisions(data.records, data.revisions).sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Revisions stored for tags before tags stopped keeping history.
+  for (const r of kept) if (unversioned(r.table)) p.del('revisions', r.id);
+  const revisions = kept.filter((r) => !unversioned(r.table));
   if (old.size) {
     // Store the upgraded rows, and drop the ones that couldn't be upgraded so they aren't retried on every start.
     const upgraded = revisions.filter((r) => old.has(r.id));
@@ -130,6 +136,17 @@ function write(next: AnyRec, kind: Revision['kind'] = 'edit', undoes: string | n
   const prev = raw.get(next.id) ?? null;
   const rec: AnyRec = { ...clone(next), updatedAt: now };
   if (prev && same(prev, rec)) return prev;
+  if (unversioned(rec.table)) {
+    raw.set(rec.id, rec);
+    flush(() =>
+      setState((s) => {
+        if (s.records[rec.id]) merge(s.records[rec.id], clone(rec));
+        else s.records[rec.id] = clone(rec);
+      }),
+    );
+    persistence.put('records', rec);
+    return rec;
+  }
   const rev: Revision = {
     id: uuidv7(now),
     recordId: rec.id,
@@ -247,7 +264,7 @@ export const snapshot = (): Snapshot => ({ records: [...raw.values()].map(clone)
  */
 export async function load(data: Snapshot, replace: boolean) {
   const records = clone(data.records);
-  const revisions = clone(data.revisions);
+  const revisions = clone(data.revisions).filter((r) => !unversioned(r.table));
   // Stored first: if that fails, what's on screen still matches what's on disk.
   await persistence.batch({ clear: replace, records, revisions });
   if (replace) raw.clear();

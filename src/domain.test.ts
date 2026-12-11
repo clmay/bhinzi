@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import workflowyFile from '../import/workflowy-2026-12.json?raw';
 import { exportBackup, mergeBackup, parseBackup, planMerge, replaceWithBackup } from './db/backup';
-import { all, canUndo, create, get, purge, resetDb, restore, revisionsOf, rollback, softDelete, snapshot, undo, update, upgradeRevisions } from './db/store';
+import { all, canUndo, create, get, initDb, purge, resetDb, restore, revisionsOf, rollback, softDelete, snapshot, undo, update, upgradeRevisions } from './db/store';
 import type { Step, Values } from './db/types';
 import { uuidv7 } from './db/uuid';
 import {
@@ -420,5 +420,42 @@ describe('low stock', () => {
       status: 'completed', doseOutcome: null, startedAt: 0, endedAt: 0, actualDose: 20, actual: [],
     });
     expect([nextDose(bag), dosesLeft(bag), isLow(bag)]).toEqual([20, 4, false]);
+  });
+});
+
+describe('tags keep no history', () => {
+  it('records no revisions, so there is nothing to undo', () => {
+    resetDb();
+    const t = create('tag', { kind: 'tasting', name: 'Peach' });
+    update(t, { name: 'Apricot' });
+    softDelete(t.id);
+    restore(t.id);
+    expect(get('tag', t.id)?.name).toBe('Apricot');
+    expect(revisionsOf(t.id)).toEqual([]);
+    expect(canUndo(t.id)).toBe(false);
+    expect(snapshot().revisions).toEqual([]);
+  });
+
+  it('merge adds the tags that are new and leaves the ones already here alone', async () => {
+    resetDb();
+    const mine = create('tag', { kind: 'tasting', name: 'Peach' });
+    const file = { bhinzi: 2, records: [{ ...mine, name: 'Renamed in the file', updatedAt: mine.updatedAt + 1000 }, { ...mine, id: 'new', name: 'Honey' }], revisions: [] };
+    const plan = planMerge(parseBackup(JSON.stringify(file)));
+    expect([plan.added, plan.updated, plan.same, plan.write.revisions.length]).toEqual([1, 0, 1, 0]);
+    await mergeBackup(plan);
+    expect(all('tag').map((x) => x.name).sort()).toEqual(['Honey', 'Peach']);
+  });
+
+  it('drops tag revisions left in an older backup or database', async () => {
+    resetDb();
+    const tag = { table: 'tag', kind: 'tasting', name: 'Peach', id: 't', createdAt: 1, updatedAt: 1, deletedAt: null };
+    const rev = { id: '1', recordId: 't', table: 'tag', kind: 'edit', parent: null, undoes: null, state: tag, at: 1 };
+    await replaceWithBackup(parseBackup(JSON.stringify({ bhinzi: 2, records: [tag], revisions: [rev] })));
+    expect([all('tag').length, revisionsOf('t').length]).toEqual([1, 0]);
+
+    const deleted: string[] = [];
+    await initDb({ load: async () => ({ records: [tag], revisions: [rev] }) as never, put: () => {}, del: (_s, id) => void deleted.push(id), batch: async () => {} });
+    expect([revisionsOf('t').length, deleted]).toEqual([0, ['1']]);
+    resetDb();
   });
 });

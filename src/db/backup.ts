@@ -1,6 +1,6 @@
 // Backup files: export everything, then merge a file into this device or replace everything with it.
 // Until there's a sync server this is also how data moves between app instances.
-import { load, type Snapshot, snapshot, upgradeRevisions } from './store';
+import { load, type Snapshot, snapshot, unversioned, upgradeRevisions } from './store';
 import type { AnyRec, Revision, Table } from './types';
 import { uuidv7 } from './uuid';
 
@@ -47,7 +47,9 @@ export function parseBackup(text: string): Backup {
   if (!records.every(okRecord) || !revisions.every(okRevision)) throw bad();
   const upgraded = upgradeRevisions(records, revisions);
   if (!upgraded.every((r) => r.state && r.state.id === r.recordId)) throw bad();
-  return { bhinzi: 2, exportedAt: typeof file.exportedAt === 'number' ? file.exportedAt : null, records, revisions: upgraded };
+  // Tags keep no history; older files may still carry revisions for them.
+  const tagless = upgraded.filter((r) => !unversioned(r.table));
+  return { bhinzi: 2, exportedAt: typeof file.exportedAt === 'number' ? file.exportedAt : null, records, revisions: tagless };
 }
 
 // A hand-written file can leave a field out; that mustn't stop the file being read.
@@ -123,6 +125,15 @@ export function planMerge(backup: Backup): MergePlan {
   for (const r of backup.records) {
     if (ids.has(r.id)) continue;
     const mine = local.get(r.id);
+    if (unversioned(r.table)) {
+      // Tags have no versions to compare: one that's already here stays as it is, a new one is added.
+      if (mine) plan.same++;
+      else {
+        plan.added++;
+        take(r);
+      }
+      continue;
+    }
     const theirs = fileHeads.get(r.id);
     if (!theirs) {
       // A hand-written file has no history. Its record counts as one change made now: a creation,
@@ -162,7 +173,7 @@ export const mergeBackup = (plan: MergePlan) => load(plan.write, false);
 export function replaceWithBackup(backup: Backup) {
   const hasHistory = new Set(backup.revisions.map((r) => r.recordId));
   const created: Revision[] = backup.records
-    .filter((r) => !hasHistory.has(r.id))
+    .filter((r) => !hasHistory.has(r.id) && !unversioned(r.table))
     .map((r) => ({ id: uuidv7(), recordId: r.id, table: r.table, kind: 'edit', parent: null, undoes: null, state: r, at: r.updatedAt }));
   return load({ records: backup.records, revisions: [...backup.revisions, ...created] }, true);
 }
