@@ -1,5 +1,5 @@
 import { createRouter, useLocation } from '@solidjs/router';
-import { Show } from 'solid-js';
+import { createSignal, For, onSettled, Show } from 'solid-js';
 import { dbReady } from './db/store';
 import './forms/brew';
 import './forms/method';
@@ -7,9 +7,9 @@ import './forms/records';
 import { type FormKind, openForm } from './forms/registry';
 import { Brews, BrewDetail } from './pages/brews';
 import { Home } from './pages/home';
-import { Library } from './pages/library';
 import { BrewLive } from './pages/live';
 import { NotFound } from './pages/page';
+import { BeansPage, CoffeesPage, DialInsPage, EquipmentPage, MethodsPage, RoastersPage, TagsPage } from './pages/records';
 import { Settings, Trash } from './pages/settings';
 import { Icon, type IconName } from './ui/icons';
 import { openSheet, OverlayHost, Sheet } from './ui/overlay';
@@ -20,7 +20,13 @@ const Router = createRouter({
     { path: '/brews', component: Brews },
     { path: '/brews/:id', component: BrewDetail },
     { path: '/brew/:id', component: BrewLive },
-    { path: '/library/:section?', component: Library },
+    { path: '/beans', component: BeansPage },
+    { path: '/coffees', component: CoffeesPage },
+    { path: '/roasters', component: RoastersPage },
+    { path: '/methods', component: MethodsPage },
+    { path: '/equipment', component: EquipmentPage },
+    { path: '/dial-ins', component: DialInsPage },
+    { path: '/tags', component: TagsPage },
     { path: '/settings', component: Settings },
     { path: '/trash', component: Trash },
     { path: '*404', component: NotFound },
@@ -65,28 +71,90 @@ const openAddMenu = () =>
     </Sheet>
   ));
 
-function Tabs() {
+interface NavItem {
+  href: string;
+  icon: IconName;
+  label: string;
+}
+
+/** Always on the phone's bottom bar, either side of the Add button. */
+const primaryNav: NavItem[] = [
+  { href: '/', icon: 'home', label: 'Home' },
+  { href: '/brews', icon: 'cup', label: 'Brews' },
+  { href: '/beans', icon: 'bag', label: 'Beans' },
+];
+
+/** In the drawer above the bar on a phone. A wide screen lists these in the sidebar with the rest. */
+const drawerNav: NavItem[] = [
+  { href: '/coffees', icon: 'bean', label: 'Coffees' },
+  { href: '/roasters', icon: 'flame', label: 'Roasters' },
+  { href: '/methods', icon: 'timer', label: 'Methods' },
+  { href: '/equipment', icon: 'kettle', label: 'Equipment' },
+  { href: '/dial-ins', icon: 'sliders', label: 'Dial-ins' },
+  { href: '/tags', icon: 'tag', label: 'Tags' },
+  { href: '/settings', icon: 'gear', label: 'Settings' },
+];
+
+const NavLink = (props: { item: NavItem }) => (
+  <a href={props.item.href} class={{ 'nav-end': props.item.href === '/settings' }}>
+    <Icon name={props.item.icon} />
+    <span>{props.item.label}</span>
+  </a>
+);
+
+/**
+ * One nav, two layouts (see styles.css). Phone: a bottom bar whose More button pulls a drawer
+ * of the remaining pages up from behind it. Wide screen: a sidebar listing every page.
+ */
+function Nav() {
+  const location = useLocation();
+  const [open, setOpen] = createSignal(false);
+  // The current page lives in the drawer (Trash is reached through Settings).
+  const inDrawer = () =>
+    location.pathname === '/trash' ||
+    drawerNav.some((n) => location.pathname === n.href || location.pathname.startsWith(`${n.href}/`));
+  onSettled(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   return (
-    <nav class="tabs" aria-label="Main">
-      <a href="/">
-        <Icon name="home" />
-        <span>Home</span>
-      </a>
-      <a href="/brews">
-        <Icon name="cup" />
-        <span>Brews</span>
-      </a>
-      <button type="button" class="tab-add" aria-label="Add" onClick={openAddMenu}>
-        <Icon name="plus" size={26} />
-      </button>
-      <a href="/library">
-        <Icon name="shelf" />
-        <span>Library</span>
-      </a>
-      <a href="/settings">
-        <Icon name="gear" />
-        <span>Settings</span>
-      </a>
+    <nav
+      class={['nav', { open: open() }]}
+      aria-label="Main"
+      // Following any link puts the drawer away.
+      onClick={(e) => (e.target as Element).closest('a') && setOpen(false)}
+    >
+      <div class="nav-scrim" onClick={() => setOpen(false)} />
+      <div class="nav-bar">
+        <NavLink item={primaryNav[0]} />
+        <NavLink item={primaryNav[1]} />
+        <button
+          type="button"
+          class="nav-add"
+          aria-label="Add"
+          onClick={() => {
+            setOpen(false);
+            openAddMenu();
+          }}
+        >
+          <Icon name="plus" size={26} />
+        </button>
+        <NavLink item={primaryNav[2]} />
+        <button
+          type="button"
+          class={['nav-more', { current: inDrawer() }]}
+          aria-expanded={open() ? 'true' : 'false'}
+          aria-controls="nav-drawer"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <Icon name={open() ? 'down' : 'grid'} />
+          <span>More</span>
+        </button>
+      </div>
+      <div class="nav-drawer" id="nav-drawer">
+        <For each={drawerNav}>{(item) => <NavLink item={item} />}</For>
+      </div>
     </nav>
   );
 }
@@ -100,7 +168,7 @@ function Shell(props: { children?: unknown }) {
       <div class={['app', { immersive: immersive() }]}>
         {props.children as never}
         <Show when={!immersive()}>
-          <Tabs />
+          <Nav />
         </Show>
       </div>
       <OverlayHost />
