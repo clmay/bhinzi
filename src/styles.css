@@ -665,14 +665,6 @@ input[type='date'].input::-webkit-datetime-edit {
 .ref-icon {
   color: var(--ink-3);
 }
-.ref.add {
-  justify-content: center;
-  gap: 8px;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 55%, var(--line-strong));
-  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
-  color: var(--accent);
-  font-weight: 600;
-}
 .placeholder {
   color: var(--ink-3);
   font-weight: 500 !important;

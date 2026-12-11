@@ -196,7 +196,7 @@ export function RefField(props: {
       <Show
         when={options().length > 0 || props.value}
         fallback={
-          <button type="button" class="ref add" onClick={() => createNew()}>
+          <button type="button" class="btn block" onClick={() => createNew()}>
             <Icon name="plus" size={18} />
             Add {article(info().one)} {info().one}
           </button>
