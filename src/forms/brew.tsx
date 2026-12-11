@@ -1,6 +1,7 @@
 // "Start a brew": pick Beans + Method, check the plan, go.
 import { useNavigate } from '@solidjs/router';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { to } from '../base';
 import { clone, create, get } from '../db/store';
 import type { ScaleMode, Step, Values } from '../db/types';
 import {
@@ -106,7 +107,7 @@ registerForm('brew', (props) => {
       actual: p.steps.map(() => ({ startedAt: null, endedAt: null, water: null })),
     });
     closeAllSheets();
-    navigate(`/brew/${brew.id}`);
+    navigate(to(`/brew/${brew.id}`));
   };
 
   return (
@@ -122,7 +123,7 @@ registerForm('brew', (props) => {
               onClick={() => {
                 const id = activeBrew()?.id;
                 closeAllSheets();
-                if (id) navigate(`/brew/${id}`);
+                if (id) navigate(to(`/brew/${id}`));
               }}
             >
               Resume it

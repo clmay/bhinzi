@@ -242,7 +242,7 @@ main {
   color: var(--accent);
 }
 /* "/" is a parent of every path: it's only current on an exact match. */
-.nav a[href='/'][data-active]:not([aria-current='page']) {
+.nav a.nav-home[data-active]:not([aria-current='page']) {
   color: var(--ink-3);
 }
 .nav-add {
@@ -1665,7 +1665,7 @@ button.row:active {
     background: var(--sunken);
   }
   .nav a[aria-current='page'],
-  .nav a[data-active]:not([href='/']) {
+  .nav a[data-active]:not(.nav-home) {
     background: var(--accent-soft);
     color: var(--accent);
   }

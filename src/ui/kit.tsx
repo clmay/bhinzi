@@ -9,6 +9,7 @@ import {
   type Store,
   type StoreSetter,
 } from 'solid-js';
+import { to } from '../base';
 import { create } from '../db/store';
 import type { TagKind } from '../db/types';
 import { fromDisplay, round, tagKinds, tagsOf, toDisplay, type UnitKind, unitLabels, unitOf } from '../domain';
@@ -437,7 +438,7 @@ export function Row(props: {
         </button>
       }
     >
-      <a class="row" href={props.href}>
+      <a class="row" href={to(props.href!)}>
         {body}
       </a>
     </Show>

@@ -1,6 +1,7 @@
 // The guided brew: prep, then one timed step after another.
 import { useBeforeLeave, useNavigate, useParams } from '@solidjs/router';
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { to } from '../base';
 import { clone, get, update } from '../db/store';
 import type { Brew } from '../db/types';
 import { coffeeTitle, currentStep, equipmentLabel, fmt, fmtDuration, gearOf } from '../domain';
@@ -38,7 +39,7 @@ export function BrewLive() {
       return b && b.status !== 'in_progress' ? b.id : undefined;
     },
     (id) => {
-      if (id) navigate(`/brews/${id}`, { replace: true });
+      if (id) navigate(to(`/brews/${id}`), { replace: true });
     },
   );
   return (
@@ -148,7 +149,7 @@ function Live(props: { brew: Brew }) {
   };
 
   const quit = async () => {
-    if (await discard(props.brew)) navigate('/', { replace: true });
+    if (await discard(props.brew)) navigate(to('/'), { replace: true });
   };
 
   const ringOffset = () => {

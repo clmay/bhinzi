@@ -1,5 +1,6 @@
 import type { JSX } from '@solidjs/web';
 import { Show } from 'solid-js';
+import { to } from '../base';
 import { Icon } from '../ui/icons';
 
 /** A screen: large title, optional back link and action, then content. */
@@ -8,7 +9,7 @@ export function Page(props: { title: string; back?: string; action?: JSX.Element
     <div class="page">
       <header class="page-head">
         <Show when={props.back}>
-          <a class="back" href={props.back} aria-label="Back">
+          <a class="back" href={to(props.back!)} aria-label="Back">
             <Icon name="left" size={22} />
           </a>
         </Show>

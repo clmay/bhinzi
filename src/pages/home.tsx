@@ -1,4 +1,5 @@
 import { For, Show } from 'solid-js';
+import { to } from '../base';
 import { all, get } from '../db/store';
 import type { Beans, Brew } from '../db/types';
 import {
@@ -93,7 +94,7 @@ export function Home() {
         }
       >
         {(b) => (
-          <a class="hero live" href={`/brew/${b().id}`}>
+          <a class="hero live" href={to(`/brew/${b().id}`)}>
             <span class="hero-icon">
               <Icon name="timer" size={26} />
             </span>
@@ -141,7 +142,7 @@ export function Home() {
         title="Recent brews"
         action={
           <Show when={all('brew').length > 3}>
-            <a class="btn text sm" href="/brews">
+            <a class="btn text sm" href={to('/brews')}>
               See all
             </a>
           </Show>

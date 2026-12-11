@@ -1,6 +1,7 @@
 // Brew log and one brew's page (review, planned vs actual).
 import { useNavigate, useParams } from '@solidjs/router';
 import { For, Show } from 'solid-js';
+import { to } from '../base';
 import { all, clone, create, get, update } from '../db/store';
 import type { Brew, Review, Values } from '../db/types';
 import { actualDuration, brewWater, coffeeSub, coffeeTitle, estYield, finalRatio, fmt, fmtDateTime, fmtDuration, fmtRatio } from '../domain';
@@ -127,7 +128,7 @@ export function BrewDetail() {
           </p>
 
           <Show when={b().status === 'in_progress'}>
-            <a class="btn primary block lg" href={`/brew/${b().id}`}>
+            <a class="btn primary block lg" href={to(`/brew/${b().id}`)}>
               <Icon name="timer" size={20} /> Resume brew
             </a>
           </Show>
@@ -217,7 +218,7 @@ export function BrewDetail() {
               class="btn danger"
               onClick={() => {
                 const id = b().id;
-                navigate('/brews', { replace: true });
+                navigate(to('/brews'), { replace: true });
                 deleteRecord(id, 'Brew');
               }}
             >

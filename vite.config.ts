@@ -3,6 +3,9 @@ import solid from '@solidjs/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // GitHub Pages serves the app under /bhinzi/ (set by the deploy workflow). Dev and
+  // the Tauri shell serve it from the root.
+  base: process.env.BASE_PATH || '/',
   plugins: [
     solid(),
     VitePWA({

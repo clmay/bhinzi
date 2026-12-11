@@ -1,5 +1,6 @@
 import { createRouter, useLocation } from '@solidjs/router';
 import { createSignal, For, onSettled, Show } from 'solid-js';
+import { appPath, base, to } from './base';
 import { dbReady } from './db/store';
 import './forms/brew';
 import './forms/method';
@@ -15,6 +16,7 @@ import { Icon, type IconName } from './ui/icons';
 import { openSheet, OverlayHost, Sheet } from './ui/overlay';
 
 const Router = createRouter({
+  base,
   routes: [
     { path: '/', component: Home },
     { path: '/brews', component: Brews },
@@ -96,7 +98,7 @@ const drawerNav: NavItem[] = [
 ];
 
 const NavLink = (props: { item: NavItem }) => (
-  <a href={props.item.href} class={{ 'nav-end': props.item.href === '/settings' }}>
+  <a href={to(props.item.href)} class={{ 'nav-home': props.item.href === '/', 'nav-end': props.item.href === '/settings' }}>
     <Icon name={props.item.icon} />
     <span>{props.item.label}</span>
   </a>
@@ -110,9 +112,8 @@ function Nav() {
   const location = useLocation();
   const [open, setOpen] = createSignal(false);
   // The current page lives in the drawer (Trash is reached through Settings).
-  const inDrawer = () =>
-    location.pathname === '/trash' ||
-    drawerNav.some((n) => location.pathname === n.href || location.pathname.startsWith(`${n.href}/`));
+  const path = () => appPath(location.pathname);
+  const inDrawer = () => path() === '/trash' || drawerNav.some((n) => path() === n.href || path().startsWith(`${n.href}/`));
   onSettled(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     window.addEventListener('keydown', onKey);
@@ -162,7 +163,7 @@ function Nav() {
 function Shell(props: { children?: unknown }) {
   const location = useLocation();
   // The guided brew takes the whole screen.
-  const immersive = () => /^\/brew\/[^/]+$/.test(location.pathname);
+  const immersive = () => /^\/brew\/[^/]+$/.test(appPath(location.pathname));
   return (
     <Show when={dbReady()} fallback={<div class="splash">Bhinzi</div>}>
       <div class={['app', { immersive: immersive() }]}>
