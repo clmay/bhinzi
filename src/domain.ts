@@ -205,9 +205,31 @@ export function remaining(b: Beans): number {
   return b.qty - brewed(b.id) - (b.usedElsewhere ?? 0);
 }
 
+/**
+ * The dose the next brew from this bag would most likely use: the dial-in of the method this
+ * coffee was last brewed with, at the bag's freshness stage. Before the first brew, the
+ * coffee's most recent dial-in. Null when there is nothing to go on.
+ */
+export function nextDose(b: Beans): number | null {
+  const last = all('brew').find((x) => x.status !== 'discarded' && get('beans', x.beansId)?.coffeeId === b.coffeeId);
+  const d = last ? currentDialIn(last.methodId, b.coffeeId) : all('dialin').find((x) => x.coffeeId === b.coffeeId);
+  const dose = d ? stageValues(d, pickStage(d.stages, daysSinceRoast(b))).dose : last?.planned.dose;
+  return dose && dose > 0 ? dose : null;
+}
+
+/** Whole doses left in the bag, if a dose is known. */
+export function dosesLeft(b: Beans): number | null {
+  const dose = nextDose(b);
+  return dose === null ? null : Math.max(0, Math.floor(remaining(b) / dose));
+}
+
 export function isLow(b: Beans): boolean {
-  const limit = prefs().lowStock;
-  return limit !== null && remaining(b) < limit;
+  const p = prefs();
+  if (p.lowStockBy === 'doses') {
+    const left = dosesLeft(b);
+    return p.lowStockDoses != null && left !== null && left < p.lowStockDoses;
+  }
+  return p.lowStock !== null && remaining(b) < p.lowStock;
 }
 
 const DAY = 86_400_000;

@@ -8,7 +8,10 @@ import {
   brewWater,
   currentDialIn,
   diffValues,
+  dosesLeft,
+  isLow,
   kettleWater,
+  nextDose,
   pickStage,
   prefs,
   remaining,
@@ -245,5 +248,28 @@ describe('beans left', () => {
     expect(remaining(b)).toBe(340);
     const fixed = update(b, { usedElsewhere: 51 });
     expect(remaining(fixed)).toBe(289);
+  });
+});
+
+describe('low stock', () => {
+  it('warns by weight, or by doses left at the dose of the method last brewed', () => {
+    resetDb();
+    const bag = create('beans', { coffeeId: 'c', roastDate: '', purchaseDate: '', qty: 100, qtyUnit: 'g' });
+    setPrefs({ lowStock: 120 });
+    expect(isLow(bag)).toBe(true);
+
+    // By doses: nothing to go on until the coffee has a dial-in.
+    setPrefs({ lowStockBy: 'doses', lowStockDoses: 3 });
+    expect([nextDose(bag), isLow(bag)]).toEqual([null, false]);
+    create('dialin', { methodId: 'big', coffeeId: 'c', version: 1, values: { ...values, dose: 40 }, stages: [] });
+    expect([dosesLeft(bag), isLow(bag)]).toEqual([2, true]);
+
+    // A brew with another method switches the dose to that method's dial-in.
+    create('dialin', { methodId: 'small', coffeeId: 'c', version: 1, values: { ...values, dose: 20 }, stages: [] });
+    create('brew', {
+      beansId: bag.id, methodId: 'small', dialInId: '', stageIndex: null, scaleMode: null, steps, planned: values,
+      status: 'completed', doseOutcome: null, startedAt: 0, endedAt: 0, actualDose: 20, actual: [],
+    });
+    expect([nextDose(bag), dosesLeft(bag), isLow(bag)]).toEqual([20, 4, false]);
   });
 });

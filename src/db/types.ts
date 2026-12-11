@@ -186,8 +186,12 @@ export interface Prefs extends Base {
   kettle: VolumeUnit; // kettle capacity
   brewer: VolumeUnit; // brewer capacity
   temp: TempUnit; // water temperature
+  /** Which of the two limits below is in force. Missing = 'weight'. */
+  lowStockBy?: 'weight' | 'doses';
   lowStock: number | null; // grams
   lowStockUnit: WeightUnit;
+  /** Warn when a bag has fewer than this many doses left. */
+  lowStockDoses?: number | null;
 }
 
 export type AnyRec =

@@ -52,24 +52,47 @@ export function Settings() {
 
       <Section title="Low stock">
         <div class="card">
-          <div class="grid2 end">
+          <Choice
+            label="Warn me when a bag runs low, by"
+            value={prefs().lowStockBy ?? 'weight'}
+            options={[
+              { value: 'weight', label: 'Weight left' },
+              { value: 'doses', label: 'Doses left' },
+            ]}
+            onChange={(v) => v && setPrefs({ lowStockBy: v })}
+          />
+          <Show
+            when={prefs().lowStockBy === 'doses'}
+            fallback={
+              <div class="grid2 end">
+                <NumField
+                  label="Warn below"
+                  kind="bag"
+                  unit={prefs().lowStockUnit}
+                  placeholder="Off"
+                  value={prefs().lowStock}
+                  onChange={(v) => setPrefs({ lowStock: v })}
+                />
+                <Choice
+                  value={prefs().lowStockUnit}
+                  options={[
+                    { value: 'g', label: 'g' },
+                    { value: 'oz', label: 'oz' },
+                  ]}
+                  onChange={(v) => v && setPrefs({ lowStockUnit: v as Prefs['lowStockUnit'] })}
+                />
+              </div>
+            }
+          >
             <NumField
-              label="Warn me when beans run below"
-              kind="bag"
-              unit={prefs().lowStockUnit}
+              label="Warn when fewer than"
+              suffix="doses left"
               placeholder="Off"
-              value={prefs().lowStock}
-              onChange={(v) => setPrefs({ lowStock: v })}
+              value={prefs().lowStockDoses ?? null}
+              onChange={(v) => setPrefs({ lowStockDoses: v })}
+              hint="A dose is what your next brew of that coffee would use: the dial-in of the method you last brewed it with. A coffee with no dial-in yet gets no warning."
             />
-            <Choice
-              value={prefs().lowStockUnit}
-              options={[
-                { value: 'g', label: 'g' },
-                { value: 'oz', label: 'oz' },
-              ]}
-              onChange={(v) => v && setPrefs({ lowStockUnit: v as Prefs['lowStockUnit'] })}
-            />
-          </div>
+          </Show>
         </div>
       </Section>
 

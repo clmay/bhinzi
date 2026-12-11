@@ -10,6 +10,8 @@ import {
   isLow,
   prefs,
   brewed,
+  dosesLeft,
+  nextDose,
   remaining,
   round,
   tagKinds,
@@ -226,6 +228,11 @@ registerForm('beans', (props) => {
               </Show>
             </div>
             <Meter value={remaining(b())} max={b().qty} low={isLow(b())} />
+            <Show when={dosesLeft(b()) !== null}>
+              <span class="muted stock-doses">
+                {dosesLeft(b()) === 1 ? '1 dose' : `${dosesLeft(b())} doses`} left at {fmt('dose', nextDose(b())!)} each
+              </span>
+            </Show>
             <button
               type="button"
               class="btn primary block"
