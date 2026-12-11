@@ -18,7 +18,8 @@ export default defineConfig({
       },
     }),
   ],
-  // Tauri dev server expectations
+  // Web dev (`npm run dev`) serves on 1420. The desktop app runs its own server on 1421
+  // (`dev:desktop`, started by `tauri dev`), so the two can run at the same time.
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   // Unit tests run the client build of Solid (the default in Node is the server build).

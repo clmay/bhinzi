@@ -5,8 +5,8 @@
   "identifier": "dev.clm.bhinzi",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:1420",
-    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1421",
+    "beforeDevCommand": "npm run dev:desktop",
     "beforeBuildCommand": "npm run build"
   },
   "app": {
