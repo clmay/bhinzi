@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { all, canUndo, create, get, purge, resetDb, restore, revisionsOf, rollback, softDelete, undo, update, upgradeRevisions } from './db/store';
+import workflowyFile from '../import/workflowy-2026-12.json?raw';
+import { exportBackup, mergeBackup, parseBackup, planMerge, replaceWithBackup } from './db/backup';
+import { all, canUndo, create, get, purge, resetDb, restore, revisionsOf, rollback, softDelete, snapshot, undo, update, upgradeRevisions } from './db/store';
 import type { Step, Values } from './db/types';
 import { uuidv7 } from './db/uuid';
 import {
@@ -225,13 +227,138 @@ describe('reactive mirror', () => {
   });
 });
 
-describe('revision upgrade', () => {
+describe('backup', () => {
+  const workflowy = () => workflowyFile;
+
+  it('merges a hand-written file once, reusing tags that already exist', async () => {
+    resetDb();
+    const mine = create('tag', { kind: 'tasting', name: 'cinnamon' });
+    const plan = planMerge(parseBackup(workflowy()));
+    expect([plan.added, plan.reused]).toEqual([17, 1]); // 18 records, minus the Cinnamon that's already here
+    await mergeBackup(plan);
+    expect(all('tag').filter((t) => t.name.toLowerCase() === 'cinnamon')).toHaveLength(1);
+    expect(all('coffee').every((c) => c.tagIds.includes(mine.id))).toBe(true);
+    for (const d of all('dialin')) {
+      const m = get('method', d.methodId)!;
+      expect(get('coffee', d.coffeeId)).toBeTruthy();
+      expect(d.values.steps).toHaveLength(m.steps.length);
+      expect(get('equipment', m.brewerId)?.filterTypes).toContain(d.values.filter);
+      expect(revisionsOf(d.id)).toHaveLength(1); // "Created"
+    }
+    const again = planMerge(parseBackup(workflowy()));
+    expect([again.added, again.updated, again.write.revisions.length]).toEqual([0, 0, 0]);
+    expect(() => parseBackup('{"records":[]}')).toThrow();
+    expect(() => parseBackup('nope')).toThrow();
+  });
+
+  it('replaces everything with an exact copy, history and Trash included', async () => {
+    resetDb();
+    const r = create('roaster', { name: 'Onyx', website: '', location: '' });
+    update(r, { location: 'Arkansas' });
+    const gone = create('roaster', { name: 'Gone', website: '', location: '' });
+    softDelete(gone.id);
+    const before = snapshot();
+    const { text, name } = exportBackup(Date.UTC(2026, 11, 10));
+    expect(name).toMatch(/^bhinzi-backup-2026-12-\d\d-\d{4}\.json$/);
+
+    resetDb();
+    create('roaster', { name: 'Only here', website: '', location: '' });
+    await replaceWithBackup(parseBackup(text));
+    expect(snapshot()).toEqual(before);
+    expect(all('roaster').map((x) => x.name)).toEqual(['Onyx']);
+    expect(canUndo(r.id)).toBe(true);
+    undo(r.id);
+    expect(get('roaster', r.id)?.location).toBe('');
+  });
+
+  it('merge keeps whichever copy changed last, and both histories', async () => {
+    resetDb();
+    const a = create('roaster', { name: 'A', website: '', location: '' });
+    const b = create('roaster', { name: 'B', website: '', location: '' });
+    const base = exportBackup().text;
+    // The other device edits A...
+    await new Promise((r) => setTimeout(r, 2));
+    update(a, { name: 'A from file' });
+    const file = exportBackup().text;
+    // ...while this one, starting from the same data, edits B later and adds C.
+    resetDb();
+    await replaceWithBackup(parseBackup(base));
+    await new Promise((r) => setTimeout(r, 2));
+    update(get('roaster', b.id)!, { name: 'B from here' });
+    create('roaster', { name: 'C', website: '', location: '' });
+
+    const plan = planMerge(parseBackup(file));
+    expect([plan.added, plan.updated, plan.kept, plan.same]).toEqual([0, 1, 1, 0]);
+    await mergeBackup(plan);
+    expect(all('roaster').map((x) => x.name).sort()).toEqual(['A from file', 'B from here', 'C']);
+    expect(revisionsOf(a.id)).toHaveLength(2);
+    expect(revisionsOf(b.id)).toHaveLength(2);
+  });
+
+  it('when both sides changed a record, both versions are kept in order and the later one is current', async () => {
+    resetDb();
+    const a = create('roaster', { name: 'A', website: '', location: '' });
+    const base = exportBackup().text;
+    await new Promise((r) => setTimeout(r, 2));
+    update(a, { location: 'set here, earlier' });
+    const mine = exportBackup().text;
+    // The other device, from the same starting point, renames A later.
+    resetDb();
+    await replaceWithBackup(parseBackup(base));
+    await new Promise((r) => setTimeout(r, 2));
+    update(get('roaster', a.id)!, { name: 'renamed there, later' });
+    const theirs = exportBackup().text;
+
+    const history = () => revisionsOf(a.id).map((r) => { const s = r.state as typeof a; return `${s.name}|${s.location}`; });
+    const expected = ['A|', 'A|set here, earlier', 'renamed there, later|'];
+    // Either device merging the other's file ends up the same.
+    for (const [start, file] of [[mine, theirs], [theirs, mine]]) {
+      resetDb();
+      await replaceWithBackup(parseBackup(start));
+      await mergeBackup(planMerge(parseBackup(file)));
+      expect(history()).toEqual(expected);
+      expect(get('roaster', a.id)).toMatchObject({ name: 'renamed there, later', location: '' });
+      // Both edits were made on top of the same snapshot.
+      const [created, here, there] = revisionsOf(a.id);
+      expect([here.parent, there.parent]).toEqual([created.id, created.id]);
+    }
+    // The earlier version is one tap away, and the next change builds on the current one.
+    rollback(a.id, revisionsOf(a.id)[1].id);
+    expect(get('roaster', a.id)).toMatchObject({ name: 'A', location: 'set here, earlier' });
+    expect(revisionsOf(a.id)[3].parent).toBe(revisionsOf(a.id)[2].id);
+    undo(a.id);
+    expect(get('roaster', a.id)).toMatchObject({ name: 'renamed there, later', location: '' });
+  });
+
+  it('reads a version 1 backup, whose revisions held the state before each change', async () => {
+    resetDb();
+    const base = { table: 'roaster', website: '', location: '', createdAt: 1, deletedAt: null };
+    const now = { ...base, id: 'r', name: 'C', updatedAt: 3 };
+    const old = (id: string, prev: unknown, at: number) => ({ id, recordId: 'r', table: 'roaster', kind: 'edit', undoes: null, prev, at });
+    const file = { bhinzi: 1, records: [now], revisions: [old('1', null, 1), old('2', { ...now, name: 'A', updatedAt: 1 }, 2), old('3', { ...now, name: 'B', updatedAt: 2 }, 3)] };
+    await replaceWithBackup(parseBackup(JSON.stringify(file)));
+    expect(revisionsOf('r').map((r) => [(r.state as { name: string }).name, r.parent])).toEqual([['A', null], ['B', '1'], ['C', '2']]);
+    undo('r');
+    expect(get('roaster', 'r')?.name).toBe('B');
+  });
+
   it('upgrades only the revisions still in the old shape, leaving snapshots as they are', () => {
     const rec = (name: string) => ({ table: 'roaster', website: '', location: '', createdAt: 1, updatedAt: 1, deletedAt: null, id: 'r', name });
     const row = { recordId: 'r', table: 'roaster', kind: 'edit', undoes: null, at: 1 };
     const mixed = [{ ...row, id: '1', parent: null, state: rec('A') }, { ...row, id: '2', parent: '1', state: rec('B') }, { ...row, id: '3', prev: rec('B') }];
     const out = upgradeRevisions([rec('C')] as never, mixed as never);
     expect(out.map((r) => [(r.state as { name: string }).name, r.parent])).toEqual([['A', null], ['B', '1'], ['C', '2']]);
+  });
+
+  it('replacing with a file that has no history still lets the first change be undone', async () => {
+    resetDb();
+    await replaceWithBackup(parseBackup(workflowy()));
+    const r = all('roaster')[0];
+    expect(revisionsOf(r.id)).toHaveLength(1);
+    update(r, { location: 'Asheville' });
+    expect(canUndo(r.id)).toBe(true);
+    undo(r.id);
+    expect(get('roaster', r.id)?.location).toBe('');
   });
 });
 

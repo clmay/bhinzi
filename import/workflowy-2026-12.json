@@ -1,0 +1,478 @@
+{
+  "bhinzi": 1,
+  "records": [
+    {
+      "table": "tag",
+      "kind": "tasting",
+      "name": "Brown butter",
+      "id": "01a25fd3-1a00-7ba1-8900-190985cbb759",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "tag",
+      "kind": "tasting",
+      "name": "Carob",
+      "id": "01a25fd3-1a01-728b-8711-8028283ad091",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "tag",
+      "kind": "tasting",
+      "name": "Cinnamon",
+      "id": "01a25fd3-1a02-7623-8dca-e8de9728e13a",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "tag",
+      "kind": "tasting",
+      "name": "Peach",
+      "id": "01a25fd3-1a03-7a53-8739-0b6bbc79a1c2",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "tag",
+      "kind": "tasting",
+      "name": "Butterscotch",
+      "id": "01a25fd3-1a04-78a7-8803-c6a568c3e456",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "tag",
+      "kind": "tasting",
+      "name": "Full body",
+      "id": "01a25fd3-1a05-79e3-8386-3cd7bc4338f5",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "roaster",
+      "name": "Equiano Coffee",
+      "website": "",
+      "location": "",
+      "id": "01a25fd3-1a06-7aa0-8211-a02c60b9e805",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "purchaseDate": "",
+      "filterTypes": [],
+      "maxCapacity": null,
+      "grindMin": 0,
+      "grindMax": 40,
+      "table": "equipment",
+      "type": "grinder",
+      "make": "Baratza",
+      "model": "Encore",
+      "id": "01a25fd3-1a07-7f7b-84cc-aa2c70afd3fa",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "purchaseDate": "",
+      "filterTypes": [
+        "Metal",
+        "Paper"
+      ],
+      "maxCapacity": 296,
+      "grindMin": null,
+      "grindMax": null,
+      "table": "equipment",
+      "type": "brewer",
+      "make": "AeroPress",
+      "model": "Original",
+      "id": "01a25fd3-1a08-799c-8ccf-8cb4a0ac4bc1",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "purchaseDate": "",
+      "filterTypes": [],
+      "maxCapacity": 1000,
+      "grindMin": null,
+      "grindMax": null,
+      "table": "equipment",
+      "type": "kettle",
+      "make": "OXO",
+      "model": "Brew Adjustable Temperature Pour-Over",
+      "id": "01a25fd3-1a14-720c-8d47-32ae60507a2e",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "coffee",
+      "roasterId": "01a25fd3-1a06-7aa0-8211-a02c60b9e805",
+      "origin": "Oaxaca",
+      "estate": "Finca Arabia",
+      "process": "Washed",
+      "roastLevel": "medium",
+      "tagIds": [
+        "01a25fd3-1a00-7ba1-8900-190985cbb759",
+        "01a25fd3-1a02-7623-8dca-e8de9728e13a",
+        "01a25fd3-1a01-728b-8711-8028283ad091"
+      ],
+      "url": "",
+      "id": "01a25fd3-1a09-7647-862f-0a177079dc6b",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "coffee",
+      "roasterId": "01a25fd3-1a06-7aa0-8211-a02c60b9e805",
+      "origin": "Tanzania",
+      "estate": "Aviv Estate",
+      "process": "Wet hulled",
+      "roastLevel": "medium",
+      "tagIds": [
+        "01a25fd3-1a03-7a53-8739-0b6bbc79a1c2",
+        "01a25fd3-1a02-7623-8dca-e8de9728e13a",
+        "01a25fd3-1a04-78a7-8803-c6a568c3e456",
+        "01a25fd3-1a05-79e3-8386-3cd7bc4338f5"
+      ],
+      "url": "",
+      "id": "01a25fd3-1a0a-7749-8477-02044149ef93",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "beans",
+      "coffeeId": "01a25fd3-1a0a-7749-8477-02044149ef93",
+      "roastDate": "2026-12-03",
+      "purchaseDate": "2026-12-05",
+      "qty": 340.1942775,
+      "qtyUnit": "oz",
+      "id": "01a25fd3-1a0b-7532-8ae7-11c2ecacd066",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "dialin",
+      "methodId": "01a25fd3-1a12-7d14-8a58-bae804a2b80b",
+      "coffeeId": "01a25fd3-1a09-7647-862f-0a177079dc6b",
+      "version": 1,
+      "values": {
+        "dose": 15,
+        "temp": 92.22222222222223,
+        "grind": 12,
+        "filter": "Metal",
+        "steps": [
+          {
+            "water": 40,
+            "duration": 30
+          },
+          {
+            "water": 200,
+            "duration": 90
+          },
+          {
+            "water": null,
+            "duration": 30
+          },
+          {
+            "water": null,
+            "duration": null
+          }
+        ]
+      },
+      "stages": [],
+      "id": "01a25fd3-1a0d-7423-8835-19dc03a08a7d",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "dialin",
+      "methodId": "01a25fd3-1a12-7d14-8a58-bae804a2b80b",
+      "coffeeId": "01a25fd3-1a09-7647-862f-0a177079dc6b",
+      "version": 2,
+      "values": {
+        "dose": 24,
+        "temp": 93.33333333333333,
+        "grind": 12,
+        "filter": "Metal",
+        "steps": [
+          {
+            "water": 50,
+            "duration": 30
+          },
+          {
+            "water": 170,
+            "duration": 90
+          },
+          {
+            "water": null,
+            "duration": 30
+          },
+          {
+            "water": 355,
+            "duration": null
+          }
+        ]
+      },
+      "stages": [],
+      "id": "01a25fd3-1a0f-77a4-8b4f-de9b8cb2a480",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "dialin",
+      "methodId": "01a25fd3-1a12-7d14-8a58-bae804a2b80b",
+      "coffeeId": "01a25fd3-1a0a-7749-8477-02044149ef93",
+      "version": 1,
+      "values": {
+        "dose": 17,
+        "temp": 93.33333333333333,
+        "grind": 14,
+        "filter": "Metal",
+        "steps": [
+          {
+            "water": 40,
+            "duration": 30
+          },
+          {
+            "water": 120,
+            "duration": 120
+          },
+          {
+            "water": null,
+            "duration": 30
+          },
+          {
+            "water": 280,
+            "duration": null
+          }
+        ]
+      },
+      "stages": [
+        {
+          "name": "Degassing",
+          "fromDay": 0,
+          "toDay": 4,
+          "overrides": {
+            "steps": {
+              "0": {
+                "duration": 45
+              },
+              "1": {
+                "duration": 105
+              }
+            }
+          }
+        },
+        {
+          "name": "Peak",
+          "fromDay": 5,
+          "toDay": 21,
+          "overrides": {}
+        },
+        {
+          "name": "Fading",
+          "fromDay": 22,
+          "toDay": 35,
+          "overrides": {
+            "dose": 18,
+            "temp": 94.44444444444444,
+            "steps": {
+              "0": {
+                "duration": 20
+              },
+              "1": {
+                "duration": 130
+              }
+            }
+          }
+        },
+        {
+          "name": "Stale",
+          "fromDay": 36,
+          "toDay": null,
+          "overrides": {
+            "dose": 19,
+            "temp": 95,
+            "grind": 13,
+            "steps": {
+              "0": {
+                "duration": 15
+              },
+              "1": {
+                "duration": 150
+              }
+            }
+          }
+        }
+      ],
+      "id": "01a25fd3-1a11-7d13-88dc-e010ff6a04fd",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "dialin",
+      "methodId": "01a25fd3-1a12-7d14-8a58-bae804a2b80b",
+      "coffeeId": "01a25fd3-1a0a-7749-8477-02044149ef93",
+      "version": 2,
+      "values": {
+        "dose": 17,
+        "temp": 90.55555555555556,
+        "grind": 12,
+        "filter": "Metal",
+        "steps": [
+          {
+            "water": 40,
+            "duration": 30
+          },
+          {
+            "water": 120,
+            "duration": 60
+          },
+          {
+            "water": null,
+            "duration": 30
+          },
+          {
+            "water": 280,
+            "duration": null
+          }
+        ]
+      },
+      "stages": [
+        {
+          "name": "Degassing",
+          "fromDay": 0,
+          "toDay": 4,
+          "overrides": {
+            "grind": 11,
+            "steps": {
+              "0": {
+                "duration": 45
+              }
+            }
+          }
+        },
+        {
+          "name": "Peak",
+          "fromDay": 5,
+          "toDay": 21,
+          "overrides": {}
+        },
+        {
+          "name": "Fading",
+          "fromDay": 22,
+          "toDay": 35,
+          "overrides": {
+            "dose": 18,
+            "temp": 92.22222222222223,
+            "steps": {
+              "0": {
+                "duration": 20
+              },
+              "1": {
+                "duration": 70
+              }
+            }
+          }
+        },
+        {
+          "name": "Stale",
+          "fromDay": 36,
+          "toDay": null,
+          "overrides": {
+            "dose": 19,
+            "temp": 93.33333333333333,
+            "steps": {
+              "0": {
+                "duration": 15
+              },
+              "1": {
+                "duration": 75
+              }
+            }
+          }
+        }
+      ],
+      "id": "01a25fd3-1a13-745e-8b00-32aa5aa4257a",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    },
+    {
+      "table": "method",
+      "name": "AeroPress inverted",
+      "kettleId": "01a25fd3-1a14-720c-8d47-32ae60507a2e",
+      "grinderId": "01a25fd3-1a07-7f7b-84cc-aa2c70afd3fa",
+      "brewerId": "01a25fd3-1a08-799c-8ccf-8cb4a0ac4bc1",
+      "steps": [
+        {
+          "name": "Bloom",
+          "instructions": "Stir to wet all grounds",
+          "kettle": true,
+          "postBrew": false
+        },
+        {
+          "name": "Steep",
+          "instructions": "Stir once gently, attach filter cap",
+          "kettle": true,
+          "postBrew": false
+        },
+        {
+          "name": "Press",
+          "instructions": "Flip, press gently, stop when resistance drops",
+          "kettle": false,
+          "postBrew": false
+        },
+        {
+          "name": "Dilute",
+          "instructions": "Top up with cold water",
+          "kettle": false,
+          "postBrew": true
+        }
+      ],
+      "values": {
+        "dose": 17,
+        "temp": 90.55555555555556,
+        "grind": 12,
+        "filter": "Metal",
+        "steps": [
+          {
+            "water": 40,
+            "duration": 30
+          },
+          {
+            "water": 120,
+            "duration": 60
+          },
+          {
+            "water": null,
+            "duration": 30
+          },
+          {
+            "water": 280,
+            "duration": null
+          }
+        ]
+      },
+      "id": "01a25fd3-1a12-7d14-8a58-bae804a2b80b",
+      "createdAt": 1796904000000,
+      "updatedAt": 1796953180802,
+      "deletedAt": null
+    }
+  ]
+}

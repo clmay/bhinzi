@@ -231,6 +231,47 @@ export function rollback(id: string, revId: string) {
   if (rev) write(clone(rev.state), 'rollback');
 }
 
+// ---------- Backup: export, merge, replace ----------
+
+export interface Snapshot {
+  records: AnyRec[];
+  revisions: Revision[];
+}
+
+/** Everything stored, Trash and history included. */
+export const snapshot = (): Snapshot => ({ records: [...raw.values()].map(clone), revisions: clone(state.revisions) });
+
+/**
+ * Put rows in as they are: no new revisions, timestamps untouched. With `replace` they become
+ * the whole database; otherwise records are added or overwritten by id and revisions are added.
+ */
+export async function load(data: Snapshot, replace: boolean) {
+  const records = clone(data.records);
+  const revisions = clone(data.revisions);
+  // Stored first: if that fails, what's on screen still matches what's on disk.
+  await persistence.batch({ clear: replace, records, revisions });
+  if (replace) raw.clear();
+  for (const r of records) raw.set(r.id, r);
+  flush(() =>
+    setState((s) => {
+      if (replace) {
+        s.records = Object.fromEntries(records.map((r) => [r.id, clone(r)]));
+        s.revisions = [];
+      } else {
+        for (const r of records) {
+          if (s.records[r.id]) merge(s.records[r.id], clone(r));
+          else s.records[r.id] = clone(r);
+        }
+      }
+      // By id, so loading the same rows twice doesn't list a snapshot twice.
+      const byId = new Map<string, Revision>();
+      for (const r of [...s.revisions, ...revisions]) if (!byId.has(r.id)) byId.set(r.id, r);
+      s.revisions = [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+    }),
+  );
+  findHeads(state.revisions);
+}
+
 /** Tests only. */
 export function resetDb() {
   persistence = memoryPersistence();
