@@ -29,11 +29,11 @@ const Router = createRouter({
 
 const addable: { kind: FormKind; icon: IconName; title: string; sub: string; preset?: unknown }[] = [
   { kind: 'brew', icon: 'cup', title: 'Brew', sub: 'Start a guided brew' },
-  { kind: 'beans', icon: 'bean', title: 'Beans', sub: 'A new bag' },
+  { kind: 'beans', icon: 'bag', title: 'Beans', sub: 'A new bag' },
   { kind: 'coffee', icon: 'bean', title: 'Coffee', sub: 'Origin, process, tasting notes' },
-  { kind: 'roaster', icon: 'flask', title: 'Roaster', sub: 'Who roasts it' },
+  { kind: 'roaster', icon: 'flame', title: 'Roaster', sub: 'Who roasts it' },
   { kind: 'method', icon: 'timer', title: 'Method', sub: 'Equipment and steps' },
-  { kind: 'equipment', icon: 'gear', title: 'Equipment', sub: 'Brewer, grinder, kettle or scale' },
+  { kind: 'equipment', icon: 'kettle', title: 'Equipment', sub: 'Brewer, grinder, kettle or scale' },
   { kind: 'tag', icon: 'tag', title: 'Tag', sub: 'A tasting note or a review tag' },
 ];
 

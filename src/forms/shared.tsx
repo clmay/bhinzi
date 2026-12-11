@@ -54,7 +54,7 @@ const equipmentRef = (type: EquipmentType, icon: IconName): RefInfo => ({
 const refs = {
   roaster: {
     one: 'roaster',
-    icon: 'flask',
+    icon: 'flame',
     table: 'roaster',
     options: () => all('roaster').map((r) => ({ id: r.id, title: r.name || 'Unnamed roaster', sub: r.location })),
     create: (onSaved) => openForm('roaster', { onSaved }),
@@ -68,7 +68,7 @@ const refs = {
   },
   beans: {
     one: 'bag of beans',
-    icon: 'bean',
+    icon: 'bag',
     table: 'beans',
     options: () =>
       all('beans').map((b) => {

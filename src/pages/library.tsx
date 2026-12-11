@@ -85,7 +85,7 @@ function EquipmentGroup(props: { type: EquipmentType; label: string; plural: str
     <Section title={props.plural} action={<AddButton label={props.label} onClick={add} />}>
       <Listing
         items={all('equipment').filter((e) => e.type === props.type)}
-        icon="gear"
+        icon="kettle"
         emptyTitle={`No ${props.plural.toLowerCase()} yet`}
         emptyText={
           props.type === 'scale'
@@ -130,7 +130,7 @@ export function Library() {
         <Section title="Beans" action={<AddButton label="Beans" onClick={() => openForm('beans')} />}>
           <Listing
             items={all('beans')}
-            icon="bean"
+            icon="bag"
             emptyTitle="No beans yet"
             emptyText="A bag of a coffee. Add it when it arrives; each brew takes its dose off what's left."
             add={{ label: 'Add beans', kind: 'beans' }}
@@ -178,7 +178,7 @@ export function Library() {
         <Section title="Roasters" action={<AddButton label="Roaster" onClick={() => openForm('roaster')} />}>
           <Listing
             items={all('roaster')}
-            icon="flask"
+            icon="flame"
             emptyTitle="No roasters yet"
             emptyText="Who roasts your coffee. One roaster is shared by all of its coffees."
             add={{ label: 'Add a roaster', kind: 'roaster' }}
@@ -192,7 +192,7 @@ export function Library() {
         <Section title="Methods" action={<AddButton label="Method" onClick={() => openForm('method')} />}>
           <Listing
             items={all('method')}
-            icon="cup"
+            icon="timer"
             emptyTitle="No methods yet"
             emptyText="A method is a kettle, a grinder, a brewer and the steps you follow. It works with any coffee."
             add={{ label: 'Add a method', kind: 'method' }}
@@ -216,7 +216,7 @@ export function Library() {
         <Section title="Dial-ins">
           <Listing
             items={currentDialIns()}
-            icon="gear"
+            icon="sliders"
             emptyTitle="No dial-ins yet"
             emptyText="A dial-in holds the values for one method with one coffee. It's created the first time you brew that pair."
           >

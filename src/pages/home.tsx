@@ -120,7 +120,7 @@ export function Home() {
           when={all('beans').length}
           fallback={
             <Empty
-              icon="bean"
+              icon="bag"
               title="No beans yet"
               text="Add a bag when it arrives. Each brew takes its dose off what's left."
               action={
