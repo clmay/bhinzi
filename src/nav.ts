@@ -18,6 +18,8 @@ export interface SheetSpec {
 export interface OpenSheet extends SheetSpec {
   id: number;
   leaving: () => boolean;
+  /** What had the focus before; it gets it back. */
+  from: Element | null;
 }
 
 const fromHash = (): Tab => TABS.find((t) => location.hash === `#/${t}`) ?? 'brew';
@@ -44,7 +46,7 @@ export function go(to: Tab) {
 
 export function openSheet(spec: SheetSpec) {
   const [leaving, setLeaving] = createSignal(false);
-  const sheet = { ...spec, id: ++ids, leaving, leave: () => setLeaving(true) };
+  const sheet = { ...spec, id: ++ids, leaving, from: document.activeElement, leave: () => setLeaving(true) };
   stack = [...stack, sheet];
   history.pushState({ d: stack.length }, '');
   setSheets((s) => [...s, sheet]);
@@ -63,9 +65,15 @@ function trim(to: number) {
   while (stack.length > to) {
     const s = stack[stack.length - 1];
     stack = stack.slice(0, -1);
+    // A number still being typed is taken when its field loses the focus.
+    (document.activeElement as HTMLElement | null)?.blur?.();
     s.leave();
     // Long enough for the way out to play.
-    setTimeout(() => setSheets((all) => all.filter((x) => x.id !== s.id)), 180);
+    setTimeout(() => {
+      flush(() => setSheets((all) => all.filter((x) => x.id !== s.id)));
+      const from = s.from as HTMLElement | null;
+      if (from?.isConnected && document.activeElement === document.body) from.focus({ preventScroll: true });
+    }, 180);
     s.onClose?.();
   }
 }
@@ -79,12 +87,21 @@ export function startNav() {
       return guard();
     }
     going = false;
+    // Forward (or a reload) can land on an entry for a sheet that's no longer there.
+    if (depth() > stack.length) history.replaceState({ ...history.state, d: stack.length }, '');
     trim(depth());
     setTab(fromHash());
     const then = after;
     after = undefined;
     then?.();
   });
+}
+
+/** Stop guarding without going anywhere: the brew ended somewhere else, such as in another tab. */
+export function unguard(ask: () => void) {
+  if (guard !== ask) return;
+  guard = undefined;
+  if (history.state?.live) history.replaceState({ d: 0 }, '');
 }
 
 /** Take over Back until released. Releasing steps out of the guarded entry, then runs `then`. */
