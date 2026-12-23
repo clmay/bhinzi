@@ -30,6 +30,6 @@ npm run build
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 
-Pushing `main` publishes the app at https://www.clm.dev/bhinzi/app/. The prototypes it grew out of are in the history.
+Pushing `main` publishes the landing page in `site/` at https://www.clm.dev/bhinzi/ and the app at https://www.clm.dev/bhinzi/app/. The prototypes it grew out of are in the history.
 
 Animal silhouettes are from [PhyloPic](https://www.phylopic.org), all CC0 or public domain.

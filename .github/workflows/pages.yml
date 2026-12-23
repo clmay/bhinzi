@@ -1,4 +1,4 @@
-# Builds the app and publishes it at https://www.clm.dev/bhinzi/app/.
+# Publishes the landing page at https://www.clm.dev/bhinzi/ and the app at https://www.clm.dev/bhinzi/app/.
 name: Publish to GitHub Pages
 
 on:
