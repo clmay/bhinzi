@@ -380,7 +380,6 @@ export function BrewPage() {
           <section>
             <div class="section-head">
               <h2>How it goes</h2>
-              <span>{lengthOf(steps())}</span>
             </div>
             <ol class="plan">
               <For each={steps()} keyed={false}>
@@ -392,6 +391,13 @@ export function BrewPage() {
                   </li>
                 )}
               </For>
+              <Show when={lengthOf(steps())}>
+                <li class="total">
+                  <strong>Total</strong>
+                  <span>{grams(p().water)}</span>
+                  <time>{lengthOf(steps())}</time>
+                </li>
+              </Show>
             </ol>
           </section>
           </Show>

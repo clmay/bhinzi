@@ -231,6 +231,9 @@ nav button[aria-current] svg { color: var(--accent); }
 .plan li { display: grid; grid-template-columns: minmax(84px, 34%) minmax(0, 1fr) auto; overflow-wrap: break-word; gap: 12px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--line); }
 .plan li > span { color: var(--soft); font-size: 0.9375rem; text-wrap: pretty; }
 .plan time { font-weight: 600; }
+.plan .total { border-top: 2px solid var(--ink); }
+.plan .total span { color: var(--ink); font-weight: 600; }
+.plan .total time { font-weight: 700; }
 
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
 .card.bag { display: flex; flex-direction: column; gap: 5px; padding: 18px 20px; transition: transform 0.12s; }
