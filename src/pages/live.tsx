@@ -1,17 +1,22 @@
 // The brew itself. One instruction, one clock, and the colour of the beans rising behind them.
 import { Dynamic } from '@solidjs/web';
-import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { cups, current, find, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
-import { type Bag, clock, comingChanges, cupsLeft, degrees, grams, grindText, leftIn, type Live, momentAt, PLAIN, plural, type Recipe, type Step, stepLength, stepName } from '../model';
+import { type Bag, clock, comingChanges, cupsLeft, degrees, type Gear, grams, grindText, isInverted, isLow, leftIn, type Live, momentAt, PLAIN, plural, type Recipe, type Step, stepName, weight } from '../model';
 import { guardBack, unguard } from '../nav';
-import { abandonBrew, changeLive, finishBag, finishBrew } from '../next';
+import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
+import { prepFor } from '../prep';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
-const verb = (s: Step) => `${s.cup ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : /^(shot|pull)/i.test(s.name) ? 'Pull' : 'Pour'} to`;
-const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${verb(s)} ${grams(s.to)}`);
+/** A machine or a stove does the pouring. */
+const runs = (s: Step) => /^brew/i.test(s.name);
+const verb = (s: Step) => runs(s) ? 'Brew' : `${s.cup ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : /^(shot|pull)/i.test(s.name) ? 'Pull' : 'Pour'} to`;
+/** "Bloom: pour to", but just "Pour to" for a step called Pour. */
+const lead = (s: Step) => (!s.name.trim() || /pour|top|fill|shot|pull|brew/i.test(s.name) ? verb(s) : `${s.name.trim()}: ${verb(s).toLowerCase()}`);
+const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${lead(s)} ${grams(s.to)}`);
 
 export function LivePage(props: { live: Live }) {
   const [now, setNow] = createSignal(Date.now());
@@ -21,6 +26,28 @@ export function LivePage(props: { live: Live }) {
   const next = () => props.live.steps[index() + 1] as Step | undefined;
   /** The numbers are up, the clock isn't running. */
   const ready = createMemo(() => props.live.startAt === null);
+  const prepping = createMemo(() => ready() && !props.live.ready);
+  const recipe = () => find<Recipe>('recipe', props.live.recipeId);
+  const tasks = createMemo(() => {
+    const r = recipe();
+    const brewing = find<Gear>('gear', r?.brewerId)?.brewing ?? 'other';
+    const word = r?.grindWord ?? '';
+    return prepFor({
+      params: props.live.params,
+      steps: props.live.steps,
+      brewing,
+      inverted: !!r && isInverted(r),
+      filter: r?.filter ?? '',
+      temp: degrees(props.live.params.temp, settings().temp),
+      grind: grindText(props.live.params, word),
+      coffee: find<Bag>('bag', props.live.bagId)?.name,
+      grinder: grinder()?.name,
+      kettle: kettle()?.name,
+    });
+  });
+  /** A machine that minds itself: nothing to time, only something to log. */
+  const unattended = () => find<Gear>('gear', recipe()?.brewerId)?.brewing === 'drip';
+  const got = (id: string) => !!props.live.got?.includes(id);
   const last = () => index() === props.live.steps.length - 1;
   const hue = () => find<Bag>('bag', props.live.bagId)?.hue ?? PLAIN;
 
@@ -36,7 +63,7 @@ export function LivePage(props: { live: Live }) {
   let release: (then?: () => void) => void = () => {};
 
   const stop = () => {
-    if (props.live.startAt === null) return leave(false);
+    if (props.live.startAt === null) return prepping() ? leave(false) : changeLive((l) => void (l.ready = false));
     const dose = grams(props.live.params.dose);
     if (find<Bag>('bag', props.live.bagId))
       ask(
@@ -64,7 +91,7 @@ export function LivePage(props: { live: Live }) {
         if (!b || left === null) return;
         const n = cupsLeft(left, l.params.dose);
         if (n < 1) toast(`That was the last of ${b.name}`, () => finishBag(b.id), 'Finish the bag');
-        else if (n <= settings().lowCups) toast(`${plural(n, 'cup')} left of ${b.name}`);
+        else if (isLow(settings(), left, l.params.dose)) toast(`${settings().lowBy === 'weight' ? weight(left, settings().bagUnit) : plural(n, 'cup')} left of ${b.name}`);
       });
     });
   };
@@ -101,12 +128,12 @@ export function LivePage(props: { live: Live }) {
       }
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
       swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
-      // The sun is down by the time the water reaches the ridge it sets behind.
-      const set = Math.min(1, level / 0.56);
-      page.style.setProperty('--set', set.toFixed(4));
+      // Behind the ridge until the clock starts, and all the way up by the time the water reaches the ridge. There it stays.
+      const low = Math.max(0, 1 - level / 0.56);
+      page.style.setProperty('--low', low.toFixed(4));
       if (shine) {
         shine.style.transform = `translateY(${y.toFixed(1)}px)`;
-        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - set) * 3)));
+        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.87 - level) * 8)));
       }
       const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.
@@ -156,6 +183,14 @@ export function LivePage(props: { live: Live }) {
     const t = Date.now();
     const at = momentAt(props.live, t);
     // Too soon after a change, by tap or by itself: this one was meant for the step before.
+    if (prepping() && unattended()) {
+      const l = plain(props.live);
+      return release(() => {
+        const id = finishBrew(l);
+        toast('Pot logged', () => openCup(id, true), 'Rate');
+      });
+    }
+    if (prepping()) return changeLive((l) => void (l.ready = true));
     if (props.live.startAt === null) {
       setNow(t);
       return changeLive((l) => void (l.startAt = t));
@@ -181,29 +216,64 @@ export function LivePage(props: { live: Live }) {
     });
     setUndoable(null);
   };
-  const extend = () =>
-    changeLive((l) => {
-      const at = momentAt(l, Date.now());
-      const len = stepLength(l, at.index);
-      // On a last step that has run over, ten more seconds count from now.
-      if (len !== null) l.took[at.index] = Math.max(len, at.into) + 10;
-    });
 
   // Laid out like the running step, so starting only sets it going.
   const Ready = () => (
     <>
-      <p class="live-name">{step().to === null ? 'First' : `First, ${verb(step()).toLowerCase()}`}</p>
+      <p class="live-name">{step().to === null ? 'First' : `First, ${lead(step())[0].toLowerCase()}${lead(step()).slice(1)}`}</p>
       <h1>{step().to === null ? order(step(), 0) : grams(step().to!)}</h1>
       <Clock text={clock(step().secs ?? 0)} quiet />
       <p class="live-note">{step().note}</p>
     </>
   );
-  const Numbers = () => (
-      <dl class="live-set">
-        <div><dt>Coffee</dt><dd>{grams(props.live.params.dose)}</dd></div>
-        <div><dt>Grind</dt><dd>{grindText(props.live.params, find<Recipe>('recipe', props.live.recipeId)?.grindWord ?? '')}</dd></div>
-        <div><dt>Temp</dt><dd>{degrees(props.live.params.temp, settings().temp)}</dd></div>
-      </dl>
+  /** Tick things off, or don't: the button at the foot works either way. */
+  const Prep = () => (
+    <div class="live-face prep">
+      <header>
+        <button type="button" class="icon-btn" aria-label="Stop" onClick={stop}>
+          <Icon name="x" />
+        </button>
+        <span class="live-count">{recipe()?.name}</span>
+        <span class="icon-btn" />
+      </header>
+      <div class="live-main">
+        <h1>Get ready</h1>
+        <ul>
+          <For each={tasks()} keyed={false}>
+            {(t) => (
+              <li>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={got(t().id) ? 'true' : 'false'}
+                  onClick={() => {
+                    const id = t().id;
+                    changeLive((l) => void (l.got = l.got?.includes(id) ? l.got.filter((x) => x !== id) : [...(l.got ?? []), id]));
+                  }}
+                >
+                  <span class="tick">
+                    <Icon name="check" size={18} />
+                  </span>
+                  <span>
+                    <strong>{t().what}</strong>
+                    <Show when={t().detail}>
+                      <small>{t().detail}</small>
+                    </Show>
+                  </span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+      <footer>
+        <div class="live-buttons">
+          <button type="button" class="btn start" ref={(el) => (main = el)} onClick={advance}>
+            {unattended() ? 'Log the pot' : 'All set'}
+          </button>
+        </div>
+      </footer>
+    </div>
   );
 
   const Scene = (scene: { wet?: boolean }) => (
@@ -211,7 +281,7 @@ export function LivePage(props: { live: Live }) {
       {(w) => (
         <>
           <Show when={!scene.wet}>
-            <Dynamic component={w().Sunset} shape={tall ? 'tall' : 'wide'} />
+            <Dynamic component={w().Sunrise} shape={tall ? 'tall' : 'wide'} />
           </Show>
           <Show when={tall} fallback={<Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="wide" />}>
             <Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="tall" />
@@ -258,7 +328,7 @@ export function LivePage(props: { live: Live }) {
 
       <div class="live-main">
         <Show when={!ready()} fallback={<Ready />}>
-          <p class="live-name">{step().to === null ? '\u00a0' : verb(step())}</p>
+          <p class="live-name">{step().to === null ? '\u00a0' : lead(step())}</p>
           <h1>{step().to === null ? order(step(), index()) : grams(step().to!)}</h1>
           <Show when={m().left !== null} fallback={<Clock text={clock(Math.floor(m().into))} quiet />}>
             <Clock text={m().left! > 0 ? clock(Math.ceil(m().left!)) : `+${clock(Math.floor(-m().left!))}`} />
@@ -269,7 +339,7 @@ export function LivePage(props: { live: Live }) {
 
       <footer>
         <div class="live-under">
-          <Show when={!ready()} fallback={<Numbers />}>
+          <Show when={!ready()}>
             <p class="live-next">
               <Show when={next()} fallback={m().left === null || m().left! <= 0 ? 'Tap Done when it’s ready' : 'Then it’s ready'}>
                 Then <strong>{order(next()!, index() + 1)}</strong>
@@ -279,16 +349,7 @@ export function LivePage(props: { live: Live }) {
         </div>
         <div class="live-buttons">
           <Show when={!ready()}>
-            <Show
-              when={undoable()}
-              fallback={
-                <Show when={m().left !== null}>
-                  <button type="button" class="btn ghost" onClick={extend}>
-                    +10 s
-                  </button>
-                </Show>
-              }
-            >
+            <Show when={undoable()}>
               <button type="button" class="btn ghost" onClick={goBack}>
                 <Icon name="undo" size={20} /> Back
               </button>
@@ -306,14 +367,16 @@ export function LivePage(props: { live: Live }) {
     <main class="live" ref={(el) => (page = el)} data-hue={hue()} onClick={wake}>
       <Scene />
       <div class="live-swell" ref={(el) => (swell = el)} aria-hidden="true" />
-      <Face />
+      <Show when={prepping()} fallback={<Face />}>
+        <Prep />
+      </Show>
       {/* Paint only: taps and focus belong to the first face. */}
       <div class="live-fill" ref={(el) => (fill = el)} aria-hidden="true" inert>
         <Scene wet />
         <Face over />
       </div>
       <p class="sr-only" role="status">
-        {ready() ? '' : `${order(step(), index())}. ${step().note}`}
+        {prepping() ? 'Get ready' : ready() ? '' : `${order(step(), index())}. ${step().note}`}
       </p>
     </main>
   );

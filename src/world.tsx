@@ -66,7 +66,7 @@ function Frame(props: { place: Place; class: string; children: JSX.Element }) {
   );
 }
 
-/** The far ridge and what walks on it, which the sun goes down behind. */
+/** The far ridge and what walks on it, which the sun comes up behind. */
 const Horizon = (props: { p: Place }) => {
   const p = props.p;
   const tall = p.w < p.h;
@@ -83,16 +83,16 @@ const Horizon = (props: { p: Place }) => {
   );
 };
 
-/** Where the sun is at the start, how big, and how far it has to go: half the horizon, and all but touching it. */
+/** Where the sun stands clear of the ridge, how big it is (half the horizon), and how far below that it hides. */
 const SUN = { tall: { x: 288, y: 214, r: 106, down: 236 }, wide: { x: 905, y: 252, r: 200, down: 296 } };
 
-/** The sun going down behind the ridge. `--set` runs from 0 to 1 as the brew goes on. */
-export function Sunset(props: { shape: 'tall' | 'wide' }) {
+/** The sun coming up over the ridge. `--low` is 1 while it's hidden and 0 once it stands clear. */
+export function Sunrise(props: { shape: 'tall' | 'wide' }) {
   const p = PLACES[props.shape];
   const s = SUN[props.shape];
   const horizon = p.far(s.x);
   return (
-    <svg class="sunset" viewBox={`0 0 ${p.w} ${p.h}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ '--down': `${s.down}px` }}>
+    <svg class="sunrise" viewBox={`0 0 ${p.w} ${p.h}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ '--down': `${s.down}px` }}>
       <defs>
         <linearGradient id="sun-face" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#ffdc6b" />
@@ -118,7 +118,7 @@ export function Sunset(props: { shape: 'tall' | 'wide' }) {
           ))}
         </mask>
       </defs>
-      {/* The sky warms from the ridge up as it sinks. */}
+      {/* The sky is warmest along the ridge. */}
       <rect class="dusk" x="0" y={horizon - p.h * 0.34} width={p.w} height={p.h * 0.36} fill="url(#sun-dusk)" />
       <g class="sun">
         <circle cx={s.x} cy={s.y} r={s.r * 2.3} fill="url(#sun-glow)" />
@@ -159,7 +159,7 @@ export const Glitter = () => (
   </svg>
 );
 
-/** Dry land, dusk. */
+/** Dry land, daybreak. */
 export function Savanna(props: { shape: 'tall' | 'wide' }) {
   const p = PLACES[props.shape];
   const tall = props.shape === 'tall';
