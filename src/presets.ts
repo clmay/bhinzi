@@ -72,7 +72,7 @@ export const TECHNIQUES: Technique[] = [
     filter: 'Paper',
     dose: 12.5,
     temp: 92,
-    grindWord: 'Fine',
+    grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 40, 30, 'Wet all the coffee, then swirl.'),
       step('Pour', 200, 15, 'Then set the plunger on top to seal.'),
@@ -88,7 +88,7 @@ export const TECHNIQUES: Technique[] = [
     filter: 'Paper',
     dose: 12.5,
     temp: 92,
-    grindWord: 'Fine',
+    grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 40, 30, 'Wet all the coffee, then swirl.'),
       step('Pour', 200, 15, 'Then screw the cap on.'),
@@ -104,7 +104,7 @@ export const TECHNIQUES: Technique[] = [
     filter: 'Paper',
     dose: 17,
     temp: 92,
-    grindWord: 'Fine',
+    grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 40, 30, 'Stir to wet all the coffee.'),
       step('Steep', 160, 60, 'Stir once, gently. Screw the cap on.'),

@@ -278,29 +278,23 @@ export function fineOf(g: Gear | null | undefined): number {
 }
 
 /**
- * Where to begin on a grinder for a way of brewing and a recipe's grind word. The chart has a point for each way of
- * brewing; the word says where among them this recipe belongs, so a Chemex's "Medium-coarse" isn't a V60's "Medium-fine".
+ * Where to begin on a grinder. The number published for the way of brewing comes first: anyone can look it up, and it's
+ * easily changed. Only what a chart leaves out is worked out from the points it has. "Pour-over" on a chart means a V60,
+ * so the recipe's word places flat beds and Chemexes on the coarser side of it.
  */
 export function startOn(g: Gear | null | undefined, b: Brewing, word = ''): number | undefined {
   if (!g) return undefined;
   const s = g.start;
-  const usual = s[b] ?? (b === 'drip' ? (s.release ?? s.pourover) : undefined);
-  if (b === 'espresso' || b === 'moka') return usual;
   const between = (from: number | undefined, to: number | undefined, part: number) => (from === undefined || to === undefined ? undefined : from + (to - from) * part);
-  const coarser = g.finer === 'low' ? 1 : -1;
   const w = word.trim().toLowerCase();
-  if (b === 'aeropress') {
-    if (!/^(very )?fine$/.test(w)) return usual;
-    // Charts put it close to pour-over, which is coarse for a two-minute steep: go half-way to espresso instead.
-    const fine = between(s.espresso, s.pourover, 0.5) ?? between(s.moka, s.aeropress, 0.5);
-    if (fine === undefined) return usual;
-    // A setting between two clicks goes to the finer one.
-    const at = onDial(g, fine - coarser * g.step * 0.25);
-    return usual !== undefined && (at - usual) * coarser > 0 ? usual : at;
-  }
+  const plain = b === 'pourover' && /^medium(-coarse)?$/.test(w) ? undefined : s[b];
+  if (plain !== undefined || b === 'espresso' || b === 'moka') return plain;
   const medium = s.release ?? between(s.pourover, s.french, 0.35);
-  const at = { 'medium-fine': s.pourover, medium, 'medium-coarse': between(medium, s.french, 0.5) ?? medium, coarse: s.french ?? medium }[w];
-  return at === undefined ? usual : onDial(g, at);
+  const at =
+    b === 'aeropress' ? between(s.espresso ?? s.moka, s.pourover, 0.6)
+    : b === 'french' ? undefined
+    : { 'medium-fine': s.pourover, 'medium-coarse': between(medium, s.french, 0.5) ?? medium, coarse: s.french }[w] ?? medium ?? s.pourover;
+  return at === undefined ? undefined : onDial(g, at);
 }
 
 /** The nearest setting the dial really has. */
