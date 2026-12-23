@@ -343,7 +343,7 @@ details[open] summary svg { rotate: 180deg; }
 .how-other { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 500; }
 .how-other select { width: auto; }
 .colophon { display: grid; gap: 26px; }
-.colophon-lead { font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; text-wrap: balance; }
+.colophon-lead { display: grid; gap: 12px; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; text-wrap: balance; }
 .colophon .weave { height: 15px; opacity: 1; background: linear-gradient(90deg, var(--evening)); }
 .colophon section { display: grid; gap: 8px; }
 .colophon p { text-wrap: pretty; }

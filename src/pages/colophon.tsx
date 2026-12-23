@@ -59,9 +59,12 @@ const Packages = (props: { list: Package[] }) => (
 
 export const Colophon = () => (
   <div class="colophon">
-    <p class="colophon-lead">
-      <em>Bhinzi</em> is Shona for bean. This one is made of other people’s good work. Thank you.
-    </p>
+    <div class="colophon-lead">
+      <p>
+        <em>Bhinzi</em> is Shona for “beans”, including coffee beans!
+      </p>
+      <p>This app is built on top of many others’ good work. Thank you.</p>
+    </div>
     <Weave n={0} />
 
     <section>
