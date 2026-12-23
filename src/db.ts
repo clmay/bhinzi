@@ -1,0 +1,248 @@
+// The whole database: plain records, mirrored in memory for the UI, kept in IndexedDB.
+import { createStore, flush } from 'solid-js';
+import type { Bag, Cup, Rec, Recipe, Settings } from './model';
+
+export interface Disk {
+  load(): Promise<Rec[]>;
+  put(rec: Rec): void;
+  del(id: string): void;
+}
+
+const noDisk: Disk = { load: async () => [], put() {}, del() {} };
+let disk = noDisk;
+
+const [state, setState] = createStore<{ ready: boolean; error: string; recs: Record<string, Rec> }>({ ready: false, error: '', recs: {} });
+/** Source of truth for writes: a store reads back its old value until it is flushed. */
+const raw = new Map<string, Rec>();
+
+export const dbReady = () => state.ready;
+export const dbError = () => state.error;
+
+/** A deep, plain copy. Read inside a computation, it subscribes to all it copies. */
+export const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
+const DEFAULTS: Settings = {
+  id: 'settings',
+  type: 'settings',
+  createdAt: 0,
+  updatedAt: 0,
+  deletedAt: null,
+  temp: 'C',
+  bagUnit: 'g',
+  sound: true,
+  bagId: null,
+  recipeId: null,
+  tweaks: null,
+  live: null,
+};
+
+const localDefaults = (): Settings => {
+  const us = typeof navigator !== 'undefined' && /-(US|LR|BS|BZ|KY|PW)$/i.test(navigator.language);
+  return us ? { ...DEFAULTS, temp: 'F', bagUnit: 'oz' } : DEFAULTS;
+};
+
+export async function startDb(open: () => Promise<Disk>) {
+  try {
+    disk = await open();
+    const old = Date.now() - 30 * 86_400_000;
+    for (const r of await disk.load()) {
+      if (r.deletedAt !== null && r.deletedAt < old) disk.del(r.id);
+      else raw.set(r.id, r);
+    }
+    mirror((s) => {
+      s.recs = Object.fromEntries([...raw].map(([id, r]) => [id, plain(r)]));
+      s.ready = true;
+    });
+  } catch (e) {
+    console.error(e);
+    setState((s) => void (s.error = e instanceof Error ? e.message : String(e)));
+  }
+}
+
+// Event handlers see their own changes as soon as a write returns.
+const mirror = (fn: (s: typeof state) => void) => flush(() => setState(fn as never));
+
+/** Write only what differs, so a record keeps its identity and only readers of what changed re-run. */
+function merge(to: any, from: any) {
+  if (Array.isArray(to)) to.length > from.length && to.splice(from.length);
+  else for (const k of Object.keys(to)) if (!(k in from)) delete to[k];
+  for (const k of Object.keys(from)) {
+    const a = to[k];
+    const b = from[k];
+    const both = a && b && typeof a === 'object' && typeof b === 'object';
+    if (both && Array.isArray(a) === Array.isArray(b)) merge(a, b);
+    else if (a !== b) to[k] = b;
+  }
+}
+
+function show(id: string) {
+  const r = raw.get(id);
+  mirror((s) => {
+    if (r && s.recs[id]) merge(s.recs[id], plain(r));
+    else if (r) s.recs[id] = plain(r);
+    else delete s.recs[id];
+  });
+}
+
+// ---------- Other tabs ----------
+
+const channel = typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined' ? new BroadcastChannel('bhinzi2') : undefined;
+if (channel)
+  channel.onmessage = (e: MessageEvent<{ id: string; rec: Rec | null }>) => {
+    const { id, rec } = e.data;
+    if (rec) raw.set(id, rec);
+    else raw.delete(id);
+    show(id);
+  };
+
+// ---------- Reading ----------
+
+const list = <T extends Rec>(type: T['type']) =>
+  Object.values(state.recs).filter((r) => r.type === type && r.deletedAt === null) as T[];
+
+export const settings = (): Settings => {
+  const s = state.recs.settings as Settings | undefined;
+  return s ? { ...DEFAULTS, ...s } : localDefaults();
+};
+export const bags = () => list<Bag>('bag').sort((a, b) => b.createdAt - a.createdAt);
+export const recipes = () => list<Recipe>('recipe').sort((a, b) => a.createdAt - b.createdAt);
+export const cups = () => list<Cup>('cup').sort((a, b) => b.at - a.at);
+export const trash = () =>
+  Object.values(state.recs)
+    .filter((r) => r.deletedAt !== null)
+    .sort((a, b) => b.deletedAt! - a.deletedAt!);
+export const everything = (): Rec[] => [...raw.values()].map(plain);
+
+export function find<T extends Bag | Recipe | Cup>(type: T['type'], id: string | null | undefined): T | undefined {
+  const r = id ? state.recs[id] : undefined;
+  return r && r.type === type && r.deletedAt === null ? (r as T) : undefined;
+}
+
+/** A record as it is right now, detached from the UI. For event handlers. */
+export const current = <T extends Rec>(id: string): T | undefined => {
+  const r = raw.get(id);
+  return r && (plain(r) as T);
+};
+
+// ---------- Writing ----------
+
+/** While set, notes what each record was before it was touched. */
+let before: Map<string, Rec | null> | null = null;
+
+export function put(rec: Rec, touch = true) {
+  const next = plain(touch ? { ...rec, updatedAt: Date.now() } : rec);
+  if (before && !before.has(rec.id)) before.set(rec.id, raw.get(rec.id) ?? null);
+  raw.set(rec.id, next);
+  show(rec.id);
+  disk.put(next);
+  channel?.postMessage({ id: rec.id, rec: next });
+}
+
+function drop(id: string) {
+  raw.delete(id);
+  show(id);
+  disk.del(id);
+  channel?.postMessage({ id, rec: null });
+}
+
+export function patch<T extends Rec>(id: string, change: Partial<T>) {
+  const r = raw.get(id);
+  if (r) put({ ...r, ...change } as Rec);
+}
+
+export const patchSettings = (change: Partial<Settings>) =>
+  put({ ...((raw.get('settings') as Settings | undefined) ?? localDefaults()), ...change });
+
+export const remove = (id: string) => patch(id, { deletedAt: Date.now() });
+export const restore = (id: string) => patch(id, { deletedAt: null });
+
+/** Run changes and hand back a way to undo them all. */
+export function undoable(fn: () => void): () => void {
+  const outer = before;
+  const mine = (before = new Map());
+  try {
+    fn();
+  } finally {
+    before = outer;
+  }
+  return () => {
+    for (const [id, was] of mine) {
+      if (was) put(was);
+      else drop(id);
+    }
+  };
+}
+
+export function emptyTrash() {
+  for (const r of [...raw.values()]) if (r.deletedAt !== null) drop(r.id);
+}
+
+export function eraseAll() {
+  for (const id of [...raw.keys()]) drop(id);
+}
+
+let last = 0;
+/** Fields every new record starts with. Ids sort by time. */
+export function fresh() {
+  const now = Date.now();
+  last = Math.max(now, last + 1);
+  const hex = last.toString(16).padStart(12, '0');
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const id = `${hex.slice(0, 8)}-${hex.slice(8)}-7${rand.slice(0, 3)}-8${rand.slice(3, 6)}-${rand.slice(6, 18)}`;
+  return { id, createdAt: last, updatedAt: last, deletedAt: null };
+}
+
+// ---------- IndexedDB ----------
+
+const wait = <T>(r: IDBRequest<T>) =>
+  new Promise<T>((ok, no) => {
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => no(r.error);
+  });
+
+export async function openDisk(name = 'bhinzi2'): Promise<Disk> {
+  const open = indexedDB.open(name, 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('records', { keyPath: 'id' });
+  const db = await wait(open);
+  navigator.storage?.persist?.().catch(() => {});
+  // IndexedDB commits a moment later, so a write made just before the app closes could be lost.
+  // Each is noted in localStorage first, crossed off once committed, and replayed at the next start.
+  const PRE = `${name}:pending:`;
+  const write = (id: string, rec: Rec | null) => {
+    const key = PRE + id;
+    const value = rec ? JSON.stringify(rec) : '';
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      /* full or blocked: IndexedDB alone still works */
+    }
+    const t = db.transaction('records', 'readwrite');
+    if (rec) t.objectStore('records').put(rec);
+    else t.objectStore('records').delete(id);
+    t.oncomplete = () => {
+      if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+    };
+    t.onabort = () => console.error('Could not save', t.error);
+  };
+  return {
+    async load() {
+      const keys = Object.keys(localStorage).filter((k) => k.startsWith(PRE));
+      if (keys.length) {
+        const t = db.transaction('records', 'readwrite');
+        for (const k of keys) {
+          const v = localStorage.getItem(k);
+          if (v) t.objectStore('records').put(JSON.parse(v));
+          else t.objectStore('records').delete(k.slice(PRE.length));
+        }
+        await new Promise<void>((ok, no) => {
+          t.oncomplete = () => ok();
+          t.onabort = () => no(t.error);
+        });
+        for (const k of keys) localStorage.removeItem(k);
+      }
+      return wait(db.transaction('records').objectStore('records').getAll()) as Promise<Rec[]>;
+    },
+    put: (rec) => write(rec.id, rec),
+    del: (id) => write(id, null),
+  };
+}
