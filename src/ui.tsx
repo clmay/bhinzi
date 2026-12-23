@@ -468,11 +468,13 @@ function Frame(props: { sheet: OpenSheet }) {
 
 export const Sheets = () => <For each={sheets()}>{(s) => <Frame sheet={s} />}</For>;
 
-/** A question with big, plain answers. */
-export function ask(title: string, text: string, answers: { label: string; sub?: string; danger?: boolean; run?: () => void }[], done = 'Cancel') {
+/** A question with big, plain answers. `unanswered`: it was closed without one. */
+export function ask(title: string, text: string, answers: { label: string; sub?: string; danger?: boolean; run?: () => void }[], done = 'Cancel', unanswered?: () => void) {
+  let answered = false;
   openSheet({
     title,
     done,
+    onClose: () => !answered && unanswered?.(),
     view: () => (
       <>
         <Show when={text}>
@@ -481,7 +483,7 @@ export function ask(title: string, text: string, answers: { label: string; sub?:
         <div class="answers">
           <For each={answers}>
             {(a) => (
-              <button type="button" class={['btn', { danger: !!a.danger }]} onClick={() => closeSheet(a.run)}>
+              <button type="button" class={['btn', { danger: !!a.danger }]} onClick={() => { answered = true; closeSheet(a.run); }}>
                 <span>
                   {a.label}
                   <Show when={a.sub}>

@@ -23,6 +23,8 @@ export interface Gear extends Base {
   kind: GearKind;
   name: string;
   brewing: Brewing; // brewers
+  /** AeroPress: how its owner said they stand it, for its first recipe. */
+  inverted?: boolean;
   /** Grams of water it takes; for espresso, grams of coffee its basket takes. Null = not known, so nothing is checked. */
   holds: number | null;
   filters: string[]; // brewers

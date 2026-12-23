@@ -1,13 +1,13 @@
 // First run: what they brew with, one or several, and the first cup is ready.
 import { For, Show } from 'solid-js';
-import { eraseSample, gear, patchSettings, recipes, remove, undoable } from '../db';
+import { eraseSample, gear, patch, patchSettings, recipes, remove, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Gear, heatsItself } from '../model';
 import { recipeFor, usualFor } from '../presets';
 import { grinder } from '../next';
 import { loadSample, wanted } from '../sample';
 import { Cloth } from '../scene';
-import { toast, Wordmark } from '../ui';
+import { ask, toast, Wordmark } from '../ui';
 import { askForTheRest, openGearSearch, WAYS, WayIcon } from './gear';
 import { KeepCard } from './keep';
 import { addRecipe } from './recipes';
@@ -21,13 +21,35 @@ export function beginWith(g: Gear) {
 
 const titleOf = (w: (typeof WAYS)[number]) => `Which ${w.label.replace(/^[^A]/, (c) => c.toLowerCase())}?`;
 
+/** An AeroPress is used one way up or the other, and its owner knows which. Without an answer it's back to the search. */
+export function whichWayUp(g: Gear, undo: () => void, again: () => void, then: (g: Gear) => void) {
+  if (g.brewing !== 'aeropress') return then(g);
+  const stand = (inverted: boolean) => () => {
+    patch<Gear>(g.id, { inverted });
+    then({ ...g, inverted });
+  };
+  ask(
+    'Which way up?',
+    '',
+    [
+      { label: 'Upright', sub: 'The original way, standing on the cup', run: stand(false) },
+      { label: 'Inverted', sub: 'Upside down, then flipped onto the cup', run: stand(true) },
+    ],
+    'Back',
+    () => {
+      undo();
+      again();
+    },
+  );
+}
+
 export const Ways = (props: { then: (g: Gear, undo: () => void, again: () => void) => void }) => (
   <div class="ways">
     <For each={WAYS}>
       {(w) => (
         <button type="button" class="card way-card" onClick={() => {
-            const ask = () => openGearSearch('brewer', (g, undo) => props.then(g, undo, ask), { brewing: w.brewing, title: titleOf(w) });
-            ask();
+            const search = () => openGearSearch('brewer', (g, undo) => props.then(g, undo, search), { brewing: w.brewing, title: titleOf(w) });
+            search();
           }}>
           <WayIcon brewing={w.brewing} />
           <strong>{w.label}</strong>
@@ -64,7 +86,7 @@ export const WelcomePage = () => (
       <h1>How do you brew?</h1>
       <p class="lead">Pick each one you use.</p>
     </div>
-    <Ways then={() => {}} />
+    <Ways then={(g, undo, again) => whichWayUp(g, undo, again, () => {})} />
     <Show
       when={gear('brewer').length}
       fallback={
@@ -84,7 +106,7 @@ export const WelcomePage = () => (
           <For each={gear('brewer')}>
             {(g) => (
               <button type="button" class="chip on" aria-label={`Remove ${g.name}`} onClick={() => remove(g.id)}>
-                {g.name}
+                {g.name}{g.brewing === 'aeropress' && g.inverted ? ', inverted' : ''}
                 <Icon name="x" size={14} />
               </button>
             )}

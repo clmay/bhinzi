@@ -116,6 +116,7 @@ export function clean(r: Raw): Rec | null {
         kind: r.kind,
         name: str(r.name, 200) || 'My gear',
         brewing: BREWS.includes(r.brewing) ? r.brewing : 'other',
+        ...(typeof r.inverted === 'boolean' ? { inverted: r.inverted } : {}),
         holds: num(r.holds) || null,
         filters: words(r.filters),
         min: ranged ? min : null,

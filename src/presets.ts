@@ -203,7 +203,7 @@ export const TECHNIQUES: Technique[] = [
 /** The technique to begin with for a brewer. */
 export const usualFor = (g: Gear): Technique => {
   const name = g.name.toLowerCase();
-  const all = TECHNIQUES.filter((t) => t.brewing === g.brewing);
+  const all = TECHNIQUES.filter((t) => t.brewing === g.brewing && (g.brewing !== 'aeropress' || !!t.inverted === !!g.inverted));
   const how = /chemex/.test(name) ? 'Big batch' : /kalita|wave|flat|april|orea|stagg/.test(name) ? 'Gentle pulses' : '';
   return all.find((t) => t.how === how) ?? all[0];
 };

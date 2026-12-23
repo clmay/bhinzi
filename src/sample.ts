@@ -4,7 +4,7 @@ import coffees from './data/coffees.json';
 import type { Coffee } from './catalog';
 import { bags, cups, fresh, gear, patchSettings, put, recipes, settings } from './db';
 import { ageOn, type Bag, baseParams, type Cup, fineOf, type Gear, type Hue, HUES, isoDay, onDial, type Recipe, scaleSteps, startOn, timeOf } from './model';
-import { recipeFor, TECHNIQUES } from './presets';
+import { recipeFor, usualFor } from './presets';
 
 const DAY = 86_400_000;
 
@@ -37,7 +37,7 @@ export function loadSample(now = Date.now()) {
           make('brewer', 'Gaggia Classic Pro', { brewing: 'espresso', holds: 14 }),
           make('brewer', 'Bodum Chambord 1 L (8 cup)', { brewing: 'french', holds: 1000, filters: ['Metal'] }),
         ];
-    for (const g of brewers) add({ ...recipeFor(g, TECHNIQUES.find((t) => t.brewing === g.brewing)!, mill?.id ?? null), ...base(60) });
+    for (const g of brewers) add({ ...recipeFor(g, usualFor(g), mill?.id ?? null), ...base(60) });
   }
   const ways = recipes().map((r) => ({ r, g: gear('brewer').find((g) => g.id === r.brewerId) }));
 

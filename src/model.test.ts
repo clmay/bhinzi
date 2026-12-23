@@ -5,7 +5,7 @@ import {
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
-import { recipeFor, TECHNIQUES } from './presets';
+import { recipeFor, TECHNIQUES, usualFor } from './presets';
 
 const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
 
@@ -278,6 +278,8 @@ test('which way up an AeroPress recipe goes', () => {
   expect(isInverted({ name: 'AeroPress inverted' })).toBe(true);
   expect(isInverted({ name: 'AeroPress inverted', inverted: false })).toBe(false);
   expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true, true]);
+  // The first recipe is made the way its owner said.
+  expect([undefined, false, true].map((inverted) => usualFor(gear({ inverted })).how)).toEqual(['Upright', 'Upright', 'Inverted']);
   // Turning it over changes nothing about the coffee.
   const [up, over] = TECHNIQUES.filter((t) => t.brewing === 'aeropress');
   const same = (t: typeof up) => [t.dose, waterOf(t.steps), t.temp, t.grindWord, t.filter, t.steps.map((s) => [s.name, s.to, s.secs])];

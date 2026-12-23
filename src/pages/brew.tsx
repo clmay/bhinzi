@@ -16,7 +16,7 @@ import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { openGrinders, WayIcon } from './gear';
 import { openNewRecipe, openRecipe, turnOver } from './recipes';
-import { beginWith, Ways } from './welcome';
+import { beginWith, Ways, whichWayUp } from './welcome';
 
 /** "Day 9 · Peak · 14 cups left" */
 export function BagFacts(props: { bag: Bag; dose?: number }) {
@@ -138,12 +138,16 @@ export const addBrewer = () =>
     done: 'Cancel',
     view: () => (
       <Ways
-        then={(g) =>
-          closeSheet(() => {
-            if (!recipes().some((r) => r.brewerId === g.id)) beginWith(g);
-            toast(`${g.name} is ready to brew with`);
-          })
-        }
+        then={(g, undo, again) => {
+          const known = recipes().some((r) => r.brewerId === g.id);
+          const add = (g: Gear) =>
+            closeSheet(() => {
+              if (!known) beginWith(g);
+              toast(`${g.name} is ready to brew with`);
+            });
+          if (known) add(g);
+          else whichWayUp(g, undo, again, add);
+        }}
       />
     ),
   });
@@ -237,7 +241,7 @@ export function BrewPage() {
               fallback={
                 <>
                   <h2>How do you brew?</h2>
-                  <Ways then={(g) => beginWith(g)} />
+                  <Ways then={(g, undo, again) => whichWayUp(g, undo, again, beginWith)} />
                 </>
               }
             >
