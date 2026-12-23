@@ -1,7 +1,7 @@
-import { Match, Show, Switch, For } from 'solid-js';
-import { cups, bags, dbError, dbReady, recipes, settings } from './db';
+import { createEffect, Match, Show, Switch, For } from 'solid-js';
+import { dbError, dbReady, isNew, settings } from './db';
 import { Icon, type IconName } from './icons';
-import { go, sheets, type Tab, tab } from './nav';
+import { go, goHome, sheets, type Tab, tab } from './nav';
 import { BeansPage } from './pages/beans';
 import { BrewPage } from './pages/brew';
 import { JournalPage } from './pages/journal';
@@ -36,7 +36,14 @@ const Nav = () => (
 );
 
 export function App() {
-  const isNew = () => !recipes().length && !bags().length && !cups().length && !settings().welcomed;
+  // The welcome page takes over whichever tab was open, however it came to that: cleared, undone, or emptied in another window.
+  // The address has to follow. Open sheets have entries of their own in the history, so they go first.
+  createEffect(
+    () => isNew() && !sheets().length,
+    (welcome) => {
+      if (welcome) goHome();
+    },
+  );
   return (
     <>
       <Switch

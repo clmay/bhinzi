@@ -273,6 +273,8 @@ export function adoptGrinds() {
     if (r.type === 'cup' && r.grinderId === null && r.params.grind !== null) put({ ...r, grinderId: g.id, fine: fineOf(g) });
   }
 }
+/** Nothing set up yet, or nothing left: the welcome page shows. */
+export const isNew = () => state.ready && !settings().live && !recipes().length && !bags().length && !cups().length && !settings().welcomed;
 export const hasSample = () => Object.values(state.recs).some((r) => r.sample);
 
 export function eraseAll() {

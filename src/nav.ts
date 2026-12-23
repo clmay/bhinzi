@@ -1,7 +1,8 @@
 // Where the user is: a tab, a stack of sheets over it, and Back doing the obvious thing with both.
 // The browser's history is the single source of truth; each sheet is one entry in it.
 import type { JSX } from '@solidjs/web';
-import { createSignal, flush } from 'solid-js';
+import { createSignal, flush, untrack } from 'solid-js';
+import { isNew } from './db';
 
 export type Tab = 'brew' | 'beans' | 'journal' | 'settings';
 const TABS: Tab[] = ['brew', 'beans', 'journal', 'settings'];
@@ -50,6 +51,19 @@ export function go(to: Tab) {
   window.scrollTo(0, 0);
 }
 
+/** Back to the start once there's nothing left to show here. Back shouldn't return to the emptied page, so this takes its place. */
+export function goHome() {
+  if (fromHash() === 'brew') return;
+  history.replaceState({ d: 0 }, '', urlOf('brew'));
+  setTab('brew');
+  window.scrollTo(0, 0);
+}
+
+/** An address that names no tab shows Brew, so it should say so. */
+function tidy() {
+  if (location.hash && fromHash() === 'brew') history.replaceState(history.state, '', urlOf('brew'));
+}
+
 export function openSheet(spec: SheetSpec) {
   const [leaving, setLeaving] = createSignal(false);
   const sheet = { ...spec, id: ++ids, leaving, from: document.activeElement, leave: () => setLeaving(true) };
@@ -90,6 +104,7 @@ function trim(to: number, back = false) {
 export function startNav() {
   // Sheets don't survive a reload.
   if (depth()) history.replaceState({ d: 0 }, '');
+  tidy();
   window.addEventListener('popstate', () => {
     if (guard && !going && !stack.length) {
       history.pushState({ d: 0, live: true }, '');
@@ -99,8 +114,11 @@ export function startNav() {
     going = false;
     // Forward (or a reload) can land on an entry for a sheet that's no longer there.
     if (depth() > stack.length) history.replaceState({ ...history.state, d: stack.length }, '');
+    tidy();
     trim(depth(), back);
     setTab(fromHash());
+    // An older entry can be for a tab that has since been emptied.
+    if (!stack.length && untrack(isNew)) goHome();
     const then = after;
     after = undefined;
     then?.();

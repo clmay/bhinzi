@@ -3,7 +3,7 @@ import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
 import { dayName, grams, lengthOf, OZ, plural, type Rec, timeOfDay, waterOf } from '../model';
-import { go, openSheet, tab } from '../nav';
+import { openSheet } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
 import { loadSample } from '../sample';
@@ -187,7 +187,7 @@ export function SettingsPage() {
           <button
             type="button"
             class="btn danger"
-            onClick={() => ask('Erase everything?', "All beans, recipes, and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: () => { eraseAll(); if (tab() !== 'brew') go('brew'); } }])}
+            onClick={() => ask('Erase everything?', "All beans, recipes, and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: eraseAll }])}
           >
             Erase everything
           </button>
