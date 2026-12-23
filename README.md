@@ -26,7 +26,7 @@ npm run build
 | `src/tilt.ts` | Water that stays level when the phone doesn't |
 | `src/install.ts` | How to install, per browser |
 | `scripts/credits.mjs` | `npm run credits` rebuilds the Colophon's package list and `public/licences.txt`. Run it after changing dependencies |
-| `src/sample.ts` | Sample beans and cups, added after setup while this is a prototype. `?empty` in the address starts without them |
+| `src/sample.ts` | Sample beans and cups, added after setup while this is a prototype. `?empty` in the address starts without them. The coffee names in `src/data/coffees.json`, also offered while a bag's name is typed, are for the prototype only: take them out before shipping |
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 

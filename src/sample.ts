@@ -1,4 +1,4 @@
-// Something to play with: a shelf of real coffees and two weeks of made-up cups, dated back from today and brewed
+// Something to play with: a shelf of real coffees from roasters in Eugene, Oregon, and two weeks of made-up cups, dated back from today and brewed
 // with whatever the user owns. Marked, so all of it can be taken away again. The gear catalogue is not part of this.
 import coffees from './data/coffees.json';
 import type { Coffee } from './catalog';
@@ -44,7 +44,7 @@ export function loadSample(now = Date.now()) {
   /** `turns`: how often it comes up while it's open; `left`: cups that remain, whatever was drunk. */
   const shelf: { name: string; roasted: number; size: number; turns: number; left?: number; gone?: number; done?: number }[] = [
     { name: 'Tanzania Aviv Estate', roasted: 17, size: 340, turns: 4 },
-    { name: 'YirgZ, Ethiopia', roasted: 15, size: 340, turns: 4, left: 2 },
+    { name: 'Yukro #6, Ethiopia', roasted: 15, size: 340, turns: 4, left: 2 },
     { name: 'Espresso Chupacabra', roasted: 12, size: 340, turns: 3 },
     { name: 'Ethiopia Guji', roasted: 10, size: 340, turns: 2 },
     { name: 'Frutado, Brazil', roasted: 27, size: 340, turns: 1, gone: 120 },
