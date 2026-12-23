@@ -83,8 +83,8 @@ const Horizon = (props: { p: Place }) => {
   );
 };
 
-/** Where the sun is at the start, how big, and how far it has to go. Kept clear of the words on the left. */
-const SUN = { tall: { x: 304, y: 168, r: 62, down: 238 }, wide: { x: 835, y: 160, r: 92, down: 270 } };
+/** Where the sun is at the start, how big, and how far it has to go: half the horizon, and all but touching it. */
+const SUN = { tall: { x: 288, y: 214, r: 106, down: 236 }, wide: { x: 905, y: 252, r: 200, down: 296 } };
 
 /** The sun going down behind the ridge. `--set` runs from 0 to 1 as the brew goes on. */
 export function Sunset(props: { shape: 'tall' | 'wide' }) {
@@ -121,10 +121,10 @@ export function Sunset(props: { shape: 'tall' | 'wide' }) {
       {/* The sky warms from the ridge up as it sinks. */}
       <rect class="dusk" x="0" y={horizon - p.h * 0.34} width={p.w} height={p.h * 0.36} fill="url(#sun-dusk)" />
       <g class="sun">
-        <circle cx={s.x} cy={s.y} r={s.r * 3.1} fill="url(#sun-glow)" />
+        <circle cx={s.x} cy={s.y} r={s.r * 2.3} fill="url(#sun-glow)" />
         <g fill="none" stroke="#ffb84d">
-          {[1.22, 1.48, 1.8, 2.18].map((k, i) => (
-            <circle class="ring" cx={s.x} cy={s.y} r={s.r * k} stroke-width={s.r * (0.075 - i * 0.015)} opacity={0.62 - i * 0.14} style={{ 'animation-delay': `${i * 0.7}s` }} />
+          {[1.13, 1.29, 1.49, 1.74].map((k, i) => (
+            <circle class="ring" cx={s.x} cy={s.y} r={s.r * k} stroke-width={s.r * (0.05 - i * 0.01)} opacity={0.62 - i * 0.14} style={{ 'animation-delay': `${i * 0.7}s` }} />
           ))}
         </g>
         <circle cx={s.x} cy={s.y} r={s.r} fill="url(#sun-face)" mask="url(#sun-bars)" />
