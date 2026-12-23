@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import coffees from './data/coffees.json';
 import facts from './data/facts.json';
-import { COUNTRIES, factsFor, sceneFor } from './origin';
+import { COUNTRIES, factsFor, sceneFor, searchPlaces } from './origin';
 
 test('a scene comes from the origin that was written, however it was written', () => {
   expect(['Ethiopia', 'guji, ethiopia', 'Yirgacheffe', 'Nariño, Colombia', 'narino', 'OAXACA', 'Sumatra', 'Papua New Guinea', 'Costa Rica', 'Brazil'].map(sceneFor)).toEqual([
@@ -77,4 +77,40 @@ test('every fact is said once and has a source', () => {
 
 test('every coffee we know of either says where it grew, in words that are understood, or says nothing', () => {
   for (const c of coffees) if (c.origin) expect(COUNTRIES.some((n) => c.origin.includes(n)), c.name).toBe(true);
+});
+
+const offered = (typed: string, used?: string[]) => searchPlaces(typed, used).map((p) => p.value);
+
+test('places are offered as they are typed', () => {
+  expect(offered('guj')[0]).toBe('Guji, Ethiopia');
+  expect(offered('eth').slice(0, 2)).toEqual(['Ethiopia', 'Oromia, Ethiopia']);
+  expect(offered('guji eth')[0]).toBe('Guji, Ethiopia');
+  expect(offered("ka'u")[0]).toBe('Kaʻū, Hawaii');
+  expect(offered('narino')).toContain('Nariño, Colombia');
+  expect(offered('bolivar')).toEqual(expect.arrayContaining(['Bolívar, Colombia', 'Bolívar, Ecuador']));
+  expect(offered('gu').slice(0, 4)).toEqual(['Guadeloupe', 'Guam', 'Guatemala', 'Guinea']);
+  // Another name for the country, and why it was found.
+  expect(searchPlaces('burma')[0]).toEqual({ value: 'Myanmar', name: 'Myanmar', beside: 'Burma' });
+  expect(offered('Goat in the Headlights')).toEqual([]);
+});
+
+test('spellings are one place, written the way it was typed, and slips are forgiven', () => {
+  expect(offered('harar').filter((v) => /^Harr?[ae]r,/.test(v))).toEqual(['Harar, Ethiopia']);
+  expect(offered('harrar')[0]).toBe('Harrar, Ethiopia');
+  expect(offered('chiang')).toEqual(['Chiang Rai, Thailand', 'Chiang Mai, Thailand']);
+  expect(offered('gede')).toEqual(expect.arrayContaining(['Gedeo, Ethiopia', 'Gedeb, Ethiopia']));
+  expect(offered('yergacheffe')[0]).toBe('Yirgacheffe, Ethiopia');
+});
+
+test('origins used before come first, once, and a blend keeps what it has', () => {
+  expect(offered('gu', ['Guji, Ethiopia', 'Kona, Hawaii']).filter((v) => v === 'Guji, Ethiopia')).toHaveLength(1);
+  expect(offered('gu', ['Guji, Ethiopia'])[0]).toBe('Guji, Ethiopia');
+  expect(offered('', ['Kona, Hawaii'])).toEqual(['Kona, Hawaii']);
+  expect(offered('Brazil + guj')[0]).toBe('Brazil + Guji, Ethiopia');
+});
+
+test('whatever is offered brings a scene of its own country', () => {
+  const every = [...'abcdefghijklmnopqrstuvwxyz'].flatMap((c) => searchPlaces(c, [], 1e4));
+  const farms = new Set(COUNTRIES.filter((c) => sceneFor(c) === 'farm'));
+  for (const p of every) expect(sceneFor(p.value) === 'farm', p.value).toBe(farms.has(p.value) || farms.has(p.beside));
 });

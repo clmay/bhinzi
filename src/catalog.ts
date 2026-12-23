@@ -51,7 +51,7 @@ export const catalogue = (kind: GearKind): Promise<Model[]> =>
   ));
 
 /** Fewest letters to change, add, drop, or swap to get from a to b. */
-function slips(a: string, b: string): number {
+export function slips(a: string, b: string): number {
   let two: number[] = [];
   let one = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -67,7 +67,7 @@ function slips(a: string, b: string): number {
 }
 
 /** How well a typed word fits a word of the name: 3 = begins it, 1 = with a slip or two, 0 = not at all. */
-function fits(typed: string, words: string[]): number {
+export function fits(typed: string, words: string[]): number {
   let best = 0;
   for (const w of words) {
     if (w.startsWith(typed) || (/^\d+$/.test(typed) && w.replace(/^0+/, '') === typed)) return 3;

@@ -1,6 +1,7 @@
 // Where a coffee grew, as its owner wrote it, and which country's wildlife that brings to the brew screen.
 // Only ever read from the Origin field: a coffee's name says nothing reliable about where it's from.
 
+import { fits, slips } from './catalog';
 import { PLACES } from './places';
 
 export interface Fact {
@@ -86,4 +87,105 @@ export function sceneFor(origin: string): SceneId {
     for (const m of regions.length ? regions : here) scenes.add(m.scene);
   }
   return scenes.size === 1 ? [...scenes][0] : 'farm';
+}
+
+// ---------- Offered while an origin is typed ----------
+
+export interface Place {
+  /** What choosing it writes: "Guji, Ethiopia". */
+  value: string;
+  name: string;
+  /** The country, for a region. For a country found by another of its names, that name. */
+  beside: string;
+}
+interface Entry {
+  name: string;
+  /** Empty for a country itself. */
+  country: string;
+  /** Every way to spell it, folded, the usual one first. */
+  spelt: { name: string; key: string }[];
+  /** The country's own names, folded, which narrow a region down. */
+  land: string;
+  /** Better-known places are listed earlier. */
+  nth: number;
+}
+
+const split = (names: string) => names.split(',').map((n) => n.trim()).filter(Boolean);
+const initials = (key: string) => key.split(' ').map((w) => w[0]).join('');
+/** "Harrar" and "Harar", but not "Chiang Rai" and "Chiang Mai", nor "Gedeo" and "Gedeb". */
+function sameName(a: string, b: string): boolean {
+  const [x, y] = [a, b].map((s) => s.replaceAll(' ', ''));
+  if (x === y) return true;
+  const bones = (s: string) => s.replace(/[aeiouyh ]/g, '').replace(/(.)\1+/g, '$1');
+  const alike = a.split(' ').length === b.split(' ').length ? initials(a) === initials(b) : x[0] === y[0];
+  return Math.min(x.length, y.length) > 3 && alike && bones(x) === bones(y) && slips(x, y) < 3;
+}
+
+let entries: Entry[] | undefined;
+const placeList = () =>
+  (entries ??= PLACES.flatMap(({ name: country, aka = '', regions = '', except = {} }) => {
+    const own = [country, ...split(aka)];
+    const land = own.map(fold).join('');
+    const out: Entry[] = [{ name: country, country: '', spelt: own.map((n) => ({ name: n, key: fold(n).trim() })), land, nth: 0 }];
+    for (const written of split([regions, ...Object.values(except)].join())) {
+      // "Bolívar Colombia" is only written that way to tell it from the other Bolívar.
+      const tail = own.find((n) => written.endsWith(` ${n}`));
+      const short = tail ? written.slice(0, -tail.length).trim() : '';
+      const name = short && !/^(mount|mt|san|la|west)$|\b(de|of|del)$/i.test(short) ? short : written;
+      const key = fold(name).trim();
+      if (own.some((n) => fold(n).trim() === key)) continue;
+      const twin = out.find((e) => e.country && sameName(e.spelt[0].key, key));
+      if (twin) twin.spelt.push({ name, key });
+      else out.push({ name, country, spelt: [{ name, key }], land, nth: out.length });
+    }
+    return out;
+  }));
+
+function look(typed: string, limit: number): Place[] {
+  const key = fold(typed).trim();
+  const words = key.split(' ').filter(Boolean);
+  if (!words.length) return [];
+  const rank = (loose: boolean) => {
+    const hits: { place: Place; score: number; nth: number }[] = [];
+    for (const e of placeList()) {
+      const land = e.land.split(' ').filter(Boolean);
+      let best = 0;
+      let name = e.name;
+      for (const s of e.spelt) {
+        const own = s.key.split(' ');
+        const inName = words.filter((w) => (loose ? fits(w, own) : own.some((o) => o.startsWith(w))));
+        const rest = words.filter((w) => !inName.includes(w));
+        if (!rest.every((w) => (loose ? fits(w, land) : land.some((l) => l.startsWith(w))))) continue;
+        const score = s.key === key ? 6 : s.key.startsWith(key) ? 4 : !rest.length ? 3 : inName.length ? 2 : 1;
+        if (score > best) [best, name] = [score, s.name];
+      }
+      // A country by its usual name comes before anything else that fits as well.
+      const place = e.country ? { value: `${name}, ${e.country}`, name, beside: e.country } : { value: e.name, name: e.name, beside: name === e.name ? '' : name };
+      if (best) hits.push({ place, score: best + (place.beside ? 0 : 0.5), nth: e.nth });
+    }
+    return hits.sort((a, b) => b.score - a.score || a.nth - b.nth || a.place.value.localeCompare(b.place.value));
+  };
+  const sure = rank(false);
+  return (sure.length || key.length < 4 ? sure : rank(true)).slice(0, limit).map((h) => h.place);
+}
+
+/**
+ * Places that fit what's typed so far, the likeliest first: origins already used, then countries and regions. A blend is
+ * looked up one origin at a time: in "Brazil + guj", what comes before the plus is kept.
+ */
+export function searchPlaces(typed: string, used: string[] = [], limit = 30): Place[] {
+  const key = fold(typed).trim();
+  if (!key) return used.slice(0, 6).map((value) => ({ value, name: value, beside: '' }));
+  let found = look(typed, limit);
+  if (!found.length) {
+    const cut = /^(.*(?:[,;+&/]|\s(?:and|with)\s)\s*)(.+)$/i.exec(typed);
+    if (cut) found = look(cut[2], limit).map((p) => ({ ...p, value: cut[1] + p.value }));
+  }
+  // Used before: the place itself if it's a known one, else as it was written.
+  const mine = used
+    .filter((u) => fold(u).includes(` ${key}`))
+    .slice(0, 3)
+    .map((value) => found.find((p) => fold(p.value) === fold(value)) ?? { value, name: value, beside: '' });
+  const seen = new Set(mine.map((m) => fold(m.value)));
+  return [...mine, ...found.filter((p) => !seen.has(fold(p.value)))].slice(0, limit);
 }

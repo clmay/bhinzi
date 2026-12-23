@@ -3,13 +3,13 @@ import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { type Coffee, coffeeList, searchCoffees } from '../catalog';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
-import { COUNTRIES } from '../origin';
+import { searchPlaces } from '../origin';
 import {
   type Bag, type Cup, cupOf, grams, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
-import { CupNumbers, Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
+import { CupNumbers, Choice, Field, Beans, NumberInput, now, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
 
@@ -94,7 +94,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         )}
       </Show>
       <TextField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} known={known((b) => b.roaster)} />
-      <TextField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} known={[...new Set([...known((b) => b.origin), ...COUNTRIES])]} placeholder="Where it grew" />
+      <SearchField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} search={(typed) => searchPlaces(typed, known((b) => b.origin))} placeholder="Where it grew" />
       <Field label="Roasted on">
         {(id) => (
           <input id={id} type="date" max={isoDay(now())} value={props.bag.roasted} class={{ unset: !props.bag.roasted }} onChange={(e) => {

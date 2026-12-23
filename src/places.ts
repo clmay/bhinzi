@@ -87,8 +87,8 @@ export const PLACES: Country[] = [
 
   // Atlantic and Indian Ocean islands
   { name: 'Saint Helena', scene: 'farm', aka: 'St Helena, St. Helena', regions: 'Bamboo Hedge' },
-  { name: 'Spain', scene: 'farm', aka: 'Canary Islands, Islas Canarias', regions: 'Gran Canaria, Agaete' },
-  { name: 'Portugal', scene: 'farm', aka: 'Azores, Açores', regions: 'São Jorge Azores, Fajã dos Vimes' },
+  { name: 'Spain', scene: 'farm', regions: 'Canary Islands, Islas Canarias, Gran Canaria, Agaete' },
+  { name: 'Portugal', scene: 'farm', regions: 'Azores, Açores, São Jorge, Fajã dos Vimes' },
   { name: 'Madagascar', scene: 'madagascar', aka: 'Malagasy', regions: 'Itasy, Vakinankaratra, Antsirabe, Ambositra, Amoron i Mania, Alaotra-Mangoro, Alaotra, Fianarantsoa, Haute Matsiatra, Vatovavy, Fitovinany, Manakara, Mananjary, Farafangana, Sava Region, Sambava, Antalaha, Ambanja, Sambirano, Nosy Be, Ankaizina, Bealanana, Toamasina, Tamatave, Antananarivo' },
   { name: 'Réunion', scene: 'farm', aka: 'La Réunion, Île de la Réunion, Ile Bourbon', regions: 'Bourbon Pointu, Cilaos, Grand Coude' },
   { name: 'Mauritius', scene: 'farm', aka: 'Île Maurice', regions: 'Chamarel' },
@@ -159,14 +159,14 @@ export const PLACES: Country[] = [
   { name: 'Solomon Islands', scene: 'farm', regions: 'Guadalcanal, Malaita, Makira' },
   { name: 'Vanuatu', scene: 'farm', regions: 'Tanna' },
   {
-    name: 'Hawaii', scene: 'hawaii', aka: 'Hawaiʻi, Hawaiian, Hawaiian Islands, Big Island',
-    regions: `Kona, North Kona, South Kona, Kona Coast, Kaʻū, Ka'u, Puna, Hāmākua, Hilo, Kohala, Hualālai, Mauna Loa, Mauna Kea, Kealakekua, Captain Cook, Holualoa, Hōnaunau, Kainaliu, Keauhou, Hōlualoa, Pāhala, Nāʻālehu, Kaʻū Coffee, Volcano Village, Maui, Kula, Hāna, Kāʻanapali, Kaanapali, Kīpahulu, Haleakalā, Haiku Maui, Kauaʻi, Kauai, Kalāheo, ʻEleʻele, Oʻahu, Oahu, Waialua, Wahiawā, North Shore, Molokaʻi, Molokai, Kualapuʻu, Lānaʻi`,
+    name: 'Hawaii', scene: 'hawaii', aka: 'Hawaiʻi, Hawaiian, Hawaiian Islands',
+    regions: `Big Island, Kona, North Kona, South Kona, Kona Coast, Kaʻū, Ka'u, Puna, Hāmākua, Hilo, Kohala, Hualālai, Mauna Loa, Mauna Kea, Kealakekua, Captain Cook, Holualoa, Hōnaunau, Kainaliu, Keauhou, Hōlualoa, Pāhala, Nāʻālehu, Kaʻū Coffee, Volcano Village, Maui, Kula, Hāna, Kāʻanapali, Kaanapali, Kīpahulu, Haleakalā, Haiku Maui, Kauaʻi, Kauai, Kalāheo, ʻEleʻele, Oʻahu, Oahu, Waialua, Wahiawā, North Shore, Molokaʻi, Molokai, Kualapuʻu, Lānaʻi`,
   },
-  { name: 'Guam', scene: 'farm', aka: 'Mariana Islands, Northern Mariana Islands', regions: 'Saipan' },
+  { name: 'Guam', scene: 'farm', regions: 'Mariana Islands, Northern Mariana Islands, Saipan' },
   { name: 'Fiji', scene: 'farm', aka: 'Fijian', regions: 'Viti Levu, Vanua Levu, Sigatoka, Taveuni' },
-  { name: 'Samoa', scene: 'farm', aka: 'American Samoa, Samoan', regions: "Savai'i, Upolu" },
+  { name: 'Samoa', scene: 'farm', aka: 'Samoan', regions: "American Samoa, Savai'i, Upolu" },
   { name: 'Tonga', scene: 'farm', aka: 'Tongan', regions: "Tongatapu, Vava'u, 'Eua" },
-  { name: 'French Polynesia', scene: 'farm', aka: 'Tahiti, Polynésie française', regions: 'Raiatea, Huahine, Tahaa, Marquesas, Austral Islands' },
+  { name: 'French Polynesia', scene: 'farm', aka: 'Polynésie française', regions: 'Tahiti, Raiatea, Huahine, Tahaa, Marquesas, Austral Islands' },
   { name: 'Cook Islands', scene: 'farm', regions: 'Atiu, Rarotonga' },
   { name: 'California', scene: 'farm', aka: 'Californian', regions: 'Goleta, Santa Barbara, Ventura, San Diego, Temecula, Frinj, Good Land Organics' },
 

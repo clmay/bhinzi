@@ -86,6 +86,95 @@ export function TextField(props: {
   );
 }
 
+/** One thing offered while typing: what it writes, and what's shown. */
+export interface Offer {
+  value: string;
+  name: string;
+  beside: string;
+}
+
+/** A text field that offers answers as it's typed in. Anything else that's typed is just as good. */
+export function SearchField(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; search: (typed: string) => Offer[] }) {
+  const list = createUniqueId();
+  const [open, setOpen] = createSignal(false);
+  /** The row Enter takes. None until the arrows are used, so Enter never swaps what was typed. */
+  const [at, setAt] = createSignal(-1);
+  const offers = createMemo(() => {
+    const found = open() ? props.search(props.value) : [];
+    // Nothing to add to what's already there.
+    return found.length === 1 && found[0].value === props.value ? [] : found;
+  });
+  const shown = () => offers().length > 0;
+  let box: HTMLDivElement | undefined;
+  const close = () => {
+    setOpen(false);
+    setAt(-1);
+  };
+  const take = (o: Offer) => {
+    props.onChange(o.value);
+    close();
+  };
+  return (
+    <Field label={props.label}>
+      {(id) => (
+        <div class="suggest" ref={(el) => (box = el)}>
+          <input
+            id={id}
+            type="text"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={shown() ? 'true' : 'false'}
+            aria-controls={list}
+            aria-activedescendant={shown() && at() >= 0 ? `${list}-${at()}` : undefined}
+            value={props.value}
+            placeholder={props.placeholder}
+            autocomplete="off"
+            autocorrect="off"
+            spellcheck={false}
+            onInput={(e) => {
+              props.onChange(e.currentTarget.value);
+              setAt(-1);
+              setOpen(true);
+              // Room for the list above a phone's keyboard.
+              queueMicrotask(() => box?.querySelector('[role=listbox]')?.scrollIntoView({ block: 'nearest' }));
+            }}
+            onClick={() => !props.value && setOpen(true)}
+            onBlur={close}
+            onKeyDown={(e) => {
+              const n = offers().length;
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                if (!shown()) setOpen(true);
+                // Past either end is the field itself.
+                else setAt(((at() + 1 + (e.key === 'ArrowDown' ? 1 : -1) + n + 1) % (n + 1)) - 1);
+                queueMicrotask(() => box?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+              } else if (e.key === 'Enter' && shown() && at() >= 0) take(offers()[at()]);
+              else if (e.key === 'Escape' && shown()) close();
+              else return;
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          />
+          <Show when={shown()}>
+            {/* Pressing here must not take the focus, or the list would be gone before the tap lands. */}
+            <div class="offers over" id={list} role="listbox" aria-label={props.label} onMouseDown={(e) => e.preventDefault()}>
+              <For each={offers()}>
+                {(o, i) => (
+                  <button type="button" role="option" tabindex="-1" id={`${list}-${i()}`} aria-selected={at() === i() ? 'true' : 'false'} class="offer" onClick={() => take(o)}>
+                    <strong>{o.name}</strong>
+                    <Show when={o.beside}>
+                      <small>{o.beside}</small>
+                    </Show>
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+        </div>
+      )}
+    </Field>
+  );
+}
+
 /** Takes the number when you leave the field or press Enter, never a half-typed one on the way there. */
 export function NumberInput(props: {
   id?: string;
