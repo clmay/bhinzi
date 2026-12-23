@@ -42,6 +42,8 @@ export interface Bag extends Base {
   size: number | null; // grams, as bought
   /** Grams gone without a cup logged here; set by correcting what's left. */
   gone: number;
+  /** When each correction was made, and what it added to `gone`. */
+  fixes?: { at: number; by: number }[];
   roast: '' | 'light' | 'medium' | 'dark';
   process: string;
   notes: string[]; // tasting notes
@@ -139,7 +141,9 @@ export interface Settings extends Base {
   /** Warn when this many cups or fewer are left in a bag; 0 = never. */
   lowCups: number;
   /** Numbers changed for the next cup but not brewed yet. */
-  tweaks: { key: string; params: Partial<Params> } | null;
+  tweaks: { key: string; params: Partial<Params>; grinderId?: string | null } | null;
+  /** What was in use before the sample data came. */
+  before?: Pick<Settings, 'bagId' | 'recipeId' | 'grinderId' | 'kettleId'> | null;
   live: Live | null;
 }
 
@@ -220,10 +224,14 @@ export function paceOf(bag: Bag, cups: Cup[], now: number): { perDay: number; ou
 /** What was in the bag after each cup, oldest first, beginning with the full bag. */
 export function levelsOf(bag: Bag, cups: Cup[]): { at: number; left: number; cup?: Cup }[] {
   if (bag.size === null) return [];
-  const mine = cups.filter((c) => c.bagId === bag.id).sort((a, b) => a.at - b.at);
-  let left = Math.max(0, bag.size - bag.gone);
-  const first = Math.min(bag.createdAt, mine[0]?.at ?? bag.createdAt);
-  return [{ at: first, left }, ...mine.map((cup) => ({ at: cup.at, left: (left = Math.max(0, left - cup.params.dose)), cup }))];
+  const fixes = bag.fixes ?? [];
+  const events = [
+    ...cups.filter((c) => c.bagId === bag.id).map((cup) => ({ at: cup.at, by: cup.params.dose, cup })),
+    ...fixes.map((x) => ({ ...x, cup: undefined })),
+  ].sort((a, b) => a.at - b.at);
+  let left = bag.size - (bag.gone - fixes.reduce((n, x) => n + x.by, 0));
+  const first = Math.min(bag.createdAt, events[0]?.at ?? bag.createdAt);
+  return [{ at: first, left }, ...events.map((e) => ({ at: e.at, left: Math.max(0, (left -= e.by)), cup: e.cup }))];
 }
 
 // ---------- Gear ----------
@@ -257,16 +265,19 @@ export interface Problem {
   fix?: Pick<Params, 'dose' | 'water'>;
 }
 
-const fit = (p: Params, water: number) => {
-  const next = resize(p, Math.floor(water / 5) * 5);
-  return { dose: next.dose, water: next.water };
-};
 
 /** Everything that would spoil this cup half-way, found while it can still be put right. */
 export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear | null; kettle?: Gear | null; left: number | null }): Problem[] {
   const out: Problem[] = [];
   const { params: p, brewer, kettle, left } = a;
   const water = needs(scaleSteps(a.steps, p.water));
+  /** The biggest cup that sends no more than `room` through the brewer. */
+  const fit = (room: number) => {
+    let total = Math.floor(whole(room) / 5) * 5;
+    while (total > 5 && needs(scaleSteps(a.steps, total)) > room) total -= 5;
+    const next = resize(p, total);
+    return { dose: next.dose, water: next.water };
+  };
   /** The whole cup's water when `room` grams go through the brewer. */
   const whole = (room: number) => (water ? (p.water * room) / water : p.water);
   if (left !== null && p.dose > left + 0.25) {
@@ -286,11 +297,11 @@ export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear |
       what: 'brewer',
       stop: !drains,
       text: `${brewer.name} ${drains ? 'is made for up to' : 'holds'} ${grams(brewer.holds)}, and this pours ${grams(water)}.`,
-      fix: fit(p, whole(brewer.holds)),
+      fix: fit(brewer.holds),
     });
   }
   if (kettle?.holds && water > kettle.holds) {
-    out.push({ what: 'kettle', stop: false, text: `${kettle.name} holds ${grams(kettle.holds)}, and this pours ${grams(water)}. You’d have to refill it.`, fix: fit(p, whole(kettle.holds)) });
+    out.push({ what: 'kettle', stop: false, text: `${kettle.name} holds ${grams(kettle.holds)}, and this pours ${grams(water)}. You’d have to refill it.`, fix: fit(kettle.holds) });
   }
   return out;
 }
@@ -306,6 +317,9 @@ export function fixFor(list: Problem[]): Problem['fix'] {
 export const waterOf = (steps: Step[]) => steps.reduce((n, s) => Math.max(n, s.to ?? 0), 0);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
+
+/** How long a recipe takes, if it can be told: a wait of unknown length in the middle makes the sum a lie. */
+export const lengthOf = (steps: Step[]) => (timeOf(steps) && steps.slice(0, -1).every((s) => s.secs !== null) ? clock(timeOf(steps)) : '');
 
 export const timeOf = (steps: Step[]) => steps.reduce((n, s) => n + (s.secs ?? 0), 0);
 
@@ -365,6 +379,8 @@ export interface Start {
   seeded: boolean;
   /** The cup isn't the latest of this coffee, but the latest from when it was as fresh as now. */
   older: boolean;
+  /** The cup was ground on another grinder, so its setting doesn't count here. */
+  moved: boolean;
   /** The recipe has changed since, and its new numbers are in these. */
   retuned: boolean;
 }
@@ -389,7 +405,7 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   ].sort((a, b) => b.at - a.at);
   const best = known.find((s) => s.phase === phase) ?? known[0];
   if (!best) {
-    return { params: settled({ ...baseParams(recipe), grind: null }), seeded: false, older: false, retuned: false };
+    return { params: settled({ ...baseParams(recipe), grind: null }), seeded: false, older: false, moved: false, retuned: false };
   }
   const newer = (k: keyof Recipe['tuned']) => (recipe.tuned[k] ?? 0) > best.at;
   let params = { ...best.params };
@@ -397,12 +413,15 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   if (newer('dose')) params.dose = recipe.dose;
   if (newer('temp')) params.temp = recipe.temp;
   if (newer('grind') && recipe.grinderId === mill) Object.assign(params, { grind: recipe.grind, nudge: 0 });
+  // This coffee's own setting on this grinder, even from before a spell on another one.
+  if (params.grind === null && !params.nudge) params = { ...params, grind: known.find((k) => k.params.grind !== null)?.params.grind ?? null };
   params = settled(params);
   return {
     params,
     cup: best.cup,
     seeded: !best.cup,
     older: best !== known[0],
+    moved: !!best.cup && best.cup.params.grind !== null && best.cup.grinderId !== mill,
     retuned: newer('water') || newer('dose') || newer('temp') || newer('grind'),
   };
 }

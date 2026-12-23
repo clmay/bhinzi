@@ -1,6 +1,6 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping and finishing it.
 import { createMemo, createRoot } from 'solid-js';
-import { bags, cups, current, everything, find, fresh, gear, patchSettings, put, recipes, remove, settings, undoable } from './db';
+import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, put, recipes, remove, settings, undoable } from './db';
 import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
@@ -28,7 +28,14 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
     return r && startFor(bag(), r, cups(), now(), grinder(), brewer()?.brewing);
   });
   const key = () => `${bag()?.id}|${recipe()?.id}`;
-  const tweaks = () => (settings().tweaks?.key === key() ? settings().tweaks!.params : {});
+  const tweaks = (): Partial<Params> => {
+    const t = settings().tweaks;
+    if (t?.key !== key()) return {};
+    if (!('grinderId' in t) || t.grinderId === (grinder()?.id ?? null)) return t.params;
+    // Changed on another grinder: its setting means nothing on this one.
+    const { grind: _, nudge: __, ...rest } = t.params;
+    return rest;
+  };
   const params = createMemo((): Params | null => {
     const s = start();
     return s && { ...s.params, ...tweaks() };
@@ -46,8 +53,33 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
 export function tweak(change: Partial<Params>) {
   const key = `${bag()?.id}|${recipe()?.id}`;
   const old = settings().tweaks;
-  patchSettings({ tweaks: { key, params: { ...(old?.key === key ? old.params : {}), ...change } } });
+  const mill = grinder()?.id ?? null;
+  const { grind, nudge, ...rest } = old?.key === key ? old.params : ({} as Partial<Params>);
+  const kept = old?.grinderId === mill ? { ...(grind === undefined ? {} : { grind }), ...(nudge === undefined ? {} : { nudge }) } : {};
+  patchSettings({ tweaks: { key, grinderId: mill, params: { ...rest, ...kept, ...change } } });
 }
+/** Set up the numbers of an earlier cup. A setting from another grinder is left behind. */
+export function makeAgain(cup: Cup) {
+  patchSettings({ recipeId: cup.recipeId });
+  const { grind, nudge, ...rest } = cup.params;
+  tweak(cup.grinderId === (grinder()?.id ?? null) ? { ...rest, grind, nudge } : rest);
+}
+
+/** Off the shelf, and on to the next one. */
+export function finishBag(id: string) {
+  const name = current<Bag>(id)?.name ?? 'Bag';
+  const undo = undoable(() => {
+    const chosen = bag()?.id === id;
+    patch<Bag>(id, { finishedAt: Date.now() });
+    if (!chosen) return;
+    const open = openBags().filter((b) => b.id !== id);
+    const lately = cups().find((c) => open.some((b) => b.id === c.bagId))?.bagId;
+    const next = open.find((b) => b.id === lately) ?? open[0];
+    if (next) pickBag(next);
+  });
+  toast(`${name} finished`, undo);
+}
+
 export const untweak = () => patchSettings({ tweaks: null });
 
 /** Picking a bag also picks the recipe last used for that coffee. */
@@ -153,15 +185,10 @@ export function deleteWithUndo(id: string, what: string) {
 
 /** Add gear. A first grinder takes over the settings noted before there was one. */
 export function addGear(g: Omit<Gear, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'type'>): Gear {
-  const first = g.kind === 'grinder' && !gear('grinder').length;
   const made: Gear = { ...g, type: 'gear', ...fresh() };
   put(made);
   if (g.kind === 'grinder') patchSettings({ grinderId: made.id });
   if (g.kind === 'kettle') patchSettings({ kettleId: made.id });
-  if (first)
-    for (const r of everything()) {
-      if (r.type === 'recipe' && r.grinderId === null) put({ ...r, grinderId: made.id });
-      if (r.type === 'cup' && r.grinderId === null && r.params.grind !== null) put({ ...r, grinderId: made.id, fine: fineOf(made) });
-    }
+  if (g.kind === 'grinder') adoptGrinds();
   return made;
 }

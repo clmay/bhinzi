@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, leftIn, type Live, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
+  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
   parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, waterOf,
 } from './model';
-import type { Recipe } from './model';
+import type { Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
 
 const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
@@ -217,4 +217,27 @@ test('how a bag goes down, and when it runs out', () => {
   expect(pace.perDay).toBeCloseTo(68 / 6);
   expect(ageOn('2026-12-08', pace.out)).toBe(9);
   expect(paceOf(b, made.slice(0, 2), noon('2026-12-08'))).toBeNull();
+});
+
+test('going back to a grinder brings back this coffee’s own setting on it', () => {
+  const a = encore();
+  const b = encore({ max: 100, start: { aeropress: 60 } });
+  const r = recipe({ grind: 50, grinderId: b.id });
+  const x = bag();
+  const on = (g: Gear, d: string, grind: number) => cup(x, r, noon(d), { grinderId: g.id, params: { ...baseParams(r), grind } });
+  const made = [on(b, '2026-12-09', 44), on(a, '2026-12-10', 12)];
+  const s = startFor(x, r, made, noon('2026-12-12'), b, 'aeropress');
+  expect(s).toMatchObject({ params: { grind: 44 }, moved: true });
+  expect(startFor(x, r, made, noon('2026-12-12'), a, 'aeropress')).toMatchObject({ params: { grind: 12 }, moved: false });
+});
+
+test('a correction shows in the bag’s history when it was made, not from the start', () => {
+  const r = recipe();
+  const b = bag({ size: 170, gone: 30, fixes: [{ at: noon('2026-12-05'), by: 30 }], createdAt: noon('2026-12-01') });
+  expect(levelsOf(b, [2, 8].map((d) => cup(b, r, noon(`2026-12-0${d}`)))).map((l) => l.left)).toEqual([170, 153, 123, 106]);
+});
+
+test('a total time is only given when it can be known', () => {
+  expect(lengthOf(inverted.steps)).toBe('2:00');
+  expect(lengthOf(TECHNIQUES.find((t) => t.brewing === 'moka')!.steps)).toBe('');
 });
