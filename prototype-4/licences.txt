@@ -1,4 +1,4 @@
-Licences of the open-source software and fonts inside bhinzi
+Licences of the open-source software and fonts inside Bhinzi
 
 @fontsource-variable/bricolage-grotesque
 ========================================
