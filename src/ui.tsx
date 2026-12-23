@@ -15,7 +15,7 @@ export function Wordmark() {
   const id = createUniqueId();
   return (
   <span class="wordmark">
-    <span>Bhinzi</span>
+    <span>bhinzi</span>
     <svg viewBox="0 0 96 13" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" x2="1">
@@ -97,6 +97,8 @@ export function NumberInput(props: {
   digits?: number;
   parse?: (text: string) => number | null;
   format?: (n: number) => string;
+  /** What the up and down arrows add. */
+  by?: number;
 }) {
   const show = (n: number | null) =>
     n === null ? '' : props.format ? props.format(n) : String(Math.round(n * 10 ** (props.digits ?? 1)) / 10 ** (props.digits ?? 1));
@@ -114,6 +116,12 @@ export function NumberInput(props: {
         onFocus={(e) => e.currentTarget.select()}
         onInput={(e) => setTyped(e.currentTarget.value)}
         onKeyDown={(e) => {
+          const way = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+          if (way && props.by && props.value !== null) {
+            e.preventDefault();
+            setTyped(null);
+            props.onChange(Math.round((props.value + way * props.by) * 1000) / 1000);
+          }
           if (e.key !== 'Enter') return;
           e.preventDefault();
           e.currentTarget.blur();

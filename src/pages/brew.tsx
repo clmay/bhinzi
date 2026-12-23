@@ -1,10 +1,10 @@
 // Home: the next cup, ready to start.
+import type { JSX } from '@solidjs/web';
 import { createMemo, For, Show } from 'solid-js';
 import { cups, find, gear, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, isInverted, leftIn, lengthOf, onDial, phaseOf, PLAIN, type Problem, plural,
-  ratio, resize, scaleSteps, stepName, suggestion, toC, toF, waterOf,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, onDial, phaseOf, PLAIN, type Problem, plural, ratio, resize, scaleSteps, stepName, suggestion, toC, toF, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
@@ -29,7 +29,9 @@ export function BagFacts(props: { bag: Bag; dose?: number }) {
         <span>{phaseOf(day())}</span>
       </Show>
       <Show when={n() !== null}>
-        <span class={{ low: n()! <= settings().lowCups }}>{n() ? `${plural(n()!, 'cup')} left` : left()! < 1 ? 'Empty' : 'Nearly empty'}</span>
+        <span class={{ low: isLow(settings(), left()!, props.dose ?? 17) }}>
+          {!n() ? (left()! < 1 ? 'Empty' : 'Nearly empty') : settings().lowBy === 'weight' ? `${weight(left()!, settings().bagUnit)} left` : `${plural(n()!, 'cup')} left`}
+        </span>
       </Show>
     </span>
   );
@@ -145,160 +147,84 @@ export const addBrewer = () =>
     ),
   });
 
-function Stepper(props: { label: string; value: number | null; unit?: string; by: number; min?: number; max: number; from?: number; onChange: (n: number) => void; digits?: number }) {
-  const min = () => props.min ?? 0;
-  const set = (n: number) => props.onChange(Math.min(props.max, Math.max(min(), n)));
-  const move = (d: number) => {
-    const next = props.value === null ? (props.from ?? min()) : Math.round((props.value + d * props.by) * 100) / 100;
-    set(next);
-  };
+const p = () => params()!;
+
+const espresso = () => brewer()?.brewing === 'espresso';
+const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+const fahrenheit = () => settings().temp === 'F';
+
+/** A number on the card, there to be typed over. */
+function Amount(props: {
+  label: string;
+  value: number | null;
+  unit?: string;
+  digits?: number;
+  by: number;
+  placeholder?: string;
+  onChange: (n: number | null) => void;
+  /** Beside the label. */
+  children?: JSX.Element;
+}) {
   return (
-    <div class="stepper">
-      <button type="button" aria-label={`Less: ${props.label}`} disabled={props.value !== null && props.value <= min()} onClick={() => move(-1)}>
-        <Icon name="minus" size={28} />
-      </button>
-      <NumberInput label={props.label} value={props.value} unit={props.unit} digits={props.digits} onChange={(n) => n !== null && set(n)} />
-      <button type="button" aria-label={`More: ${props.label}`} onClick={() => move(1)}>
-        <Icon name="plus" size={28} />
-      </button>
+    <label class="tile">
+      <span class="tile-top">
+        <span>{props.label}</span>
+        {props.children}
+      </span>
+      <NumberInput label={props.label} value={props.value} unit={props.unit} digits={props.digits} by={props.by} placeholder={props.placeholder} onChange={(n) => props.onChange(n)} />
+    </label>
+  );
+}
+
+function Amounts() {
+  return (
+    <div class="tiles">
+      <Amount label="Coffee" unit="g" by={0.5} value={p().dose} onChange={(n) => n !== null && tweak({ dose: within(n, 0.5, 200) })} />
+      <Show
+        when={espresso()}
+        fallback={
+          // The coffee follows the water, so another size is just as strong. The other way round makes it stronger or weaker.
+          <Amount label="Water" unit="g" by={10} digits={0} value={p().water} onChange={(n) => {
+            if (n === null) return;
+            const water = within(Math.round(n), 20, 3000);
+            tweak({ water, dose: resize(p(), water).dose });
+          }} />
+        }
+      >
+        <Amount label="Out" unit="g" by={1} digits={0} value={p().water} onChange={(n) => n !== null && tweak({ water: within(Math.round(n), 5, 200) })} />
+      </Show>
+      <Amount
+        label="Grind"
+        by={grinder()?.step ?? 1}
+        digits={2}
+        value={p().grind}
+        placeholder={grindText({ grind: null, nudge: p().nudge }, recipe()!.grindWord)}
+        onChange={(n) => (n !== null ? tweak({ grind: onDial(grinder(), n), nudge: 0 }) : !grinder() && tweak({ grind: null }))}
+      >
+        <button type="button" class="mill" aria-label={grinder() ? `On the ${grinder()!.name}. Change grinder` : 'Add your grinder'} onClick={openGrinders}>
+          <span>{grinder()?.name ?? 'Add grinder'}</span>
+        </button>
+      </Amount>
+      <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
+        <Amount
+          label="Temp"
+          unit={`°${settings().temp}`}
+          by={1}
+          digits={0}
+          placeholder="–"
+          value={p().temp === null ? null : Math.round(fahrenheit() ? toF(p().temp!) : p().temp!)}
+          onChange={(n) => n !== null && tweak({ temp: fahrenheit() ? toC(within(n, 32, 212)) : within(n, 0, 100) })}
+        />
+      </Show>
     </div>
   );
 }
 
-const p = () => params()!;
-
-/** What the current numbers run into, said where they are changed. */
-const Trouble = (props: { what: Problem['what'][] }) => (
-  <For each={problems().filter((x) => props.what.includes(x.what))}>{(x) => <p class="warn">{x.text}</p>}</For>
-);
-
-const espresso = () => brewer()?.brewing === 'espresso';
-
-function editDose() {
-  openSheet({
-    title: 'Coffee',
-    watch: params,
-    view: () => (
-      <>
-        <Stepper label="Coffee" unit="g" by={0.5} min={0.5} max={200} value={p().dose} onChange={(dose) => tweak({ dose })} />
-        <p class="explain">
-          {espresso() ? `As much as your basket takes. With ${grams(p().water)} out, that makes ${ratio(p())}.` : `More is stronger, less is weaker. The water stays at ${grams(p().water)}, which makes this ${ratio(p())}.`}
-        </p>
-        <Trouble what={espresso() ? ['beans', 'brewer'] : ['beans']} />
-      </>
-    ),
-  });
-}
-
-function editOut() {
-  openSheet({
-    title: 'Out',
-    watch: params,
-    view: () => (
-      <>
-        <Stepper label="Out" unit="g" by={1} min={5} max={200} digits={0} value={p().water} onChange={(water) => tweak({ water })} />
-        <p class="explain">What lands in the cup. Less is stronger and thicker, more is lighter. This makes {ratio(p())}.</p>
-      </>
-    ),
-  });
-}
-
-function editWater() {
-  // Always worked out from here, so typing or tapping towards a number never compounds the rounding.
-  const base = { ...p() };
-  openSheet({
-    title: 'Water',
-    watch: params,
-    view: () => (
-      <>
-        <Stepper label="Water" unit="g" by={10} min={20} digits={0} value={p().water} max={3000} onChange={(water) => tweak({ water, dose: resize(base, water).dose })} />
-        <p class="explain">A bigger or smaller cup, just as strong. The coffee follows: {grams(p().dose)}.</p>
-        <Trouble what={['brewer', 'kettle', 'beans']} />
-      </>
-    ),
-  });
-}
-
-function editGrind() {
-  const dialled = () => grinder()?.min != null && grinder()?.max != null;
-  openSheet({
-    title: 'Grind',
-    watch: params,
-    view: () => (
-      <>
-        <Show
-          when={p().grind !== null}
-          fallback={
-            <>
-              <p class="big-word">{grindText(p(), recipe()!.grindWord)}</p>
-              <div class="pair">
-                <button type="button" class="btn" onClick={() => tweak({ nudge: p().nudge - 1 })}>Finer</button>
-                <button type="button" class="btn" onClick={() => tweak({ nudge: p().nudge + 1 })}>Coarser</button>
-              </div>
-              <Show when={grinder()}>
-                <button type="button" class="btn" onClick={() => tweak({ grind: onDial(grinder(), dialled() ? (grinder()!.min! + grinder()!.max!) / 2 : 10), nudge: 0 })}>
-                  Set a number
-                </button>
-              </Show>
-            </>
-          }
-        >
-          <Stepper
-            label="Grind"
-            by={grinder()?.step ?? 1}
-            min={grinder()?.min ?? 0}
-            max={grinder()?.max ?? 9999}
-            digits={2}
-            value={p().grind}
-            onChange={(n) => tweak({ grind: onDial(grinder(), n), nudge: 0 })}
-          />
-          <Show when={dialled()}>
-            <div class="dial">
-              <input
-                type="range"
-                aria-label="Grind"
-                min={grinder()!.min!}
-                max={grinder()!.max!}
-                step={grinder()!.step}
-                value={p().grind!}
-                onInput={(e) => tweak({ grind: onDial(grinder(), e.currentTarget.valueAsNumber), nudge: 0 })}
-              />
-              <span>{grinder()!.finer === 'low' ? 'Finer' : 'Coarser'} {grinder()!.min}</span>
-              <span>{grinder()!.max} {grinder()!.finer === 'low' ? 'coarser' : 'finer'}</span>
-            </div>
-          </Show>
-          <p class="explain">Finer if it tastes sour, coarser if it’s bitter.</p>
-        </Show>
-        <button type="button" class="text-btn center" onClick={openGrinders}>
-          {grinder() ? `On the ${grinder()!.name}. Change` : 'Add your grinder'}
-        </button>
-      </>
-    ),
-  });
-}
-
-function editTemp() {
-  const f = () => settings().temp === 'F';
-  openSheet({
-    title: 'Water temperature',
-    watch: params,
-    view: () => (
-      <>
-        <Stepper
-          label="Water temperature"
-          unit={`°${settings().temp}`}
-          by={1}
-          min={f() ? 32 : 0}
-          max={f() ? 212 : 100}
-          from={f() ? 200 : 93}
-          digits={0}
-          value={p().temp === null ? null : Math.round(f() ? toF(p().temp!) : p().temp!)}
-          onChange={(n) => tweak({ temp: f() ? toC(n) : n })}
-        />
-        <p class="explain">Hotter pulls more flavour out, which suits light roasts. Cooler is gentler on dark ones.</p>
-      </>
-    ),
-  });
+/** Takes a number still being typed first. If that brings up something new to know, it's shown instead of starting. */
+function begin() {
+  const before = problems().length;
+  (document.activeElement as HTMLElement | null)?.blur();
+  if (problems().length <= before) startBrew();
 }
 
 /** Where these numbers came from, in a sentence. */
@@ -307,7 +233,10 @@ function Because() {
     const s = start();
     const r = recipe();
     if (!s || !r) return '';
-    if (tweaked()) return 'Changed for this cup';
+    if (tweaked()) {
+      const sized = !espresso() && p().water !== s.params.water && p().dose === resize(s.params, p().water).dose;
+      return sized ? `Coffee matched to the water, ${ratio(p())}` : `Changed for this cup, ${ratio(p())}`;
+    }
     if (s.seeded) return 'From your dial-in for these beans';
     if (!s.cup) return bag() ? 'First cup with these beans, so from the recipe' : 'From the recipe';
     if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the recipe’s grind';
@@ -327,12 +256,6 @@ function Because() {
   );
 }
 
-const Tile = (props: { label: string; value: string; wordy?: boolean; onClick: () => void }) => (
-  <button type="button" class="tile" onClick={() => props.onClick()} aria-label={`${props.label} ${props.value}, change`}>
-    <span>{props.label}</span>
-    <strong class={{ wordy: !!props.wordy }}>{props.value}</strong>
-  </button>
-);
 
 export function BrewPage() {
   const steps = createMemo(() => (recipe() && params() ? scaleSteps(recipe()!.steps, params()!.water) : []));
@@ -412,12 +335,7 @@ export function BrewPage() {
               <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
             </div>
           </Show>
-          <div class="tiles">
-            <Tile label="Coffee" value={grams(p().dose)} onClick={editDose} />
-            <Tile label={espresso() ? 'Out' : 'Water'} value={grams(p().water)} onClick={() => (espresso() ? editOut() : editWater())} />
-            <Tile label="Grind" value={grindText(p(), recipe()!.grindWord)} wordy={p().grind === null} onClick={editGrind} />
-            <Tile label="Temp" value={degrees(p().temp, settings().temp)} onClick={editTemp} />
-          </div>
+          <Amounts />
           <Show when={problems().length} fallback={<Because />}>
             <div class="trouble" role="status">
               <For each={problems()}>{(x) => <p>{x.text}</p>}</For>
@@ -440,7 +358,7 @@ export function BrewPage() {
               </div>
             </div>
           </Show>
-          <button type="button" class="btn start" disabled={problems().some((x) => x.stop)} onClick={startBrew}>
+          <button type="button" class="btn start" disabled={problems().some((x) => x.stop)} onMouseDown={(e) => e.preventDefault()} onClick={begin}>
             {problems().length && !problems().some((x) => x.stop) ? 'Brew anyway' : 'Start brewing'}
           </button>
         </section>
@@ -458,6 +376,7 @@ export function BrewPage() {
               </button>
             )}
           </Show>
+          <Show when={brewer()?.brewing !== 'drip'}>
           <section>
             <div class="section-head">
               <h2>How it goes</h2>
@@ -475,6 +394,7 @@ export function BrewPage() {
               </For>
             </ol>
           </section>
+          </Show>
           <button type="button" class="text-btn center" onClick={() => { const cup = logCup(); if (cup) openCup(cup.id, true, () => toast('Cup logged', cup.undo)); }}>
             Already brewed it? Log the cup
           </button>

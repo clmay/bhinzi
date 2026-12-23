@@ -2,7 +2,7 @@
 import { For, Show } from 'solid-js';
 import { eraseSample, gear, patchSettings, recipes, remove, undoable } from '../db';
 import { Icon } from '../icons';
-import type { Gear } from '../model';
+import { type Gear, heatsItself } from '../model';
 import { recipeFor, usualFor } from '../presets';
 import { grinder } from '../next';
 import { loadSample, wanted } from '../sample';
@@ -25,7 +25,7 @@ export const Ways = (props: { then: (g: Gear, undo: () => void, again: () => voi
   <div class="ways">
     <For each={WAYS}>
       {(w) => (
-        <button type="button" class={['card', 'way-card', { wide: w.brewing === 'other' }]} onClick={() => {
+        <button type="button" class="card way-card" onClick={() => {
             const ask = () => openGearSearch('brewer', (g, undo) => props.then(g, undo, ask), { brewing: w.brewing, title: titleOf(w) });
             ask();
           }}>
@@ -50,7 +50,7 @@ function finish() {
     for (const g of mine) beginWith(g);
     patchSettings({ welcomed: true, recipeId: recipes().find((r) => r.brewerId === mine[0].id)?.id ?? null });
   });
-  askForTheRest(undo, mine.every((g) => g.brewing === 'espresso') ? 'espresso' : 'other', () => {
+  askForTheRest(undo, mine.every((g) => heatsItself(g.brewing)), () => {
     // While this is a prototype there should be something to play with.
     if (wanted()) addSample();
   });
@@ -71,7 +71,7 @@ export const WelcomePage = () => (
         <>
           <KeepCard />
           <div class="welcome-more">
-            <button type="button" class="btn" onClick={() => { loadSample(); toast('Sample data added. Clear it in Settings'); }}>
+            <button type="button" class="btn" onClick={() => { loadSample(); setTimeout(() => window.scrollTo(0, 0)); toast('Sample data added. Clear it in Settings'); }}>
               Look around with sample data
             </button>
             <RestoreButton label="I have a backup" class="text-btn center" />

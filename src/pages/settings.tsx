@@ -2,10 +2,10 @@ import { For, Show } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
-import { dayName, grams, lengthOf, plural, type Rec, timeOfDay, waterOf } from '../model';
+import { dayName, grams, lengthOf, OZ, plural, type Rec, timeOfDay, waterOf } from '../model';
 import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
-import { ask, Choice, now, setTheme, theme, Title, toast } from '../ui';
+import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
 import { loadSample } from '../sample';
 import { GearList } from './gear';
 import { KeepCard } from './keep';
@@ -78,6 +78,8 @@ function openTrash() {
   });
 }
 
+const per = () => (settings().bagUnit === 'oz' ? OZ : 1);
+
 export function SettingsPage() {
   return (
     <main class="page narrow">
@@ -114,7 +116,27 @@ export function SettingsPage() {
       <section class="stack">
         <Choice label="Look" options={[{ value: 'dark', label: 'Dark roast' }, { value: 'light', label: 'Latte' }, { value: 'auto', label: 'Automatic' }]} value={theme()} onChange={setTheme} />
         <Choice label="Temperature" options={[{ value: 'C', label: 'Celsius' }, { value: 'F', label: 'Fahrenheit' }]} value={settings().temp} onChange={(temp) => patchSettings({ temp })} />
-        <Choice label="Say when a bag is running low" options={[{ value: 0, label: 'Never' }, { value: 2, label: '2 cups' }, { value: 3, label: '3 cups' }, { value: 5, label: '5 cups' }]} value={settings().lowCups} onChange={(lowCups) => patchSettings({ lowCups })} />
+        <div class="stack low">
+          <Choice
+            label="Say when a bag is running low"
+            options={[{ value: 'never', label: 'Never' }, { value: 'cups', label: 'By cups' }, { value: 'weight', label: 'By weight' }]}
+            value={settings().lowBy}
+            onChange={(lowBy) => patchSettings({ lowBy })}
+          />
+          <Show when={settings().lowBy === 'cups'}>
+            <div class="remaining">
+              <NumberInput label="Cups remaining" digits={0} by={1} value={settings().lowCups} onChange={(n) => n && patchSettings({ lowCups: Math.max(1, Math.round(n)) })} />
+              <span>{settings().lowCups === 1 ? 'cup' : 'cups'} remaining</span>
+            </div>
+          </Show>
+          <Show when={settings().lowBy === 'weight'}>
+            <div class="remaining">
+              <NumberInput label="Weight remaining" placeholder="How much?" value={settings().lowWeight === null ? null : settings().lowWeight! / per()} onChange={(n) => patchSettings({ lowWeight: n ? n * per() : null })} />
+              <Choice label="Unit" hideLabel options={[{ value: 'g', label: 'g' }, { value: 'oz', label: 'oz' }]} value={settings().bagUnit} onChange={(bagUnit) => patchSettings({ bagUnit })} />
+              <span>remaining</span>
+            </div>
+          </Show>
+        </div>
         <label class="check wide">
           Chime at each step
           <input type="checkbox" class="switch" checked={settings().sound} onChange={(e) => patchSettings({ sound: e.currentTarget.checked })} />
