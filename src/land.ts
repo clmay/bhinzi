@@ -98,3 +98,120 @@ export function weed(x: number, y: number, h: number, seed: number): string {
   }
   return d;
 }
+
+/** A palm: a slim trunk and a burst of drooping fronds. */
+export function palm(x: number, y: number, h: number, seed: number): Tree {
+  const r = dice(seed * 7919);
+  r();
+  const lean = (r() - 0.5) * h * 0.16;
+  const top: [number, number] = [x + lean, y - h * 0.8];
+  const limbs = [{ d: `M${f(x)} ${f(y)}Q${f(x - lean * 0.4)} ${f(y - h * 0.45)} ${f(top[0])} ${f(top[1])}`, w: f(h * 0.034) }];
+  let crown = '';
+  for (let i = 0; i < 11; i++) {
+    const a = Math.PI * (-0.12 + (1.24 * i) / 10);
+    const len = h * (0.29 + r() * 0.07);
+    const dx = Math.cos(a) * len;
+    const dy = -Math.sin(a) * len * 0.72;
+    const tip: [number, number] = [top[0] + dx, top[1] + dy + Math.abs(dx) * 0.42];
+    const mid: [number, number] = [top[0] + dx * 0.55, top[1] + dy * 1.15 - h * 0.02];
+    // Ragged along the lower edge, as leaflets are.
+    crown += `M${f(top[0])} ${f(top[1])}Q${f(mid[0])} ${f(mid[1])} ${f(tip[0])} ${f(tip[1])}`;
+    for (let j = 1; j <= 5; j++) {
+      const t = 1 - j / 5.5;
+      const bx = (1 - t) ** 2 * top[0] + 2 * t * (1 - t) * mid[0] + t * t * tip[0];
+      const by = (1 - t) ** 2 * top[1] + 2 * t * (1 - t) * mid[1] + t * t * tip[1];
+      crown += `L${f(bx + dx * 0.03)} ${f(by + h * 0.05)}L${f(bx)} ${f(by + h * 0.012)}`;
+    }
+    crown += 'Z';
+  }
+  return { limbs, crown };
+}
+
+/** A tall forest tree: a straight bole, a heaped crown, and creepers trailing from it. */
+export function giant(x: number, y: number, h: number, seed: number): Tree {
+  const r = dice(seed * 7919);
+  r();
+  const fork = y - h * 0.58;
+  const limbs: Tree['limbs'] = [
+    { d: `M${f(x)} ${f(y)}Q${f(x + h * 0.02)} ${f(y - h * 0.3)} ${f(x)} ${f(fork)}`, w: f(h * 0.055) },
+    // Buttress roots
+    { d: `M${f(x - h * 0.07)} ${f(y)}Q${f(x - h * 0.015)} ${f(y - h * 0.03)} ${f(x)} ${f(y - h * 0.16)}Q${f(x + h * 0.015)} ${f(y - h * 0.03)} ${f(x + h * 0.07)} ${f(y)}`, w: f(h * 0.022) },
+  ];
+  for (const reach of [-0.27, -0.12, 0.13, 0.28]) limbs.push({ d: `M${f(x)} ${f(fork + h * 0.03)}Q${f(x + reach * h * 0.3)} ${f(fork - h * 0.08)} ${f(x + reach * h)} ${f(y - h * 0.74)}`, w: f(h * 0.022) });
+  const heap = (cx: number, cy: number, w: number, t: number) => {
+    let d = '';
+    const n = 11;
+    for (let i = 0; i <= n; i++) {
+      const a = Math.PI + (Math.PI * i) / n;
+      const px = cx + Math.cos(a) * w;
+      const py = cy + Math.sin(a) * t;
+      if (!i) d += `M${f(px)} ${f(py)}`;
+      else {
+        const b = a - Math.PI / n / 2;
+        const out = 1.12 + r() * 0.1;
+        d += `Q${f(cx + Math.cos(b) * w * out)} ${f(cy + Math.sin(b) * t * out)} ${f(px)} ${f(py)}`;
+      }
+    }
+    return `${d}Q${f(cx)} ${f(cy + t * 0.45)} ${f(cx - w)} ${f(cy)}Z`;
+  };
+  const crown =
+    heap(x - h * 0.24, y - h * 0.7, h * 0.2, h * 0.13) +
+    heap(x + h * 0.25, y - h * 0.72, h * 0.19, h * 0.14) +
+    heap(x, y - h * 0.76, h * 0.27, h * 0.22);
+  for (let i = 0; i < 5; i++) {
+    const vx = x + (r() - 0.5) * h * 0.75;
+    const len = h * (0.1 + r() * 0.2);
+    limbs.push({ d: `M${f(vx)} ${f(y - h * 0.72)}q${f(h * 0.02)} ${f(len / 2)} 0 ${f(len)}`, w: f(h * 0.007) });
+  }
+  return { limbs, crown };
+}
+
+/** Giant lobelia, of the Ethiopian highlands: a rosette on a stalk, and a flower spike like a candle. */
+export function lobelia(x: number, y: number, h: number, seed: number): Tree {
+  const r = dice(seed * 7919);
+  r();
+  const rose = y - h * 0.36;
+  let crown = '';
+  for (let i = 0; i < 13; i++) {
+    const a = Math.PI * (-0.12 + (1.24 * i) / 12);
+    const len = h * (0.24 + r() * 0.05);
+    const tx = x + Math.cos(a) * len;
+    const ty = rose - Math.sin(a) * len * 0.8;
+    const nx = Math.sin(a) * h * 0.02;
+    const ny = Math.cos(a) * h * 0.02;
+    crown += `M${f(x - nx)} ${f(rose - ny)}Q${f((x + tx) / 2 - nx * 1.6)} ${f((rose + ty) / 2 - ny * 1.6)} ${f(tx)} ${f(ty)}Q${f((x + tx) / 2 + nx * 1.6)} ${f((rose + ty) / 2 + ny * 1.6)} ${f(x + nx)} ${f(rose + ny)}Z`;
+  }
+  const w = h * 0.05;
+  crown += `M${f(x - w)} ${f(rose)}`;
+  for (let i = 1; i <= 9; i++) crown += `q${f(-w * 0.35)} ${f(-h * 0.034)} ${f(i > 6 ? w * 0.28 : 0)} ${f(-h * 0.066)}`;
+  crown += `L${f(x)} ${f(y - h)}`;
+  crown += `L${f(x + w * 0.2)} ${f(rose - h * 0.594)}`;
+  for (let i = 9; i >= 1; i--) crown += `q${f(w * 0.35 + (i > 6 ? w * 0.28 : 0))} ${f(h * 0.034)} ${f(i > 6 ? w * 0.28 : 0)} ${f(h * 0.066)}`;
+  return { limbs: [{ d: `M${f(x)} ${f(y)}V${f(rose)}`, w: f(h * 0.045) }], crown: `${crown}Z` };
+}
+
+/** A mountain range along the whole horizon: broad shoulders, few summits, rough edges. */
+export function peaks(w: number, y: number, rise: number, floor: number, seed: number): string {
+  const r = dice(seed * 7919);
+  r();
+  // Roughen a line of summits and saddles by halving it again and again, with less wander each time.
+  let points: [number, number][] = [[0, 0.3]];
+  const n = Math.max(3, Math.round(w / 190));
+  for (let i = 0; i < n; i++) points.push([((i + 0.5 + (r() - 0.5) * 0.5) * w) / n, 0.72 + r() * 0.28], [((i + 1) * w) / n, 0.22 + r() * 0.26]);
+  for (let pass = 0, rough = 0.13; pass < 4; pass++, rough *= 0.55) {
+    points = points.flatMap((p, i) => {
+      const q = points[i + 1];
+      return q ? [p, [(p[0] + q[0]) / 2 + (r() - 0.5) * (q[0] - p[0]) * 0.3, (p[1] + q[1]) / 2 + (r() - 0.55) * rough] as [number, number]] : [p];
+    });
+  }
+  return `M0 ${floor}${points.map(([x, h]) => `L${f(x)} ${f(y - h * rise)}`).join('')}V${floor}Z`;
+}
+
+/** A volcano, with a little smoke. */
+export function volcano(x: number, y: number, h: number): string {
+  const side = (s: number) => `Q${f(x + s * h * 0.42)} ${f(y - h * 0.28)}`;
+  return (
+    `M${f(x - h * 1.35)} ${f(y)}${side(-1)} ${f(x - h * 0.12)} ${f(y - h)}l${f(h * 0.07)} ${f(h * 0.035)}l${f(h * 0.06)} ${f(-h * 0.02)}l${f(h * 0.11)} ${f(-h * 0.015)}${side(1)} ${f(x + h * 1.35)} ${f(y)}Z` +
+    `M${f(x - h * 0.05)} ${f(y - h * 1.05)}c${f(-h * 0.07)} ${f(-h * 0.1)} ${f(h * 0.05)} ${f(-h * 0.14)} ${f(h * 0.02)} ${f(-h * 0.24)}c${f(h * 0.02)} ${f(-h * 0.09)} ${f(h * 0.15)} ${f(-h * 0.13)} ${f(h * 0.24)} ${f(-h * 0.1)}c${f(-h * 0.08)} ${f(h * 0.05)} ${f(-h * 0.1)} ${f(h * 0.09)} ${f(-h * 0.1)} ${f(h * 0.15)}c${f(-h * 0.01)} ${f(h * 0.08)} ${f(-h * 0.11)} ${f(h * 0.1)} ${f(-h * 0.1)} ${f(h * 0.19)}Z`
+  );
+}
