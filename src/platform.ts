@@ -29,14 +29,16 @@ export function keepAwake(): () => void {
 let audio: AudioContext | undefined;
 let planned: OscillatorNode[] = [];
 
-/** Browsers only allow sound that begins from a tap, so call this from one. */
-export function unlockSound() {
+/** Browsers only allow sound that begins from a tap, so call this from one. True if it was locked until now. */
+export function unlockSound(): boolean {
+  const first = audio?.state !== 'running';
   try {
     audio ??= new AudioContext();
     void audio.resume();
   } catch {
     /* no audio here */
   }
+  return first;
 }
 
 function note(ctx: AudioContext, freq: number, when: number, length: number, level: number) {

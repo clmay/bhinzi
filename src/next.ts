@@ -1,7 +1,7 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping and finishing it.
 import { createMemo, createRoot } from 'solid-js';
 import { bags, cups, current, find, fresh, patchSettings, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, type Live, type Params, type Recipe, scaleSteps, type Settings, startFor } from './model';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, grams, type Live, type Params, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
 
@@ -46,9 +46,9 @@ export const untweak = () => patchSettings({ tweaks: null });
 
 /** Picking a bag also picks the recipe last used for that coffee. */
 export function pickBag(b: Bag | null) {
-  const key = coffeeKey(b);
-  const last = cups().find((c) => !c.tossed && (c.coffee ? coffeeKey({ roaster: c.roaster, name: c.coffee }) : '') === key && find<Recipe>('recipe', c.recipeId));
-  patchSettings({ bagId: b?.id ?? 'none', ...(last ? { recipeId: last.recipeId } : {}) });
+  const last = cups().find((c) => !c.tossed && cupOf(c, b) && find<Recipe>('recipe', c.recipeId))?.recipeId;
+  const seeded = b && recipes().find((r) => r.seeds.some((s) => sameCoffee(s.coffee, coffeeKey(b))))?.id;
+  patchSettings({ bagId: b?.id ?? 'none', ...(last || seeded ? { recipeId: last || seeded } : {}) });
 }
 
 function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' | 'params'>, at: number): Cup {
@@ -101,32 +101,39 @@ export function changeLive(change: (l: Live) => void) {
   patchSettings({ live: l });
 }
 
+/** "No bag" is only a choice when there was a bag to choose; otherwise the first one added should be used. */
+const usual = (b: Bag | null) => b?.id ?? (openBags().length ? 'none' : null);
+
 /** Ends the brew and logs it. Returns the cup's id. */
 export function finishBrew(l: Live): string {
   const b = current<Bag>(l.bagId ?? '') ?? null;
   const r = current<Recipe>(l.recipeId);
   cancelChimes();
   put({ ...newCup(b, r, l, l.startAt), id: l.cupId, secs: brewSeconds(l, Date.now()) });
-  patchSettings({ live: null, tweaks: null, bagId: b?.id ?? 'none', recipeId: l.recipeId });
+  patchSettings({ live: null, tweaks: null, bagId: usual(b), recipeId: l.recipeId });
   return l.cupId;
 }
 
 /** Ends the brew without a cup to show for it. `used`: the coffee still came out of the bag. */
 export function abandonBrew(l: Live, used: boolean) {
   cancelChimes();
-  if (used) put({ ...newCup(current<Bag>(l.bagId ?? '') ?? null, current<Recipe>(l.recipeId), l, l.startAt), id: l.cupId, tossed: true, adjust: false });
+  if (!used) return patchSettings({ live: null });
+  const undo = undoable(() => put({ ...newCup(current<Bag>(l.bagId ?? '') ?? null, current<Recipe>(l.recipeId), l, l.startAt), id: l.cupId, tossed: true, adjust: false }));
   patchSettings({ live: null });
+  toast(`Thrown out. ${grams(l.params.dose)} came off the bag`, undo);
 }
 
 /** Log a cup that was brewed without the timer. */
-export function logCup(): string | undefined {
+export function logCup(): { id: string; undo: () => void } | undefined {
   const r = recipe();
   const p = params();
   if (!r || !p) return;
   const cup = newCup(bag(), r, { recipeId: r.id, params: p }, Date.now());
-  put(cup);
-  patchSettings({ tweaks: null, bagId: bag()?.id ?? 'none', recipeId: r.id });
-  return cup.id;
+  const undo = undoable(() => {
+    put(cup);
+    patchSettings({ tweaks: null, bagId: usual(bag()), recipeId: r.id });
+  });
+  return { id: cup.id, undo };
 }
 
 export function deleteWithUndo(id: string, what: string) {

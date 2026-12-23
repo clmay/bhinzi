@@ -1,15 +1,16 @@
 // The brew itself. One instruction, one clock, and the colour of the beans rising behind them.
 import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js';
-import { find, patchSettings, plain, settings } from '../db';
+import { cups, current, find, patch, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
-import { type Bag, clock, comingChanges, grams, type Live, momentAt, type Step, stepLength } from '../model';
-import { guardBack } from '../nav';
+import { type Bag, clock, comingChanges, cupsLeft, grams, leftIn, type Live, momentAt, type Step, stepLength, stepName } from '../model';
+import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBrew } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
-import { ask } from '../ui';
+import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
-const order = (s: Step) => (s.to === null ? s.name : `${s.cup ? 'Top up' : 'Pour'} to ${grams(s.to)}`);
+const verb = (s: Step) => `${s.cup ? 'Top up' : 'Pour'} to`;
+const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${verb(s)} ${grams(s.to)}`);
 
 export function LivePage(props: { live: Live }) {
   const [now, setNow] = createSignal(Date.now());
@@ -22,6 +23,8 @@ export function LivePage(props: { live: Live }) {
   const hue = () => find<Bag>('bag', props.live.bagId)?.hue ?? 'fern';
 
   let fill!: HTMLDivElement;
+  let swell!: HTMLDivElement;
+  let main!: HTMLButtonElement;
   let release: (then?: () => void) => void = () => {};
 
   const stop = () => {
@@ -46,12 +49,18 @@ export function LivePage(props: { live: Live }) {
     const l = plain(props.live);
     release(() => {
       const id = finishBrew(l);
-      openCup(id, true);
+      openCup(id, true, () => {
+        const b = current<Bag>(l.bagId ?? '');
+        const left = b && !b.finishedAt ? leftIn(b, cups()) : null;
+        if (b && left !== null && cupsLeft(left, l.params.dose) < 1)
+          toast(`That was the last of ${b.name}`, () => patch<Bag>(b.id, { finishedAt: Date.now() }), 'Finish the bag');
+      });
     });
   };
 
   onSettled(() => {
     release = guardBack(stop);
+    main.focus({ preventScroll: true });
     const awake = keepAwake();
     const tick = setInterval(() => setNow(Date.now()), 100);
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,14 +73,18 @@ export function LivePage(props: { live: Live }) {
       const h = fill.clientHeight;
       const w = fill.clientWidth;
       const y = h * (1 - (0.06 + shown * 0.94));
-      const swell = calm.matches ? 0 : Math.min(9, y / 2);
+      const height = calm.matches ? 0 : Math.min(9, y / 2);
       const points: string[] = [];
+      const behind: string[] = [];
       for (let i = 0; i <= 28; i++) {
         const x = (i / 28) * w;
-        const dy = Math.sin(x / 95 + t / 900) * swell + Math.sin(x / 41 - t / 1300) * swell * 0.35;
+        const dy = Math.sin(x / 95 + t / 900) * height + Math.sin(x / 41 - t / 1300) * height * 0.35;
         points.push(`${x.toFixed(1)}px ${(y + dy).toFixed(1)}px`);
+        const dz = Math.sin(x / 80 - t / 1100 + 2) * height * 1.3 - height;
+        behind.push(`${x.toFixed(1)}px ${(y + dz).toFixed(1)}px`);
       }
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
+      swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -80,6 +93,7 @@ export function LivePage(props: { live: Live }) {
       clearInterval(tick);
       cancelAnimationFrame(frame);
       cancelChimes();
+      unguard(stop);
     };
   });
 
@@ -103,14 +117,16 @@ export function LivePage(props: { live: Live }) {
     { defer: true },
   );
 
-  // One tap, one step: a second that lands right after was meant for the button as it was.
-  let tapped = 0;
+  /** Browsers only play sound after a tap, and a reload forgets the earlier ones. */
+  const wake = () => {
+    if (unlockSound() && settings().sound) setReturned((n) => n + 1);
+  };
   const [undoable, setUndoable] = createSignal<{ index: number; was: number | undefined } | null>(null);
   const advance = () => {
     const t = Date.now();
-    if (t - tapped < 600) return;
-    tapped = t;
     const at = momentAt(props.live, t);
+    // Too soon after a change, by tap or by itself: this one was meant for the step before.
+    if (at.t >= 0 && at.into < 0.7) return;
     if (at.t < 0) return changeLive((l) => void (l.startAt = t));
     if (at.index === props.live.steps.length - 1) return finish();
     const was = props.live.took[at.index];
@@ -118,7 +134,10 @@ export function LivePage(props: { live: Live }) {
     setNow(t);
     const mine = { index: at.index, was };
     setUndoable(mine);
-    setTimeout(() => setUndoable((u) => (u === mine ? null : u)), 5000);
+    setTimeout(() => {
+      setUndoable((u) => (u === mine ? null : u));
+      setTimeout(() => document.activeElement === document.body && main?.focus({ preventScroll: true }));
+    }, 5000);
   };
   const goBack = () => {
     const u = undoable();
@@ -139,9 +158,9 @@ export function LivePage(props: { live: Live }) {
 
   // Drawn twice, light on dark and dark on light; the rising colour uncovers the second.
   const Face = (face: { over?: boolean }) => (
-    <div class="live-face">
+    <div class={['live-face', { over: !!face.over }]}>
       <header>
-        <button type="button" class="icon-btn" aria-label="Stop" tabindex={face.over ? -1 : 0} onClick={stop}>
+        <button type="button" class="icon-btn" aria-label="Stop" onClick={stop}>
           <Icon name="x" />
         </button>
         <span class="live-count">
@@ -154,9 +173,8 @@ export function LivePage(props: { live: Live }) {
           type="button"
           class="icon-btn"
           aria-label={settings().sound ? 'Turn sound off' : 'Turn sound on'}
-          tabindex={face.over ? -1 : 0}
+         
           onClick={() => {
-            unlockSound();
             patchSettings({ sound: !settings().sound });
           }}
         >
@@ -169,15 +187,15 @@ export function LivePage(props: { live: Live }) {
           when={!leadIn()}
           fallback={
             <>
-              <p class="live-name">Kettle in hand</p>
-              <h1>{order(step())}</h1>
+              <p class="live-name">{step().to === null ? 'First' : `Get ready to ${verb(step()).toLowerCase()}`}</p>
+              <h1>{step().to === null ? order(step(), index()) : grams(step().to!)}</h1>
               <Clock text={String(Math.ceil(-m().t))} />
               <p class="live-note">{step().note}</p>
             </>
           }
         >
-          <p class="live-name">{step().to === null ? ' ' : step().name}</p>
-          <h1>{order(step())}</h1>
+          <p class="live-name">{step().to === null ? '\u00a0' : verb(step())}</p>
+          <h1>{step().to === null ? order(step(), index()) : grams(step().to!)}</h1>
           <Show when={m().left !== null} fallback={<Clock text={clock(Math.floor(m().into))} quiet />}>
             <Clock text={m().left! > 0 ? clock(Math.ceil(m().left!)) : `+${clock(Math.floor(-m().left!))}`} />
           </Show>
@@ -188,7 +206,7 @@ export function LivePage(props: { live: Live }) {
       <footer>
         <p class="live-next">
           <Show when={!leadIn() && next()} fallback={leadIn() ? 'Starts on its own' : m().left === null || m().left! <= 0 ? 'Enjoy it' : 'Then it’s ready'}>
-            Then <strong>{order(next()!)}</strong>
+            Then <strong>{order(next()!, index() + 1)}</strong>
           </Show>
         </p>
         <div class="live-buttons">
@@ -197,18 +215,18 @@ export function LivePage(props: { live: Live }) {
               when={undoable()}
               fallback={
                 <Show when={m().left !== null}>
-                  <button type="button" class="btn ghost" tabindex={face.over ? -1 : 0} onClick={extend}>
+                  <button type="button" class="btn ghost" onClick={extend}>
                     +10 s
                   </button>
                 </Show>
               }
             >
-              <button type="button" class="btn ghost" tabindex={face.over ? -1 : 0} onClick={goBack}>
+              <button type="button" class="btn ghost" onClick={goBack}>
                 <Icon name="undo" size={20} /> Back
               </button>
             </Show>
           </Show>
-          <button type="button" class="btn start" tabindex={face.over ? -1 : 0} onClick={advance}>
+          <button type="button" class="btn start" ref={(el) => !face.over && (main = el)} onClick={advance}>
             {leadIn() ? 'Start now' : last() ? 'Done' : 'Next'}
           </button>
         </div>
@@ -217,13 +235,15 @@ export function LivePage(props: { live: Live }) {
   );
 
   return (
-    <main class="live" data-hue={hue()}>
+    <main class="live" data-hue={hue()} onClick={wake}>
+      <div class="live-swell" ref={(el) => (swell = el)} aria-hidden="true" />
       <Face />
-      <div class="live-fill" ref={(el) => (fill = el)} aria-hidden="true">
+      {/* Paint only: taps and focus belong to the first face. */}
+      <div class="live-fill" ref={(el) => (fill = el)} aria-hidden="true" inert>
         <Face over />
       </div>
       <p class="sr-only" role="status">
-        {leadIn() ? '' : `${order(step())}. ${step().note}`}
+        {leadIn() ? '' : `${order(step(), index())}. ${step().note}`}
       </p>
     </main>
   );
@@ -231,7 +251,12 @@ export function LivePage(props: { live: Live }) {
 
 /** Each character has a slot of its own, so the digits hold still while they change. */
 const Clock = (props: { text: string; quiet?: boolean }) => (
-  <div class={['live-clock', { quiet: !!props.quiet }]} role="timer" aria-label={props.text}>
+  <div
+    class={['live-clock', { quiet: !!props.quiet }]}
+    style={{ '--wide': String([...props.text].reduce((n, ch) => n + (ch === ':' ? 0.3 : 0.62), 0)) }}
+    role="timer"
+    aria-label={props.text}
+  >
     {[...props.text].map((ch) => (
       <span class={{ colon: ch === ':' }}>{ch}</span>
     ))}
