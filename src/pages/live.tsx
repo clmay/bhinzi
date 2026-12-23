@@ -7,7 +7,11 @@ import { type Bag, clock, cupsLeft, degrees, type Gear, grams, grindText, isInve
 import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
+import { sceneFor } from '../origin';
 import { prepFor } from '../prep';
+import { loadScene } from '../scenes';
+import type { Scene as Scenery } from '../scenes/scene';
+import { allowTilt, mustAsk, offerTilt, slosher, tiltWanted } from '../tilt';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
@@ -62,7 +66,16 @@ export function LivePage(props: { live: Live }) {
   const floats: HTMLElement[] = [];
   let shine: HTMLElement | undefined;
   let page!: HTMLElement;
-  const [world, setWorld] = createSignal<typeof import('../world') | null>(null);
+  const over = createMemo(() => !ready() && m().left !== null && m().left! <= 0);
+  const place = untrack(() => sceneFor(find<Bag>('bag', props.live.bagId)?.origin ?? ''));
+  const [world, setWorld] = createSignal<(typeof import('../world') & { scene: Scenery }) | null>(null);
+  /** One fact a step, in an order of its own for each brew, so two brews of a coffee don't read the same. */
+  const [facts, setFacts] = createSignal<string[]>([]);
+  const fact = () => {
+    const s = step();
+    // Nothing to read while pouring in a hurry, or once it's time to act.
+    return settings().facts && !ready() && facts().length && (s.secs ?? 0) >= 20 && !over() ? facts()[index() % facts().length] : '';
+  };
   const tall = matchMedia('(max-aspect-ratio: 1 / 1)').matches;
   let release: (then?: () => void) => void = () => {};
 
@@ -103,7 +116,13 @@ export function LivePage(props: { live: Live }) {
   onSettled(() => {
     release = guardBack(stop);
     main.focus({ preventScroll: true });
-    void import('../world').then((w) => setWorld(() => w));
+    void Promise.all([import('../world'), loadScene(place)]).then(([w, scene]) => setWorld(() => ({ ...w, scene })));
+    void import('../data/facts.json').then((m) => {
+      const start = parseInt(props.live.cupId.slice(-6), 16) || 0;
+      const mine = m.default.filter((f) => f.in.includes(place)).map((f) => f.text);
+      setFacts(mine.map((_, i) => mine[(start + i * 5) % mine.length]));
+    });
+    let water: ReturnType<typeof slosher> | null = null;
     const awake = keepAwake();
     const tick = setInterval(() => setNow(Date.now()), 100);
     const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -120,15 +139,21 @@ export function LivePage(props: { live: Live }) {
       base += ((props.live.startAt === null ? 0 : 0.06) - base) * 0.04;
       const level = base + shown * (1 - base);
       const y = h * (1 - level);
-      const height = calm.matches ? 0 : Math.min(9, y / 2, (h - y) / 2);
+      // Permission can come while the screen is open.
+      if (!water && untrack(tiltWanted)) water = slosher();
+      const { angle, chop } = water && !calm.matches ? water.step(t) : { angle: 0, chop: 0 };
+      const height = calm.matches ? 0 : Math.min(9 * (1 + chop), y / 2, (h - y) / 2);
+      /** Level with the ground, whichever way the screen leans. */
+      const slope = -Math.tan(angle) * Math.min(1, (h - y) / 60);
+      const at = (x: number) => y + (x - w / 2) * slope;
       const points: string[] = [];
       const behind: string[] = [];
       for (let i = 0; i <= 28; i++) {
         const x = (i / 28) * w;
         const dy = Math.sin(x / 95 + t / 900) * height + Math.sin(x / 41 - t / 1300) * height * 0.35;
-        points.push(`${x.toFixed(1)}px ${(y + dy).toFixed(1)}px`);
+        points.push(`${x.toFixed(1)}px ${(at(x) + dy).toFixed(1)}px`);
         const dz = Math.sin(x / 80 - t / 1100 + 2) * height * 1.3 - height;
-        behind.push(`${x.toFixed(1)}px ${(y + dz).toFixed(1)}px`);
+        behind.push(`${x.toFixed(1)}px ${(at(x) + dz).toFixed(1)}px`);
       }
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
       swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
@@ -139,7 +164,7 @@ export function LivePage(props: { live: Live }) {
         shine.style.transform = `translateY(${y.toFixed(1)}px)`;
         shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.82 - level) * 8)));
       }
-      const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px)`;
+      const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px) rotate(${Math.atan(slope).toFixed(4)}rad)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.
       const seen = props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (y - 70) / 60));
       for (const el of floats) {
@@ -151,6 +176,7 @@ export function LivePage(props: { live: Live }) {
     frame = requestAnimationFrame(draw);
     return () => {
       awake();
+      water?.stop();
       clearInterval(tick);
       cancelAnimationFrame(frame);
       cancelChimes();
@@ -173,7 +199,6 @@ export function LivePage(props: { live: Live }) {
     ({ sound, live }) => (sound ? planChimes([timeUp(live, Date.now())].filter((x) => x !== null)) : cancelChimes()),
   );
   // Time's up: say so. Moving on is up to them.
-  const over = createMemo(() => !ready() && m().left !== null && m().left! <= 0);
   createEffect(
     () => over(),
     (yes) => {
@@ -188,6 +213,7 @@ export function LivePage(props: { live: Live }) {
   };
   const [undoable, setUndoable] = createSignal<{ index: number; was: number | undefined } | null>(null);
   const advance = () => {
+    if (props.live.startAt === null && mustAsk() && tiltWanted()) void allowTilt();
     const t = Date.now();
     const at = momentAt(props.live, t);
     // Too soon after a change, by tap or by itself: this one was meant for the step before.
@@ -275,6 +301,11 @@ export function LivePage(props: { live: Live }) {
         </ul>
       </div>
       <footer>
+        <Show when={offerTilt()}>
+          <button type="button" class="tilt" onClick={() => void allowTilt()}>
+            Let the water move when you tilt the screen
+          </button>
+        </Show>
         <div class="live-buttons">
           <button type="button" class="btn start" ref={(el) => (main = el)} onClick={advance}>
             {unattended() ? 'Log the pot' : 'All set'}
@@ -289,11 +320,9 @@ export function LivePage(props: { live: Live }) {
       {(w) => (
         <>
           <Show when={!scene.wet}>
-            <Dynamic component={w().Sun} shape={tall ? 'tall' : 'wide'} />
+            <Dynamic component={w().Sun} shape={tall ? 'tall' : 'wide'} scene={w().scene} />
           </Show>
-          <Show when={tall} fallback={<Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="wide" />}>
-            <Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="tall" />
-          </Show>
+          <Dynamic component={scene.wet ? w().Wet : w().Dry} shape={tall ? 'tall' : 'wide'} scene={w().scene} />
           <Show when={scene.wet}>
             <Dynamic component={w().Weeds} shape={tall ? 'tall' : 'wide'} />
             <div class="shine" ref={(el) => (shine = el)}>
@@ -301,7 +330,7 @@ export function LivePage(props: { live: Live }) {
             </div>
           </Show>
           <div class="float" ref={(el) => floats.push(el)}>
-            <Dynamic component={w().Croc} />
+            <Dynamic component={w().Floating} scene={w().scene} />
           </div>
         </>
       )}
@@ -346,6 +375,14 @@ export function LivePage(props: { live: Live }) {
       </div>
 
       <footer>
+        {/* The space is there whether or not there's a fact in it, so the step never shifts. */}
+        <Show when={settings().facts}>
+          <div class="fact-place">
+            <Show when={fact()}>
+              <p class="fact">{fact()}</p>
+            </Show>
+          </div>
+        </Show>
         <div class="live-under">
           <Show when={!ready()}>
             <p class="live-next">

@@ -4,6 +4,9 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './app';
 import { openDisk, recipes, settings, startDb } from './db';
 import { startNav } from './nav';
+import { bag } from './next';
+import { sceneFor } from './origin';
+import { loadScene } from './scenes';
 import { startKeep } from './keep';
 import { addSample } from './pages/welcome';
 import { wanted } from './sample';
@@ -23,4 +26,7 @@ render(() => <App />, document.getElementById('root')!);
 tintBrowser();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tintBrowser);
 // The brew screen's drawings, fetched once everything else is up.
-setTimeout(() => void import('./world'), 1500);
+setTimeout(() => {
+  void import('./world');
+  void loadScene(sceneFor(bag()?.origin ?? ''));
+}, 1500);

@@ -32,6 +32,7 @@ const DEFAULTS: Settings = {
   temp: 'C',
   bagUnit: 'g',
   sound: true,
+  facts: true,
   bagId: null,
   recipeId: null,
   grinderId: null,
@@ -102,7 +103,7 @@ function show(id: string) {
 
 // ---------- Other tabs ----------
 
-const channel = typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined' ? new BroadcastChannel('bhinzi3') : undefined;
+const channel = typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined' ? new BroadcastChannel('bhinzi4') : undefined;
 if (channel)
   channel.onmessage = (e: MessageEvent<{ id: string; rec: Rec | null }>) => {
     const { id, rec } = e.data;
@@ -297,13 +298,37 @@ const wait = <T>(r: IDBRequest<T>) =>
     r.onerror = () => no(r.error);
   });
 
-export async function openDisk(name = 'bhinzi3'): Promise<Disk> {
+/** The first time this prototype opens, it takes a copy of what prototype 3 kept in this browser. That one is left as it was. */
+async function moveIn(name: string, db: IDBDatabase) {
+  const flag = `${name}:moved-in`;
+  try {
+    if (localStorage.getItem(flag)) return;
+    localStorage.setItem(flag, '1');
+    const names = (await indexedDB.databases?.())?.map((d) => d.name) ?? [];
+    if (!names.includes('bhinzi3') || (await wait(db.transaction('records').objectStore('records').count()))) return;
+    const old = await wait(indexedDB.open('bhinzi3'));
+    const rows = (await wait(old.transaction('records').objectStore('records').getAll())) as Rec[];
+    old.close();
+    const t = db.transaction('records', 'readwrite');
+    // A brew that's running over there stays over there.
+    for (const r of rows) t.objectStore('records').put(r.type === 'settings' ? { ...r, live: null } : r);
+    await new Promise<void>((ok, no) => {
+      t.oncomplete = () => ok();
+      t.onabort = () => no(t.error);
+    });
+  } catch (e) {
+    console.warn('Nothing brought over from prototype 3', e);
+  }
+}
+
+export async function openDisk(name = 'bhinzi4'): Promise<Disk> {
   const connect = () => {
     const open = indexedDB.open(name, 1);
     open.onupgradeneeded = () => open.result.createObjectStore('records', { keyPath: 'id' });
     return wait(open);
   };
   let db = await connect();
+  await moveIn(name, db);
   // IndexedDB commits a moment later, so a write made just before the app closes could be lost.
   // Each is noted in localStorage first, crossed off once committed, and replayed at the next start.
   const PRE = `${name}:pending:`;
