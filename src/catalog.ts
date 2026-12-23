@@ -1,6 +1,6 @@
 // Real brewers, grinders and kettles with their sizes and ranges, bundled with the app so it works offline.
 // Loaded only when someone searches. What they pick is copied into a Gear record of their own.
-import type { Brewing, Gear, GearKind } from './model';
+import type { Bag, Brewing, Gear, GearKind } from './model';
 
 export interface Model {
   kind: GearKind;
@@ -20,7 +20,8 @@ export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').to
 const litres = (ml: number) => (ml >= 1000 ? `${Math.round(ml / 10) / 100} L` : `${ml} ml`);
 export const rangeText = (g: Pick<Gear, 'min' | 'max'>) => (g.min === null || g.max === null ? '' : `${g.min}–${g.max}`);
 
-export function factOf(kind: GearKind, g: Pick<Gear, 'holds' | 'min' | 'max'>): string {
+export function factOf(kind: GearKind, g: Pick<Gear, 'holds' | 'min' | 'max' | 'brewing'>): string {
+  if (g.brewing === 'espresso') return g.holds ? `${g.holds} g basket` : '';
   return kind === 'grinder' ? rangeText(g) : g.holds ? litres(g.holds) : '';
 }
 
@@ -112,4 +113,28 @@ export function search(all: Model[], query: string, brewing?: Brewing): Match[] 
     .filter((x) => x.score >= 0)
     .sort((a, b) => b.score - a.score || a.m.make.localeCompare(b.m.make) || (a.m.kind === 'brewer' ? size(a.m) - size(b.m) : 0) || a.m.name.localeCompare(b.m.name, undefined, { numeric: true }))
     .map(({ m, sure }) => ({ m, sure }));
+}
+
+// ---------- Coffees ----------
+
+/** Coffees some roasters sell, as listed in their own shops on 22 December 2026. */
+export type Coffee = Pick<Bag, 'name' | 'roaster' | 'notes' | 'process' | 'roast' | 'link'>;
+let coffees: Promise<Coffee[]> | undefined;
+export const coffeeList = (): Promise<Coffee[]> =>
+  (coffees ??= import('./data/coffees.json').then(
+    (m) => m.default as Coffee[],
+    (e) => {
+      coffees = undefined;
+      throw e;
+    },
+  ));
+
+export function searchCoffees(all: Coffee[], query: string): Coffee[] {
+  const words = fold(query).split(' ').filter(Boolean);
+  if (words.join('').length < 2) return [];
+  return all
+    .map((c) => ({ c, hits: words.map((w) => fits(w, fold(`${c.name} ${c.roaster}`).split(' '))) }))
+    .filter((x) => x.hits.every(Boolean))
+    .sort((a, b) => b.hits.reduce((n, h) => n + h, 0) - a.hits.reduce((n, h) => n + h, 0))
+    .map((x) => x.c);
 }

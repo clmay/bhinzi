@@ -22,6 +22,7 @@ npm run build
 | `src/keep.ts` | Whether this device will keep the data, and installing |
 | `catalogue/` | Brewers, grinders and kettles with the page each figure came from. `npm run gear` checks them and writes `src/data/` |
 | `src/world.tsx`, `src/land.ts`, `src/animals.ts` | The savanna and the lake behind a brew |
+| `src/sample.ts` | Sample beans and cups, added after setup while this is a prototype. `?empty` in the address starts without them |
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 

@@ -1,5 +1,6 @@
 // The shelf: every bag, and the one sheet that adds or edits a bag.
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { type Coffee, coffeeList, searchCoffees } from '../catalog';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight } from '../model';
@@ -54,6 +55,12 @@ function Size(props: { size: number | null; edit: Edit }) {
 }
 
 function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
+  // Coffees Bhinzi knows of, as the name is typed. One tap fills in the rest.
+  const [coffees, setCoffees] = createSignal<Coffee[]>([]);
+  onSettled(() => {
+    if (props.isNew) void coffeeList().then(setCoffees, () => {});
+  });
+  const offers = createMemo(() => (props.isNew && !coffees().some((c) => c.name === props.bag.name) ? searchCoffees(coffees(), props.bag.name).slice(0, 4) : []));
   // The same coffee as an earlier bag: offer to fill in the rest.
   const twin = createMemo(() => {
     const name = props.bag.name.trim().toLowerCase();
@@ -63,7 +70,19 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
   });
   return (
     <>
-      <TextField label="Coffee" value={props.bag.name} onChange={(name) => props.edit({ name })} placeholder="Name on the bag" known={props.isNew ? known((b) => b.name) : undefined} focus={props.isNew} />
+      <TextField label="Coffee" value={props.bag.name} onChange={(name) => props.edit({ name })} placeholder="Name on the bag" focus={props.isNew} />
+      <Show when={offers().length}>
+        <div class="offers">
+          <For each={offers()}>
+            {(c) => (
+              <button type="button" class="offer" onClick={() => props.edit({ ...c, notes: [...c.notes] })}>
+                <strong>{c.name}</strong>
+                <small>{[c.roaster, ...c.notes].join(', ')}</small>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
       <Show when={twin()}>
         {(t) => (
           <button type="button" class="btn small" onClick={() => props.edit(again(t()))}>
