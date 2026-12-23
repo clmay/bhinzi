@@ -1,16 +1,16 @@
-# Builds this prototype and publishes it at https://www.clm.dev/bhinzi/<branch>/, next to the others.
-name: Publish prototype to GitHub Pages
+# Builds the app and publishes it at https://www.clm.dev/bhinzi/app/.
+name: Publish to GitHub Pages
 
 on:
   push:
-    branches: ['prototype-*']
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: pages-${{ github.ref_name }}
+  group: pages
   cancel-in-progress: true
 
 jobs:
@@ -26,5 +26,5 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/${{ github.ref_name }}/
-      - run: .github/pages/publish.sh "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}"
+          BASE_PATH: /${{ github.event.repository.name }}/app/
+      - run: .github/pages/publish.sh "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"

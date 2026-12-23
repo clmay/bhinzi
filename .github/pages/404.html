@@ -4,21 +4,19 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Not found</title>
+    <title>Not found · Bhinzi</title>
     <style>
-      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #2c1a10; color: #fcf2e2; font: 18px system-ui, sans-serif; }
+      body { margin: 0; min-height: 100vh; display: grid; place-content: center; justify-items: center; background: #2c1a10; color: #fcf2e2; font: 18px system-ui, sans-serif; }
+      a { color: #f7b765; }
     </style>
     <script>
-      // Prototype 1 has real paths (/prototype-1/brews/123) and Pages has one 404 page: show the app there instead.
-      var app = location.pathname.match(/^(.*\/prototype-1)\/./);
-      if (app) {
-        document.documentElement.hidden = true;
-        fetch(app[1] + '/')
-          .then(function (r) { return r.ok ? r.text() : Promise.reject(); })
-          .then(function (html) { document.open(); document.write(html); document.close(); })
-          .catch(function () { document.documentElement.hidden = false; });
-      }
+      // The prototypes became the app. What they kept in this browser is still there for it.
+      var old = location.pathname.match(/^(.*)\/prototype-\d+(\/|$)/);
+      if (old) location.replace(old[1] + '/app/');
     </script>
   </head>
-  <body><p>Nothing here.</p></body>
+  <body>
+    <p>Nothing here.</p>
+    <p><a href="/bhinzi/">Go to Bhinzi</a></p>
+  </body>
 </html>
