@@ -159,9 +159,8 @@ export const Colophon = () => (
     <section>
       <h3>Open source, in the workshop</h3>
       <p>
-        Written in <Out href="https://www.typescriptlang.org">TypeScript</Out>, put together by <Out href="https://vite.dev">Vite</Out>, tested with{' '}
-        <Out href="https://vitest.dev">Vitest</Out> and <Out href="https://playwright.dev">Playwright</Out>, and written with the help of{' '}
-        <Out href="https://claude.com/claude-code">Claude Code</Out>.
+        Written in <Out href="https://www.typescriptlang.org">TypeScript</Out>, put together by <Out href="https://vite.dev">Vite</Out>, and tested
+        with <Out href="https://vitest.dev">Vitest</Out> and <Out href="https://playwright.dev">Playwright</Out>.
       </p>
       <Fold label={plural(tools.length, 'package')}>
         <Packages list={tools} />

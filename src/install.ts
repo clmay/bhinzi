@@ -1,5 +1,5 @@
 // How to install this app from the browser it's open in. Wording checked against vendors' own help pages on
-// 22 December 2026; notes and sources are in .claude/install-research.md.
+// 22 December 2026.
 
 export type Browser = 'safari' | 'chrome' | 'firefox' | 'edge' | 'brave' | 'duckduckgo' | 'samsung' | 'opera' | 'inapp';
 export type System = 'iphone' | 'ipad' | 'android' | 'mac' | 'windows' | 'linux';
