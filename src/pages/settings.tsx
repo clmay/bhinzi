@@ -3,7 +3,7 @@ import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, patchSettings, recipes, restore, settings, trash } from '../db';
 import { Icon } from '../icons';
 import { clock, dayName, grams, plural, type Rec, timeOf, timeOfDay, waterOf } from '../model';
-import { openSheet } from '../nav';
+import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, now, setTheme, theme, toast } from '../ui';
 import { openNewRecipe, openRecipe } from './recipes';
@@ -79,7 +79,7 @@ export function SettingsPage() {
 
       <section>
         <div class="section-head">
-          <h3>Recipes</h3>
+          <h2>Recipes</h2>
           <button type="button" class="text-btn" onClick={() => openNewRecipe(() => {})}>
             Add
           </button>
@@ -112,7 +112,7 @@ export function SettingsPage() {
 
       <section class="stack">
         <div class="section-head">
-          <h3>Your data</h3>
+          <h2>Your data</h2>
         </div>
         <p class="lead">Everything stays on this device. Back it up now and then.</p>
         <div class="actions">
@@ -141,7 +141,7 @@ export function SettingsPage() {
           <button
             type="button"
             class="btn danger"
-            onClick={() => ask('Erase everything?', "All beans, recipes and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: eraseAll }])}
+            onClick={() => ask('Erase everything?', "All beans, recipes and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: () => { eraseAll(); if (tab() !== 'brew') go('brew'); } }])}
           >
             Erase everything
           </button>

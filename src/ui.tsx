@@ -83,7 +83,7 @@ export function TextField(props: {
   );
 }
 
-/** Holds what is typed until it makes sense as a number; leaving the field tidies it up. */
+/** Takes the number when you leave the field or press Enter, never a half-typed one on the way there. */
 export function NumberInput(props: {
   id?: string;
   label?: string;
@@ -109,15 +109,20 @@ export function NumberInput(props: {
         value={typed() ?? show(props.value)}
         placeholder={props.placeholder}
         onFocus={(e) => e.currentTarget.select()}
-        onInput={(e) => {
-          const text = e.currentTarget.value;
-          setTyped(text);
-          const n = (props.parse ?? parseNumber)(text);
-          if (n !== null || !text.trim()) props.onChange(n);
+        onInput={(e) => setTyped(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          e.currentTarget.blur();
         }}
         onBlur={(e) => {
+          const el = e.currentTarget;
+          const text = el.value.trim();
+          const n = (props.parse ?? parseNumber)(text);
+          if (text !== show(props.value) && (n !== null || !text)) props.onChange(n);
           setTyped(null);
-          e.currentTarget.value = show(props.value);
+          // Once the change has landed, show it as the app understood it.
+          queueMicrotask(() => document.activeElement !== el && (el.value = show(props.value)));
         }}
       />
       <Show when={props.unit}>
@@ -275,7 +280,14 @@ function Frame(props: { sheet: OpenSheet }) {
   let dialog!: HTMLDialogElement;
   const id = createUniqueId();
   const title = () => (typeof props.sheet.title === 'function' ? props.sheet.title() : props.sheet.title);
-  onSettled(() => dialog.showModal());
+  onSettled(() => {
+    dialog.showModal();
+    // Older news would only cover the new sheet.
+    clearToast();
+  });
+  const onTop = () => sheets().filter((s) => !s.leaving()).at(-1)?.id === props.sheet.id;
+  // Selecting text can end outside the sheet; only a press that began there closes it.
+  let pressed = false;
   return (
     <dialog
       ref={(el) => (dialog = el)}
@@ -287,7 +299,8 @@ function Frame(props: { sheet: OpenSheet }) {
         e.preventDefault();
         closeSheet();
       }}
-      onClick={(e) => e.target === e.currentTarget && closeSheet()}
+      onPointerDown={(e) => (pressed = e.target === e.currentTarget)}
+      onClick={(e) => pressed && e.target === e.currentTarget && closeSheet()}
     >
       <div class="sheet-box">
         <header>
@@ -304,6 +317,10 @@ function Frame(props: { sheet: OpenSheet }) {
           <footer>{props.sheet.foot!()}</footer>
         </Show>
       </div>
+      {/* Nothing outside an open dialog can be tapped, so the message comes inside. */}
+      <Show when={onTop()}>
+        <Toast />
+      </Show>
     </dialog>
   );
 }
@@ -339,12 +356,12 @@ export function ask(title: string, text: string, answers: { label: string; sub?:
 
 // ---------- Toast ----------
 
-const [toastNow, setToast] = createSignal<{ text: string; undo?: () => void } | null>(null);
+const [toastNow, setToast] = createSignal<{ text: string; undo?: () => void; action: string } | null>(null);
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function toast(text: string, undo?: () => void) {
+export function toast(text: string, undo?: () => void, action = 'Undo') {
   clearTimeout(toastTimer);
-  setToast({ text, undo });
+  setToast({ text, undo, action });
   toastTimer = setTimeout(() => setToast(null), undo ? 7000 : 3500);
 }
 
@@ -367,7 +384,7 @@ export const Toast = () => (
                 clearToast();
               }}
             >
-              Undo
+              {t().action}
             </button>
           </Show>
         </div>

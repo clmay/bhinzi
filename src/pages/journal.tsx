@@ -1,9 +1,9 @@
 // Every cup, and the one sheet that rates, notes and corrects it.
 import { createMemo, For, Show } from 'solid-js';
-import { bags, cups, current, find, patch, settings } from '../db';
+import { bags, cups, current, find, patch, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, grams, grindText, plural, ratio, type Recipe, suggestion, timeOfDay,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, grams, grindText, isoDay, parseClock, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, pickBag, tweak } from '../next';
@@ -14,7 +14,7 @@ import { editing } from './beans';
 const title = (c: Cup) => c.coffee || 'Coffee';
 
 /** `justMade`: opened to be rated, so the rest stays out of the way. */
-export function openCup(id: string, justMade = false) {
+export function openCup(id: string, justMade = false, then?: () => void) {
   const cup = () => find<Cup>('cup', id);
   const edit = (change: Partial<Cup>) => patch<Cup>(id, change);
   const saved = justMade ? undefined : editing<Cup>(id, () => current<Cup>(id));
@@ -25,7 +25,10 @@ export function openCup(id: string, justMade = false) {
   openSheet({
     title: () => (justMade ? 'How was it?' : cup() ? title(cup()!) : 'Cup'),
     done: justMade ? 'Later' : 'Done',
-    onClose: saved,
+    onClose: () => {
+      saved?.();
+      then?.();
+    },
     foot: justMade
       ? () => (
           <button type="button" class="btn primary" onClick={() => closeSheet()}>
@@ -77,8 +80,7 @@ export function openCup(id: string, justMade = false) {
             <Field label="Notes">
               {(fid) => <textarea id={fid} rows={2} value={c().note} placeholder="Anything worth remembering" onInput={(e) => edit({ note: e.currentTarget.value })} />}
             </Field>
-            <Show when={!justMade}>
-              <details>
+            <details>
                 <summary>
                   Correct the numbers <Icon name="down" size={18} />
                 </summary>
@@ -92,6 +94,45 @@ export function openCup(id: string, justMade = false) {
                   <Field label="Grind">
                     {(fid) => <NumberInput id={fid} digits={2} value={c().params.grind} placeholder={c().grindWord} onChange={(grind) => edit({ params: { ...current<Cup>(id)!.params, grind } })} />}
                   </Field>
+                  <Field label="Water temp">
+                    {(fid) => (
+                      <NumberInput
+                        id={fid}
+                        unit={`°${settings().temp}`}
+                        digits={0}
+                        value={c().params.temp === null ? null : settings().temp === 'F' ? toF(c().params.temp!) : c().params.temp}
+                        onChange={(n) => edit({ params: { ...current<Cup>(id)!.params, temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) } })}
+                      />
+                    )}
+                  </Field>
+                  <Field label="Recipe">
+                    {(fid) => (
+                      <select id={fid} value={c().recipeId} onChange={(e) => { const r = current<Recipe>(e.currentTarget.value); if (r) edit({ recipeId: r.id, recipe: r.name, grindWord: r.grindWord }); }}>
+                        <Show when={!find<Recipe>('recipe', c().recipeId)}>
+                          <option value={c().recipeId}>{c().recipe}</option>
+                        </Show>
+                        <For each={recipes()}>{(r) => <option value={r.id}>{r.name}</option>}</For>
+                      </select>
+                    )}
+                  </Field>
+                  <Field label="Brew time">
+                    {(fid) => <NumberInput id={fid} parse={parseClock} format={clock} placeholder="Not timed" value={c().secs} onChange={(secs) => edit({ secs })} />}
+                  </Field>
+                  <Field label="Brewed at">
+                    {(fid) => (
+                      <input
+                        id={fid}
+                        type="datetime-local"
+                        value={`${isoDay(c().at)}T${new Date(c().at).toTimeString().slice(0, 5)}`}
+                        onChange={(e) => {
+                          const at = new Date(e.currentTarget.value).getTime();
+                          if (Number.isNaN(at)) return;
+                          const b = current<Bag>(current<Cup>(id)?.bagId ?? '');
+                          edit({ at: Math.min(at, Date.now()), ...(b ? { day: ageOn(b.roasted, at) } : {}) });
+                        }}
+                      />
+                    )}
+                  </Field>
                   <Field label="Beans">
                     {(fid) => (
                       <select
@@ -99,7 +140,7 @@ export function openCup(id: string, justMade = false) {
                         value={c().bagId ?? ''}
                         onChange={(e) => {
                           const b = current<Bag>(e.currentTarget.value);
-                          edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue } : { bagId: null, coffee: '', roaster: '', hue: 'fern' });
+                          edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, c().at) } : { bagId: null, coffee: '', roaster: '', hue: 'fern', day: null });
                         }}
                       >
                         <option value="">None</option>
@@ -113,6 +154,7 @@ export function openCup(id: string, justMade = false) {
                 </div>
                 <p class="hint">Coffee to water: {ratio(c().params)}</p>
               </details>
+            <Show when={!justMade}>
               <div class="actions">
                 <Show when={!c().tossed && find<Recipe>('recipe', c().recipeId)}>
                   <button type="button" class="btn" onClick={() => {
@@ -176,7 +218,7 @@ export function JournalPage() {
           {(d) => (
             <section>
               <div class="section-head">
-                <h3>{d.day}</h3>
+                <h2>{d.day}</h2>
               </div>
               <div class="rows">
                 <For each={d.cups}>
@@ -186,7 +228,7 @@ export function JournalPage() {
                       <span class="row-text">
                         <strong>{title(c)}</strong>
                         <small>
-                          {c.recipe} · {timeOfDay(c.at)}
+                          {timeOfDay(c.at)} · {c.recipe}
                         </small>
                       </span>
                       <Show when={!c.tossed} fallback={<small>Thrown out</small>}>

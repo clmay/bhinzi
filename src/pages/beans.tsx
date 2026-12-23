@@ -2,9 +2,9 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Bag, coffeeKey, type Cup, degrees, grams, grindText, HUES, isoDay, leftIn, nextHue, OZ, usedFrom, weight } from '../model';
+import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, nextHue, OZ, usedFrom, weight } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
-import { deleteWithUndo, params, pickBag, tweak } from '../next';
+import { bag as chosen, deleteWithUndo, params, pickBag, tweak } from '../next';
 import { Choice, Field, NumberInput, now, Stars, TextField, toast, Words } from '../ui';
 import { BagFacts } from './brew';
 
@@ -32,7 +32,7 @@ function Size(props: { size: number | null; edit: Edit }) {
           Use {unit() === 'oz' ? 'grams' : 'ounces'}
         </button>
       </span>
-      <div class="choice">
+      <div class="choice sizes">
         <For each={SIZES[unit()]}>
           {(n) => (
             <button type="button" aria-pressed={same(n) ? 'true' : 'false'} onClick={() => props.edit({ size: same(n) ? null : n * per() })}>
@@ -73,7 +73,10 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
       <TextField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} known={known((b) => b.roaster)} />
       <Field label="Roasted on">
         {(id) => (
-          <input id={id} type="date" max={isoDay(now())} value={props.bag.roasted} onChange={(e) => props.edit({ roasted: e.currentTarget.value })} />
+          <input id={id} type="date" max={isoDay(now())} value={props.bag.roasted} class={{ unset: !props.bag.roasted }} onChange={(e) => {
+            // Half-typed dates read as empty; wait for the rest.
+            if (e.currentTarget.value || !e.currentTarget.validity.badInput) props.edit({ roasted: e.currentTarget.value });
+          }} />
         )}
       </Field>
       <Size size={props.bag.size} edit={props.edit} />
@@ -112,22 +115,31 @@ const again = (b: Bag): Partial<Bag> => ({
   name: b.name, roaster: b.roaster, size: b.size, roast: b.roast, process: b.process, notes: [...b.notes], link: b.link, hue: b.hue,
 });
 
-export function openNewBag(then?: (b: Bag) => void, from?: Bag) {
+export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
   const [draft, setDraft] = createSignal<Draft>({
     type: 'bag', name: '', roaster: '', roasted: '', size: null, gone: 0, roast: '', process: '', notes: [], link: '', hue: nextHue(bags()), finishedAt: null,
-    ...(from ? again(from) : {}),
+    ...from,
   });
+  let added = false;
   const add = () => {
+    if (added) return;
+    added = true;
     const bag: Bag = { ...draft(), name: draft().name.trim(), roaster: draft().roaster.trim(), ...fresh() };
     const undo = undoable(() => {
       put(bag);
-      then?.(bag);
+      if (then) then(bag);
+      // The first bag is what gets brewed next.
+      else if (!chosen()) pickBag(bag);
     });
     closeSheet(() => toast(`${bag.name} is on the shelf`, undo));
   };
   openSheet({
     title: from ? 'Another bag' : 'New beans',
     done: 'Cancel',
+    onClose: () => {
+      const d = draft();
+      if (!added && d.name.trim() && !from) toast(`${d.name.trim()} wasn't added`, () => openNewBag(then, d), 'Carry on');
+    },
     view: () => (
       <form onSubmit={(e) => { e.preventDefault(); if (draft().name.trim()) add(); }}>
         <Fields bag={draft()} edit={(change) => setDraft((d) => ({ ...d, ...change }))} isNew />
@@ -214,7 +226,7 @@ export function openBag(id: string) {
             </Show>
             <Fields bag={b()} edit={edit} />
             <div class="actions">
-              <button type="button" class="btn" onClick={() => { const b = current<Bag>(id)!; closeSheet(() => openNewBag(pickBag, b)); }}>
+              <button type="button" class="btn" onClick={() => { const b = current<Bag>(id)!; closeSheet(() => openNewBag(pickBag, again(b))); }}>
                 <Icon name="plus" size={20} /> Bought another
               </button>
               <Show
@@ -242,9 +254,9 @@ export function openBag(id: string) {
 
 /** The best-rated cup of this coffee whose recipe is still around; the latest, if several tie. */
 const createBest = (id: string) => () => {
-  const key = coffeeKey(find<Bag>('bag', id));
+  const bag = find<Bag>('bag', id);
   return cups()
-    .filter((c) => c.rating >= 4 && !c.tossed && coffeeKey({ roaster: c.roaster, name: c.coffee }) === key && find('recipe', c.recipeId))
+    .filter((c) => c.rating >= 4 && !c.tossed && cupOf(c, bag) && find('recipe', c.recipeId))
     .reduce<Cup | undefined>((best, c) => (!best || c.rating > best.rating ? c : best), undefined);
 };
 
@@ -310,7 +322,7 @@ export function BeansPage() {
       <Show when={done().length}>
         <section>
           <div class="section-head">
-            <h3>Finished</h3>
+            <h2>Finished</h2>
           </div>
           <div class="rows">
             <For each={done()}>

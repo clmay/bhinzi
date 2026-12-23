@@ -1,7 +1,7 @@
 import { Match, Show, Switch, For } from 'solid-js';
 import { cups, bags, dbError, dbReady, recipes, settings } from './db';
 import { Icon, type IconName } from './icons';
-import { go, type Tab, tab } from './nav';
+import { go, sheets, type Tab, tab } from './nav';
 import { BeansPage } from './pages/beans';
 import { BrewPage } from './pages/brew';
 import { JournalPage } from './pages/journal';
@@ -65,7 +65,7 @@ export function App() {
         <Match when={isNew()}><WelcomePage /></Match>
       </Switch>
       <Sheets />
-      <Show when={dbReady()}><Toast /></Show>
+      <Show when={dbReady() && !sheets().some((s) => !s.leaving())}><Toast /></Show>
     </>
   );
 }
