@@ -217,6 +217,7 @@ export function LivePage(props: { live: Live }) {
             <Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="tall" />
           </Show>
           <Show when={scene.wet}>
+            <Dynamic component={w().Weeds} shape={tall ? 'tall' : 'wide'} />
             <div class="shine" ref={(el) => (shine = el)}>
               <Dynamic component={w().Glitter} />
             </div>

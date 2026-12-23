@@ -201,7 +201,6 @@ export function Lake(props: { shape: 'tall' | 'wide' }) {
       <Beast a={a} x={0} y={y} h={h * k} left={left} />
     </Crossing>
   );
-  const weeds = (line: Line, xs: number[], h: number) => xs.map((x, i) => <path class="weed" d={weed(p.w * x, line(p.w * x) + 3, h * k, i + 3)} />);
   return (
     <Frame place={p} class="wet">
       <defs>
@@ -223,13 +222,11 @@ export function Lake(props: { shape: 'tall' | 'wide' }) {
       </Crossing>
       <g opacity="0.3">
         <path d={land(p.w, p.far, p.h)} />
-        {weeds(p.far, [0.08, 0.46, 0.93], 40)}
       </g>
       {swim(A.tilapia, 268, 38, 74, 0.62)}
       {swim(A.terrapin, 330, 34, 130, 0.2)}
       <g opacity="0.45">
         <path d={land(p.w, p.mid, p.h)} />
-        {weeds(p.mid, [0.05, 0.3, 0.72, 0.97], 62)}
       </g>
       {swim(A.perch, 420, 52, 88, 0.5, true)}
       {swim(A.bream, 520, 34, 66, 0.78)}
@@ -237,7 +234,6 @@ export function Lake(props: { shape: 'tall' | 'wide' }) {
       <Beast a={A.hippo} x={p.w * (tall ? 0.29 : 0.17)} y={p.near(p.w * (tall ? 0.29 : 0.17)) + 3} h={tall ? 88 : 128} />
       {!tall && <Beast a={A.hippoGrazing} x={p.w * 0.82} y={p.near(p.w * 0.82) + 3} h={104} left />}
       <Beast a={A.catfish} x={p.w * (tall ? 0.76 : 0.52)} y={p.near(p.w * (tall ? 0.76 : 0.52)) - 4} h={tall ? 24 : 38} left />
-      {weeds(p.near, tall ? [0.03, 0.55, 0.62, 0.95] : [0.03, 0.29, 0.38, 0.64, 0.7, 0.96], 120)}
       {/* Lighter than what lives on it: the buttons and "Then" sit here. */}
       <path d={land(p.w, p.near, p.h)} opacity="0.45" />
       <g fill="none" stroke="currentColor" stroke-width={1.6 * k}>
@@ -245,6 +241,26 @@ export function Lake(props: { shape: 'tall' | 'wide' }) {
           <circle class="bubble" cx={p.w * x} cy={p.near(p.w * x) - 40} r={r * k} style={{ 'animation-delay': `${-d}s` }} />
         ))}
       </g>
+    </Frame>
+  );
+}
+
+/** Weed on each bank, greener the nearer it grows. Apart from the lake, which is all one ink. */
+export function Weeds(props: { shape: 'tall' | 'wide' }) {
+  const p = PLACES[props.shape];
+  const k = props.shape === 'tall' ? 1 : 1.45;
+  const bed = (name: string, line: Line, xs: number[], h: number) => (
+    <g class={name}>
+      {xs.map((x, i) => (
+        <path class="weed" d={weed(p.w * x, line(p.w * x) + 3, h * k, i + 3)} />
+      ))}
+    </g>
+  );
+  return (
+    <Frame place={p} class="green">
+      {bed('far-weed', p.far, [0.08, 0.46, 0.93], 40)}
+      {bed('mid-weed', p.mid, [0.05, 0.3, 0.72, 0.97], 62)}
+      {bed('near-weed', p.near, props.shape === 'tall' ? [0.03, 0.55, 0.62, 0.95] : [0.03, 0.29, 0.38, 0.64, 0.7, 0.96], 120)}
     </Frame>
   );
 }
