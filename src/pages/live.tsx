@@ -1,9 +1,9 @@
 // The brew itself. One instruction, one clock, and the colour of the beans rising behind them.
 import { Dynamic } from '@solidjs/web';
-import { createEffect, createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from 'solid-js';
 import { cups, current, find, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
-import { type Bag, clock, comingChanges, cupsLeft, degrees, type Gear, grams, grindText, isInverted, isLow, leftIn, type Live, momentAt, PLAIN, plural, type Recipe, type Step, stepName, weight } from '../model';
+import { type Bag, clock, cupsLeft, degrees, type Gear, grams, grindText, isInverted, isLow, leftIn, type Live, momentAt, plural, type Recipe, type Step, stepName, timeUp, weight } from '../model';
 import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
@@ -49,7 +49,11 @@ export function LivePage(props: { live: Live }) {
   const unattended = () => find<Gear>('gear', recipe()?.brewerId)?.brewing === 'drip';
   const got = (id: string) => !!props.live.got?.includes(id);
   const last = () => index() === props.live.steps.length - 1;
-  const hue = () => find<Bag>('bag', props.live.bagId)?.hue ?? PLAIN;
+  /** Mornings the sun comes up; from noon, and through the night, it goes down. Settled when the screen opens. */
+  const rising = (() => {
+    const hour = new Date(untrack(() => props.live.startAt) ?? Date.now()).getHours();
+    return hour >= 4 && hour < 12;
+  })();
 
   let fill!: HTMLDivElement;
   let swell!: HTMLDivElement;
@@ -128,8 +132,9 @@ export function LivePage(props: { live: Live }) {
       }
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
       swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
-      // Behind the ridge until the clock starts, and all the way up by the time the water reaches the ridge. There it stays.
-      const low = Math.max(0, 1 - level / 0.56);
+      // It travels while the water climbs to the ridge: up from behind it, or down.
+      const way = Math.min(1, level / 0.56);
+      const low = rising ? 1 - way : way;
       page.style.setProperty('--low', low.toFixed(4));
       if (shine) {
         shine.style.transform = `translateY(${y.toFixed(1)}px)`;
@@ -154,7 +159,7 @@ export function LivePage(props: { live: Live }) {
     };
   });
 
-  // Every coming chime is planned ahead; a skip, an extra ten seconds or a return to the app plans them afresh.
+  // The chime at the end of a step is planned ahead, on the audio clock; moving on, or coming back to the app, plans it afresh.
   const [returned, setReturned] = createSignal(0);
   onSettled(() => {
     const back = () => {
@@ -166,11 +171,15 @@ export function LivePage(props: { live: Live }) {
   });
   createEffect(
     () => ({ sound: settings().sound, live: plain(props.live), again: returned() }),
-    ({ sound, live }) => (sound ? planChimes(comingChanges(live, Date.now())) : cancelChimes()),
+    ({ sound, live }) => (sound ? planChimes([timeUp(live, Date.now())].filter((x) => x !== null)) : cancelChimes()),
   );
+  // Time's up: say so. Moving on is up to them.
+  const over = createMemo(() => !ready() && m().left !== null && m().left! <= 0);
   createEffect(
-    () => `${index()}${ready()}`,
-    () => buzz([180, 80, 180]),
+    () => over(),
+    (yes) => {
+      if (yes) buzz([180, 80, 180]);
+    },
     { defer: true },
   );
 
@@ -281,7 +290,7 @@ export function LivePage(props: { live: Live }) {
       {(w) => (
         <>
           <Show when={!scene.wet}>
-            <Dynamic component={w().Sunrise} shape={tall ? 'tall' : 'wide'} />
+            <Dynamic component={w().Sun} shape={tall ? 'tall' : 'wide'} />
           </Show>
           <Show when={tall} fallback={<Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="wide" />}>
             <Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="tall" />
@@ -364,7 +373,7 @@ export function LivePage(props: { live: Live }) {
   );
 
   return (
-    <main class="live" ref={(el) => (page = el)} data-hue={hue()} onClick={wake}>
+    <main class={['live', { rising }]} ref={(el) => (page = el)} onClick={wake}>
       <Scene />
       <div class="live-swell" ref={(el) => (swell = el)} aria-hidden="true" />
       <Show when={prepping()} fallback={<Face />}>

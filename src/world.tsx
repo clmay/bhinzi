@@ -66,7 +66,7 @@ function Frame(props: { place: Place; class: string; children: JSX.Element }) {
   );
 }
 
-/** The far ridge and what walks on it, which the sun comes up behind. */
+/** The far ridge and what walks on it, which the sun comes up or goes down behind. */
 const Horizon = (props: { p: Place }) => {
   const p = props.p;
   const tall = p.w < p.h;
@@ -86,13 +86,13 @@ const Horizon = (props: { p: Place }) => {
 /** Where the sun stands clear of the ridge, how big it is (half the horizon), and how far below that it hides. */
 const SUN = { tall: { x: 288, y: 214, r: 106, down: 236 }, wide: { x: 905, y: 252, r: 200, down: 296 } };
 
-/** The sun coming up over the ridge. `--low` is 1 while it's hidden and 0 once it stands clear. */
-export function Sunrise(props: { shape: 'tall' | 'wide' }) {
+/** The sun over the ridge, coming or going. `--low` is 1 while it's hidden and 0 when it stands clear. */
+export function Sun(props: { shape: 'tall' | 'wide' }) {
   const p = PLACES[props.shape];
   const s = SUN[props.shape];
   const horizon = p.far(s.x);
   return (
-    <svg class="sunrise" viewBox={`0 0 ${p.w} ${p.h}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ '--down': `${s.down}px` }}>
+    <svg class="sunscape" viewBox={`0 0 ${p.w} ${p.h}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ '--down': `${s.down}px` }}>
       <defs>
         <linearGradient id="sun-face" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#ffdc6b" />
@@ -159,7 +159,7 @@ export const Glitter = () => (
   </svg>
 );
 
-/** Dry land, daybreak. */
+/** Dry land. */
 export function Savanna(props: { shape: 'tall' | 'wide' }) {
   const p = PLACES[props.shape];
   const tall = props.shape === 'tall';
