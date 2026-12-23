@@ -9,7 +9,7 @@ export default defineConfig({
     VitePWA({
       // Asks first: a reload in the middle of a brew would lose its sound.
       registerType: 'prompt',
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2,txt}'] },
       manifest: {
         name: 'Bhinzi',
         short_name: 'Bhinzi',
