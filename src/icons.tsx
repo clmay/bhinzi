@@ -1,0 +1,36 @@
+const PATHS = {
+  cup: 'M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v2.5M12 3v2.5',
+  bag: 'M6 7l1.5-3h9L18 7v12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19zM6 7.500h12M9.500 13.500h5',
+  journal: 'M6 3.500h11a1.500 1.500 0 0 1 1.500 1.500v15.500H7A1.500 1.500 0 0 1 5.500 19V4zM9 8.500h6M9 12.500h6',
+  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.800v4.400M9 14.800v4.400',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  x: 'M6 6l12 12M18 6L6 18',
+  check: 'M5 12.500l4.500 4.500L19 7.500',
+  down: 'M6 9.500l6 6 6-6',
+  up: 'M6 14.500l6-6 6 6',
+  right: 'M9.500 6l6 6-6 6',
+  pencil: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3',
+  trash: 'M5 7h14M10 7V4.500h4V7M7 7l1 13h8l1-13',
+  sound: 'M4 10v4h3.500L12 18V6L7.500 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10',
+  mute: 'M4 10v4h3.500L12 18V6L7.500 10zM16 10l4 4M20 10l-4 4',
+  swap: 'M7 4L3.500 7.500 7 11M4 7.500h15M17 13l3.500 3.500L17 20M20 16.500H5',
+  undo: 'M8 5L4 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-3',
+} as const;
+export type IconName = keyof typeof PATHS;
+
+export const Icon = (props: { name: IconName; size?: number }) => (
+  <svg
+    width={props.size ?? 22}
+    height={props.size ?? 22}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.9"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d={PATHS[props.name]} />
+  </svg>
+);

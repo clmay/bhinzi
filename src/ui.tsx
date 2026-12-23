@@ -1,0 +1,414 @@
+// The parts every screen is made of.
+import type { JSX } from '@solidjs/web';
+import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js';
+import { Icon, type IconName } from './icons';
+import { parseNumber } from './model';
+import { closeSheet, type OpenSheet, openSheet, sheets } from './nav';
+
+// ---------- Brand ----------
+
+/** The name over two chevron courses, exactly as wide as it is. */
+export function Wordmark() {
+  // Its own gradient each time: one inside a hidden copy would paint nothing.
+  const id = createUniqueId();
+  return (
+  <span class="wordmark">
+    <span>Bhinzi</span>
+    <svg viewBox="0 0 96 13" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={id} x1="0" x2="1">
+          <stop offset="0" stop-color="#ff6f59" />
+          <stop offset="0.5" stop-color="#ffc247" />
+          <stop offset="1" stop-color="#4fc48a" />
+        </linearGradient>
+      </defs>
+      <g fill="none" stroke={`url(#${id})`} stroke-width="2.200" stroke-linejoin="miter">
+        <path d="M0 6l6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500" />
+        <path d="M0 11.500l6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500 6-4.500 6 4.500" />
+      </g>
+    </svg>
+  </span>
+  );
+}
+
+// ---------- Fields ----------
+
+export function Field(props: { label: string; hint?: string; children: (id: string) => JSX.Element }) {
+  const id = createUniqueId();
+  return (
+    <div class="field">
+      <label for={id}>{props.label}</label>
+      {props.children(id)}
+      <Show when={props.hint}>
+        <p class="hint">{props.hint}</p>
+      </Show>
+    </div>
+  );
+}
+
+export function TextField(props: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  hint?: string;
+  /** Earlier answers, offered while typing. */
+  known?: string[];
+  type?: string;
+  focus?: boolean;
+}) {
+  const listId = createUniqueId();
+  return (
+    <Field label={props.label} hint={props.hint}>
+      {(id) => (
+        <>
+          <input
+            id={id}
+            type={props.type ?? 'text'}
+            value={props.value}
+            placeholder={props.placeholder}
+            list={props.known?.length ? listId : undefined}
+            autocomplete="off"
+            autofocus={props.focus}
+            onInput={(e) => props.onChange(e.currentTarget.value)}
+          />
+          <Show when={props.known?.length}>
+            <datalist id={listId}>
+              <For each={props.known}>{(k) => <option value={k} />}</For>
+            </datalist>
+          </Show>
+        </>
+      )}
+    </Field>
+  );
+}
+
+/** Holds what is typed until it makes sense as a number; leaving the field tidies it up. */
+export function NumberInput(props: {
+  id?: string;
+  label?: string;
+  value: number | null;
+  onChange: (v: number | null) => void;
+  unit?: string;
+  placeholder?: string;
+  digits?: number;
+  parse?: (text: string) => number | null;
+  format?: (n: number) => string;
+}) {
+  const show = (n: number | null) =>
+    n === null ? '' : props.format ? props.format(n) : String(Math.round(n * 10 ** (props.digits ?? 1)) / 10 ** (props.digits ?? 1));
+  const [typed, setTyped] = createSignal<string | null>(null);
+  return (
+    <span class="number">
+      <input
+        id={props.id}
+        aria-label={props.label}
+        type="text"
+        inputmode={props.parse ? 'text' : 'decimal'}
+        autocomplete="off"
+        value={typed() ?? show(props.value)}
+        placeholder={props.placeholder}
+        onFocus={(e) => e.currentTarget.select()}
+        onInput={(e) => {
+          const text = e.currentTarget.value;
+          setTyped(text);
+          const n = (props.parse ?? parseNumber)(text);
+          if (n !== null || !text.trim()) props.onChange(n);
+        }}
+        onBlur={(e) => {
+          setTyped(null);
+          e.currentTarget.value = show(props.value);
+        }}
+      />
+      <Show when={props.unit}>
+        <span class="unit">{props.unit}</span>
+      </Show>
+    </span>
+  );
+}
+
+export function Choice<T extends string | number>(props: {
+  label: string;
+  hideLabel?: boolean;
+  options: { value: T; label: string }[];
+  value: T | null;
+  onChange: (v: T) => void;
+}) {
+  const id = createUniqueId();
+  return (
+    <div class="field" role="group" aria-labelledby={id}>
+      <span class={['label', { 'sr-only': !!props.hideLabel }]} id={id}>
+        {props.label}
+      </span>
+      <div class="choice">
+        <For each={props.options}>
+          {(o) => (
+            <button type="button" aria-pressed={props.value === o.value ? 'true' : 'false'} onClick={() => props.onChange(o.value)}>
+              {o.label}
+            </button>
+          )}
+        </For>
+      </div>
+    </div>
+  );
+}
+
+/** Words, kept as chips. Enter or a comma adds one; ones used before are a tap away. */
+export function Words(props: { label: string; value: string[]; known: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+  const [text, setText] = createSignal('');
+  const has = (w: string) => props.value.some((x) => x.toLowerCase() === w.toLowerCase());
+  const add = (raw: string) => {
+    const fresh = raw
+      .split(',')
+      .map((w) => w.trim())
+      .filter((w, i, all) => w && !has(w) && all.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i)
+      // Reuse the spelling from before.
+      .map((w) => props.known.find((k) => k.toLowerCase() === w.toLowerCase()) ?? w);
+    if (fresh.length) props.onChange([...props.value, ...fresh]);
+    setText('');
+  };
+  const offers = createMemo(() => {
+    const q = text().trim().toLowerCase();
+    return props.known.filter((k) => !has(k) && k.toLowerCase().includes(q)).slice(0, 6);
+  });
+  return (
+    <Field label={props.label}>
+      {(id) => (
+        <>
+          <Show when={props.value.length}>
+            <div class="chips">
+              <For each={props.value}>
+                {(w) => (
+                  <button type="button" class="chip on" aria-label={`Remove ${w}`} onClick={() => props.onChange(props.value.filter((x) => x !== w))}>
+                    {w}
+                    <Icon name="x" size={14} />
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <input
+            id={id}
+            type="text"
+            autocomplete="off"
+            value={text()}
+            placeholder={props.placeholder}
+            onInput={(e) => {
+              const v = e.currentTarget.value;
+              if (!v.includes(',')) return setText(v);
+              add(v);
+              // The text was '' before and after, so the binding won't clear the field.
+              e.currentTarget.value = '';
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && text().trim()) {
+                e.preventDefault();
+                add(text());
+              }
+            }}
+            // Half-typed words count too: nobody should lose one by pressing Done.
+            onBlur={() => add(text())}
+          />
+          <Show when={offers().length}>
+            <div class="chips">
+              <For each={offers()}>
+                {(w) => (
+                  // Before the field loses focus, or what was typed so far would be added as well.
+                  <button type="button" class="chip" onPointerDown={(e) => e.preventDefault()} onClick={() => { setText(''); props.onChange([...props.value, w]); }}>
+                    <Icon name="plus" size={14} />
+                    {w}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+        </>
+      )}
+    </Field>
+  );
+}
+
+const STAR = 'M12 2.600l2.900 5.900 6.500.950-4.700 4.600 1.100 6.450L12 17.450 6.200 20.500l1.100-6.450-4.700-4.600 6.500-.950z';
+
+export const Stars = (props: { value: number; size?: number }) => (
+  <span class="stars" role="img" aria-label={`${props.value} out of 5`}>
+    <For each={[1, 2, 3, 4, 5]}>
+      {(n) => (
+        <svg width={props.size ?? 14} height={props.size ?? 14} viewBox="0 0 24 24" class={{ on: n <= props.value }}>
+          <path d={STAR} />
+        </svg>
+      )}
+    </For>
+  </span>
+);
+
+export const Rate = (props: { value: number; onChange: (n: number) => void }) => (
+  <div class="rate" role="group" aria-label="Rating">
+    <For each={[1, 2, 3, 4, 5]}>
+      {(n) => (
+        <button
+          type="button"
+          class={{ on: n <= props.value }}
+          aria-label={n === 1 ? '1 star' : `${n} stars`}
+          aria-pressed={props.value === n ? 'true' : 'false'}
+          // Tapping the same star again clears it.
+          onClick={() => props.onChange(props.value === n ? 0 : n)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={STAR} />
+          </svg>
+        </button>
+      )}
+    </For>
+  </div>
+);
+
+export const IconButton = (props: { icon: IconName; label: string; onClick: () => void; disabled?: boolean }) => (
+  <button type="button" class="icon-btn" aria-label={props.label} title={props.label} disabled={props.disabled} onClick={() => props.onClick()}>
+    <Icon name={props.icon} />
+  </button>
+);
+
+// ---------- Sheets ----------
+
+function Frame(props: { sheet: OpenSheet }) {
+  let dialog!: HTMLDialogElement;
+  const id = createUniqueId();
+  const title = () => (typeof props.sheet.title === 'function' ? props.sheet.title() : props.sheet.title);
+  onSettled(() => dialog.showModal());
+  return (
+    <dialog
+      ref={(el) => (dialog = el)}
+      class={['sheet', { leaving: props.sheet.leaving() }]}
+      aria-labelledby={id}
+      onCancel={(e) => {
+        // Only this dialog's own Escape: a file picker inside it fires the same event.
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        closeSheet();
+      }}
+      onClick={(e) => e.target === e.currentTarget && closeSheet()}
+    >
+      <div class="sheet-box">
+        <header>
+          {/* Takes the first focus, so opening a sheet doesn't raise the keyboard. */}
+          <h2 id={id} tabindex="-1" autofocus>
+            {title()}
+          </h2>
+          <button type="button" class="text-btn" onClick={() => closeSheet()}>
+            {props.sheet.done ?? 'Done'}
+          </button>
+        </header>
+        <div class="sheet-body">{props.sheet.view()}</div>
+        <Show when={props.sheet.foot}>
+          <footer>{props.sheet.foot!()}</footer>
+        </Show>
+      </div>
+    </dialog>
+  );
+}
+
+export const Sheets = () => <For each={sheets()}>{(s) => <Frame sheet={s} />}</For>;
+
+/** A question with big, plain answers. */
+export function ask(title: string, text: string, answers: { label: string; sub?: string; danger?: boolean; run?: () => void }[], done = 'Cancel') {
+  openSheet({
+    title,
+    done,
+    view: () => (
+      <>
+        <p class="lead">{text}</p>
+        <div class="answers">
+          <For each={answers}>
+            {(a) => (
+              <button type="button" class={['btn', { danger: !!a.danger }]} onClick={() => closeSheet(a.run)}>
+                <span>
+                  {a.label}
+                  <Show when={a.sub}>
+                    <small>{a.sub}</small>
+                  </Show>
+                </span>
+              </button>
+            )}
+          </For>
+        </div>
+      </>
+    ),
+  });
+}
+
+// ---------- Toast ----------
+
+const [toastNow, setToast] = createSignal<{ text: string; undo?: () => void } | null>(null);
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function toast(text: string, undo?: () => void) {
+  clearTimeout(toastTimer);
+  setToast({ text, undo });
+  toastTimer = setTimeout(() => setToast(null), undo ? 7000 : 3500);
+}
+
+export function clearToast() {
+  clearTimeout(toastTimer);
+  setToast(null);
+}
+
+export const Toast = () => (
+  <div class="toast-place" role="status">
+    <Show when={toastNow()}>
+      {(t) => (
+        <div class="toast">
+          <span>{t().text}</span>
+          <Show when={t().undo}>
+            <button
+              type="button"
+              onClick={() => {
+                t().undo!();
+                clearToast();
+              }}
+            >
+              Undo
+            </button>
+          </Show>
+        </div>
+      )}
+    </Show>
+  </div>
+);
+
+// ---------- Theme ----------
+
+export type Theme = 'auto' | 'light' | 'dark';
+const stored = (): Theme => {
+  try {
+    const t = localStorage.getItem('bhinzi:theme');
+    return t === 'light' || t === 'dark' ? t : 'auto';
+  } catch {
+    return 'auto';
+  }
+};
+const [theme, putTheme] = createSignal<Theme>(stored());
+export { theme };
+export function setTheme(t: Theme) {
+  putTheme(t);
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  try {
+    if (t === 'auto') localStorage.removeItem('bhinzi:theme');
+    else localStorage.setItem('bhinzi:theme', t);
+  } catch {
+    /* lasts until the app closes */
+  }
+}
+
+// ---------- Time ----------
+
+const [now, setNow] = createSignal(Date.now());
+/** The time, to the minute: ages and "Today" stay right in an app left open overnight. */
+export { now };
+export function startClock() {
+  const tick = () => setNow(Date.now());
+  setInterval(tick, 60_000);
+  document.addEventListener('visibilitychange', tick);
+}
+
