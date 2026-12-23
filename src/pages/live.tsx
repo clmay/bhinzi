@@ -7,7 +7,7 @@ import { type Bag, clock, cupsLeft, degrees, type Gear, grams, grindText, isInve
 import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
-import { sceneFor } from '../origin';
+import { factsFor, sceneFor } from '../origin';
 import { prepFor } from '../prep';
 import { loadScene } from '../scenes';
 import type { Scene as Scenery } from '../scenes/scene';
@@ -118,9 +118,7 @@ export function LivePage(props: { live: Live }) {
     main.focus({ preventScroll: true });
     void Promise.all([import('../world'), loadScene(place)]).then(([w, scene]) => setWorld(() => ({ ...w, scene })));
     void import('../data/facts.json').then((m) => {
-      const start = parseInt(props.live.cupId.slice(-6), 16) || 0;
-      const mine = m.default.filter((f) => f.in.includes(place)).map((f) => f.text);
-      setFacts(mine.map((_, i) => mine[(start + i * 5) % mine.length]));
+      setFacts(factsFor(m.default, place, parseInt(props.live.cupId.slice(-6), 16) || 0));
     });
     let water: ReturnType<typeof slosher> | null = null;
     const awake = keepAwake();

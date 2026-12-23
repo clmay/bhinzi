@@ -1,6 +1,22 @@
 // Where a coffee grew, as its owner wrote it, and which country's wildlife that brings to the brew screen.
 // Only ever read from the Origin field: a coffee's name says nothing reliable about where it's from.
 
+export interface Fact {
+  in: string[];
+  text: string;
+}
+/** What there is to read about a place, shuffled the same way each time for the same brew. */
+export function factsFor(facts: Fact[], scene: SceneId, seed: number): string[] {
+  const out = facts.filter((f) => f.in.includes(scene)).map((f) => f.text);
+  let n = seed >>> 0;
+  for (let i = out.length - 1; i > 0; i--) {
+    n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor((n / 2 ** 32) * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
 export type SceneId = 'savanna' | 'highlands' | 'cloudforest' | 'andes' | 'cerrado' | 'rainforest' | 'asia' | 'newguinea';
 
 /** Country, scene, and regions people write instead of the country. */
