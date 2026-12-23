@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
-import { bags, eraseAll, eraseSample, gear, patch, patchSettings, put, remove, settings, undoable } from './db';
-import { bag, recipe } from './fixtures';
+import { bags, cups, emptyTrash, eraseAll, eraseSample, find, gear, patch, patchSettings, put, remove, settings, undoable } from './db';
+import { bag, cup, recipe } from './fixtures';
 import { loadSample } from './sample';
-import type { Bag } from './model';
+import type { Bag, Cup, Recipe } from './model';
 
 beforeEach(eraseAll);
 
@@ -44,4 +44,21 @@ test('clearing sample data spares what is real, restores the old choices, and ca
   expect(settings()).toMatchObject({ bagId: mine.id, before: null });
   undo();
   expect(bags()).toHaveLength(before);
+});
+
+test('cups follow their beans and recipe, and keep the names once those are gone for good', () => {
+  const b = bag({ name: 'Test', roasted: '2026-12-01' });
+  const r = recipe();
+  const c = cup(b, r, new Date('2026-12-10T12:00').getTime());
+  [b, r, c].forEach((x) => put(x));
+  patch<Bag>(b.id, { name: 'Blarg', roaster: 'New', roasted: '2026-12-05' });
+  patch<Recipe>(r.id, { name: 'Renamed' });
+  const expected = { coffee: 'Blarg', roaster: 'New', day: 5, recipe: 'Renamed', params: c.params };
+  expect(cups()[0]).toMatchObject(expected);
+  expect(find<Cup>('cup', c.id)).toMatchObject(expected);
+  remove(b.id);
+  expect(cups()[0]).toMatchObject(expected);
+  emptyTrash();
+  expect(bags()).toHaveLength(0);
+  expect(cups()[0]).toMatchObject(expected);
 });

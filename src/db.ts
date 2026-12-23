@@ -1,7 +1,7 @@
 // The whole database: plain records, mirrored in memory for the UI, kept in IndexedDB.
 import { createSignal, createStore, flush } from 'solid-js';
 import type { Bag, Cup, Gear, GearKind, Rec, Recipe, Settings } from './model';
-import { fineOf } from './model';
+import { ageOn, fineOf } from './model';
 import { upgrade } from './upgrade';
 
 export interface Disk {
@@ -51,14 +51,12 @@ export async function startDb(open: () => Promise<Disk>) {
   try {
     disk = await open();
     const old = Date.now() - 30 * 86_400_000;
-    for (const r of await disk.load()) {
-      if (r.deletedAt !== null && r.deletedAt < old) disk.del(r.id);
-      else raw.set(r.id, r);
-    }
+    for (const r of await disk.load()) raw.set(r.id, r);
     for (const r of upgrade([...raw.values()]) as Rec[]) {
       raw.set(r.id, r);
       disk.put(r);
     }
+    for (const r of [...raw.values()]) if (r.deletedAt !== null && r.deletedAt < old) drop(r.id);
     mirror((s) => {
       s.recs = Object.fromEntries([...raw].map(([id, r]) => [id, plain(r)]));
       s.ready = true;
@@ -89,7 +87,7 @@ function merge(to: any, from: any) {
 
 function show(id: string) {
   const r = raw.get(id);
-  if (!r || r.type === 'cup') {
+  if (!r || r.type === 'cup' || r.type === 'bag' || r.type === 'recipe') {
     cupList = null;
     setCupTick((n) => n + 1);
   }
@@ -122,12 +120,43 @@ export const settings = (): Settings => {
 };
 export const bags = () => list<Bag>('bag').sort((a, b) => b.createdAt - a.createdAt);
 export const recipes = () => list<Recipe>('recipe').sort((a, b) => a.createdAt - b.createdAt);
+/**
+ * A cup as it reads today: its beans and recipe are looked up, so a corrected name, roaster or roast date shows
+ * everywhere at once. What was brewed stays as recorded, and so do the names once the beans are gone for good.
+ */
+function upToDate(c: Cup): Cup {
+  const b = raw.get(c.bagId ?? '');
+  const r = raw.get(c.recipeId);
+  return {
+    ...c,
+    ...(b?.type === 'bag' ? { coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, c.at) } : {}),
+    ...(r?.type === 'recipe' ? { recipe: r.name } : {}),
+  };
+}
+
+/** Before beans or a recipe go for good, their cups note down what they were called. */
+function noteDown(id: string) {
+  const type = raw.get(id)?.type;
+  if (type !== 'bag' && type !== 'recipe') return;
+  for (const c of [...raw.values()]) {
+    if (c.type !== 'cup' || (c.bagId !== id && c.recipeId !== id)) continue;
+    const now = upToDate(c);
+    if (JSON.stringify(now) !== JSON.stringify(c)) put(now, false);
+  }
+}
+
+/** The bag a cup came from, even one in Recently deleted. */
+export const bagOf = (c: Cup): Bag | undefined => {
+  const b = c.bagId ? state.recs[c.bagId] : undefined;
+  return b?.type === 'bag' ? b : undefined;
+};
+
 /** Cups pile up and are mostly added up, so they're read as one list that changes, not thousands of fields that might. */
 let cupList: Cup[] | null = null;
 const [cupTick, setCupTick] = createSignal(0);
 export const cups = (): Cup[] => {
   cupTick();
-  return (cupList ??= ([...raw.values()].filter((r) => r.type === 'cup' && r.deletedAt === null) as Cup[]).sort((a, b) => b.at - a.at));
+  return (cupList ??= ([...raw.values()].filter((r) => r.type === 'cup' && r.deletedAt === null) as Cup[]).map(upToDate).sort((a, b) => b.at - a.at));
 };
 export const gear = (kind?: GearKind) =>
   list<Gear>('gear')
@@ -141,7 +170,10 @@ export const everything = (): Rec[] => [...raw.values()].map(plain);
 
 export function find<T extends Bag | Recipe | Cup | Gear>(type: T['type'], id: string | null | undefined): T | undefined {
   const r = id ? state.recs[id] : undefined;
-  return r && r.type === type && r.deletedAt === null ? (r as T) : undefined;
+  if (!r || r.type !== type || r.deletedAt !== null) return undefined;
+  if (r.type !== 'cup') return r as T;
+  cupTick();
+  return upToDate(plain(r)) as T;
 }
 
 /** A record as it is right now, detached from the UI. For event handlers. */
@@ -165,6 +197,7 @@ export function put(rec: Rec, touch = true) {
 }
 
 function drop(id: string) {
+  noteDown(id);
   if (before && !before.has(id)) before.set(id, raw.get(id) ?? null);
   raw.delete(id);
   show(id);
