@@ -1,4 +1,4 @@
-// Prototype 1 used to live at this address and left an offline copy that answers for everything beneath it.
+// An earlier version of the app lived at this address and left an offline copy that answers for everything beneath it.
 // This takes its place, clears only what it kept, and bows out.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {

@@ -1,1 +1,13 @@
-if(!self.define){let e,s={};const n=(n,i)=>(n=new URL(n+".js",i).href,s[n]||new Promise(s=>{if("document"in self){const e=document.createElement("script");e.src=n,e.onload=s,document.head.appendChild(e)}else e=n,importScripts(n),s()}).then(()=>{let e=s[n];if(!e)throw new Error(`Module ${n} didn’t register its module`);return e}));self.define=(i,r)=>{const l=e||("document"in self?document.currentScript.src:"")||location.href;if(s[l])return;let o={};const t=e=>n(e,l),a={module:{uri:l},exports:o,require:t};s[l]=Promise.all(i.map(e=>a[e]||t(e))).then(e=>(r(...e),o))}}define(["./workbox-2fbc6a65"],function(e){"use strict";self.addEventListener("message",e=>{e.data&&"SKIP_WAITING"===e.data.type&&self.skipWaiting()}),e.precacheAndRoute([{url:"icon-192.png",revision:"c58e9cda0522e6fbe856175b85ce0616"},{url:"icon-512.png",revision:"0f8d40249c6c4735dca54f2b08e2d7a6"},{url:"icon-maskable.png",revision:"fb390b42bd2b27952d391e8c5fd8a013"},{url:"icon.svg",revision:"37f30762d5c9ee9da97bb4a06a4fa582"},{url:"index.html",revision:"ca8944e84a5429e3d3fd7a98510d8985"},{url:"assets/brewers-ldETOoav.js",revision:null},{url:"assets/bricolage-grotesque-latin-ext-standard-normal-qp-RdZgh.woff2",revision:null},{url:"assets/bricolage-grotesque-latin-standard-normal-C5Lc8Qmc.woff2",revision:null},{url:"assets/bricolage-grotesque-vietnamese-standard-normal-DH8DNo_a.woff2",revision:null},{url:"assets/grinders-DuchTP8A.js",revision:null},{url:"assets/index-DWZyNDX5.css",revision:null},{url:"assets/index-DbJ1iDWO.js",revision:null},{url:"assets/kettles-CTqEl9J7.js",revision:null},{url:"assets/workbox-window.prod.es5-Bd17z0YL.js",revision:null},{url:"assets/world-BY5Wrxkf.js",revision:null},{url:"icon-192.png",revision:"c58e9cda0522e6fbe856175b85ce0616"},{url:"icon-512.png",revision:"0f8d40249c6c4735dca54f2b08e2d7a6"},{url:"icon-maskable.png",revision:"fb390b42bd2b27952d391e8c5fd8a013"},{url:"manifest.webmanifest",revision:"f565356564df815cac0fb5e2ced704db"}],{}),e.cleanupOutdatedCaches(),e.registerRoute(new e.NavigationRoute(e.createHandlerBoundToURL("index.html")))});
+// An earlier version of the app lived at this address and left an offline copy that answers for everything beneath it.
+// This takes its place, clears only what it kept, and bows out.
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const mine = (name) => name.endsWith(self.registration.scope);
+      for (const name of await caches.keys()) if (mine(name)) await caches.delete(name);
+      await self.registration.unregister();
+      for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url).catch(() => {});
+    })(),
+  );
+});
