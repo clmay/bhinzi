@@ -6,8 +6,7 @@ import {
   ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, onDial, parseClock, PLAIN, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
-import { deleteWithUndo, pickBag, tweak } from '../next';
-import { patchSettings } from '../db';
+import { deleteWithUndo, makeAgain, pickBag } from '../next';
 import { Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
 import { editing } from './beans';
@@ -24,7 +23,9 @@ export function openCup(id: string, justMade = false, then?: () => void) {
     if (!c) return null;
     const to = suggestion(c);
     const mill = find<Gear>('gear', c.grinderId);
-    return to && (to.grind == null ? to : { ...to, grind: onDial(mill, to.grind) });
+    const next = to && (to.grind == null ? to : { ...to, grind: onDial(mill, to.grind) });
+    // At the end of the dial there is nowhere further to go.
+    return next && changeText(c.params, next, c.fine) ? next : null;
   };
   // Tapping the answer already given takes it back.
   const answer = (key: 'taste' | 'body') => (v: number) => edit({ [key]: current<Cup>(id)?.[key] === v ? null : (v as Axis), adjust: true });
@@ -168,8 +169,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                     const cup = current<Cup>(id)!;
                     const b = current<Bag>(cup.bagId ?? '');
                     if (!b || (!b.finishedAt && b.deletedAt === null)) pickBag(b ?? null);
-                    patchSettings({ recipeId: cup.recipeId });
-                    tweak({ ...cup.params });
+                    makeAgain(cup);
                     closeAll(() => go('brew'));
                   }}>
                     <Icon name="cup" size={20} /> Make it again

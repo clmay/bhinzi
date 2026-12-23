@@ -1,13 +1,13 @@
 // Home: the next cup, ready to start.
 import { createMemo, For, Show } from 'solid-js';
-import { bags, cups, patchSettings, plain, recipes, settings } from '../db';
+import { bags, cups, gear, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, fixFor, grindText, leftIn, onDial, phaseOf, PLAIN, type Problem, plural,
-  ratio, resize, scaleSteps, stepName, suggestion, timeOf, toC, toF, waterOf,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, fixFor, grindText, leftIn, lengthOf, onDial, phaseOf, PLAIN, type Problem, plural,
+  ratio, resize, scaleSteps, stepName, suggestion, toC, toF, waterOf,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
+import { bag, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
 import { NumberInput, Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openNewBag } from './beans';
@@ -87,7 +87,9 @@ export function pickRecipe() {
                   <span class="facts">
                     <span>{grams(r.dose)}</span>
                     <span>{grams(waterOf(r.steps))}</span>
-                    <span>{clock(timeOf(r.steps))}</span>
+                    <Show when={lengthOf(r.steps)}>
+                      <span>{lengthOf(r.steps)}</span>
+                    </Show>
                   </span>
                 </span>
                 <Show when={recipe()?.id === r.id}>
@@ -180,7 +182,7 @@ function editGrind() {
               </div>
               <Show when={grinder()}>
                 <button type="button" class="btn" onClick={() => tweak({ grind: onDial(grinder(), dialled() ? (grinder()!.min! + grinder()!.max!) / 2 : 10), nudge: 0 })}>
-                  Use its numbers
+                  Set a number
                 </button>
               </Show>
             </>
@@ -252,10 +254,12 @@ function Because() {
     if (tweaked()) return 'Changed for this cup';
     if (s.seeded) return 'From your dial-in for these beans';
     if (!s.cup) return bag() ? 'First cup with these beans, so from the recipe' : 'From the recipe';
+    if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the recipe’s grind';
     if (s.retuned) return 'Your last cup, with the new numbers from the recipe';
-    const change = s.cup.adjust ? suggestion(s.cup) : null;
+    const wanted = s.cup.adjust ? suggestion(s.cup) : null;
+    const change = wanted && changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine);
     if (s.older) return `Like your cup on ${new Date(s.cup.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, when the beans were this fresh`;
-    return change ? `${changeText(s.cup.params, { ...change, ...(change.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine)}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? "today's" : 'your last'} cup`;
+    return change ? `${change}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? "today's" : 'your last'} cup`;
   });
   return (
     <p class="because">
@@ -291,8 +295,20 @@ export function BrewPage() {
 
       <Show when={recipe() && params()} fallback={
           <div class="picks">
-            <h2>How do you brew?</h2>
-            <Ways then={beginWith} />
+            <Show
+              when={gear('brewer').length}
+              fallback={
+                <>
+                  <h2>How do you brew?</h2>
+                  <Ways then={(g) => beginWith(g)} />
+                </>
+              }
+            >
+              <h2>No recipes yet</h2>
+              <button type="button" class="btn primary" onClick={() => openNewRecipe((id) => patchSettings({ recipeId: id }))}>
+                <Icon name="plus" /> New recipe
+              </button>
+            </Show>
           </div>
         }>
         <section class="card hero" data-hue={bag()?.hue ?? PLAIN} aria-label="Your next cup">
@@ -328,13 +344,16 @@ export function BrewPage() {
                 <Show when={fixFor(problems())}>
                   {(fix) => (
                     <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
-                      Make it {grams(fix().water)}
+                      {grams(fix().dose)} coffee, {grams(fix().water)} water
                     </button>
                   )}
                 </Show>
                 <Show when={problems().some((x) => x.what === 'beans')}>
                   <button type="button" class="pill" onClick={() => correctLeft(bag()!.id)}>
-                    The bag has more
+                    There’s more
+                  </button>
+                  <button type="button" class="pill" onClick={() => finishBag(bag()!.id)}>
+                    Finish the bag
                   </button>
                 </Show>
               </div>
@@ -361,7 +380,7 @@ export function BrewPage() {
           <section>
             <div class="section-head">
               <h2>How it goes</h2>
-              <span>{clock(timeOf(steps()))}</span>
+              <span>{lengthOf(steps())}</span>
             </div>
             <ol class="plan">
               <For each={steps()} keyed={false}>

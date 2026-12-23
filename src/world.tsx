@@ -82,9 +82,9 @@ export function Savanna(props: { shape: 'tall' | 'wide' }) {
   const on = (line: Line, a: Animal, x: number, h: number, left = false) => <Beast a={a} x={x} y={line(x) + 1} h={h} left={left} />;
   return (
     <Frame place={p} class="dry">
-      <Sun x={tall ? 292 : 860} y={tall ? 150 : 150} r={tall ? 46 : 62} />
+      <Sun x={tall ? 292 : 860} y={tall ? 186 : 170} r={tall ? 46 : 62} />
       <Crossing w={p.w} at={0.3} secs={95}>
-        <Beast a={A.eagle} x={0} y={tall ? 176 : 170} h={tall ? 40 : 58} />
+        <Beast a={A.eagle} x={0} y={tall ? 206 : 190} h={tall ? 40 : 58} />
       </Crossing>
       <g opacity="0.3">
         <Acacia t={stand(p.far, p.w * 0.12, tall ? 48 : 70, 11)} />
@@ -154,7 +154,8 @@ export function Lake(props: { shape: 'tall' | 'wide' }) {
       {!tall && <Beast a={A.hippoGrazing} x={p.w * 0.82} y={p.near(p.w * 0.82) + 3} h={104} left />}
       <Beast a={A.catfish} x={p.w * (tall ? 0.76 : 0.52)} y={p.near(p.w * (tall ? 0.76 : 0.52)) - 4} h={tall ? 24 : 38} left />
       {weeds(p.near, tall ? [0.03, 0.55, 0.62, 0.95] : [0.03, 0.29, 0.38, 0.64, 0.7, 0.96], 120)}
-      <path d={land(p.w, p.near, p.h)} />
+      {/* Lighter than what lives on it: the buttons and "Then" sit here. */}
+      <path d={land(p.w, p.near, p.h)} opacity="0.45" />
       <g fill="none" stroke="currentColor" stroke-width={1.6 * k}>
         {[[0.47, 2.4, 0], [0.49, 3.6, 3], [0.46, 2, 5.5], [0.9, 3, 1.5], [0.88, 2, 6.5]].map(([x, r, d]) => (
           <circle class="bubble" cx={p.w * x} cy={p.near(p.w * x) - 40} r={r * k} style={{ 'animation-delay': `${-d}s` }} />

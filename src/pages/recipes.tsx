@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
 import { current, find, fresh, gear, patch, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { clock, type Gear, grams, onDial, parseClock, type Recipe, type Step, timeOf, toC, toF, waterOf } from '../model';
+import { clock, type Gear, grams, lengthOf, onDial, parseClock, type Recipe, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { deleteWithUndo, grinder } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
@@ -22,7 +22,7 @@ const copyName = (name: string) => {
 
 export function addRecipe(from: NewRecipe): string {
   const base = fresh();
-  put({ ...(JSON.parse(JSON.stringify(from)) as Recipe), ...base, name: copyName(from.name) });
+  put({ ...(JSON.parse(JSON.stringify(from)) as Recipe), ...base, sample: undefined, name: copyName(from.name) });
   return base.id;
 }
 
@@ -94,7 +94,9 @@ function openTechniques(g: Gear, then: (id: string) => void) {
                   <span class="facts">
                     <span>{t.blurb}</span>
                     <span>{grams(waterOf(r.steps))}</span>
-                    <span>{clock(timeOf(r.steps))}</span>
+                    <Show when={lengthOf(r.steps)}>
+                      <span>{lengthOf(r.steps)}</span>
+                    </Show>
                   </span>
                 </span>
                 <Icon name="plus" />
@@ -110,12 +112,11 @@ function openTechniques(g: Gear, then: (id: string) => void) {
   });
 }
 
-/** `drop`: this recipe is new; leaving it as it came takes it away again. */
+/** `drop`: this recipe is new, and this takes it away again. */
 export function openRecipe(id: string, drop?: () => void) {
   const recipe = () => find<Recipe>('recipe', id);
   const brewer = () => find<Gear>('gear', recipe()?.brewerId);
   const saved = editing<Recipe>(id, () => current<Recipe>(id));
-  const asItCame = JSON.stringify(current<Recipe>(id));
   /** Change a number and note when, so it reaches coffees that already have numbers of their own. */
   const tune = (change: Partial<Recipe>) => {
     const was = current<Recipe>(id)!;
@@ -139,7 +140,6 @@ export function openRecipe(id: string, drop?: () => void) {
     onClose: () => {
       const is = current<Recipe>(id);
       if (!is || is.deletedAt !== null) return;
-      if (drop && JSON.stringify(is) === asItCame) return drop();
       if (!is.name.trim()) patch<Recipe>(id, { name: 'My recipe' });
       if (drop) toast(`${is.name.trim() || 'My recipe'} is ready`, drop);
       else saved();
@@ -153,10 +153,10 @@ export function openRecipe(id: string, drop?: () => void) {
               {(f) => (
                 <select
                   id={f}
-                  value={r().brewerId ?? ''}
+                  value={brewer() ? r().brewerId! : ''}
                   onChange={(e) => {
                     if (e.currentTarget.value !== '+') return patch<Recipe>(id, { brewerId: e.currentTarget.value || null });
-                    e.currentTarget.value = r().brewerId ?? '';
+                    e.currentTarget.value = brewer() ? r().brewerId! : '';
                     openGearSearch('brewer', (g) => patch<Recipe>(id, { brewerId: g.id }), { title: 'Which brewer?' });
                   }}
                 >
@@ -186,7 +186,7 @@ export function openRecipe(id: string, drop?: () => void) {
             <div class="section-head">
               <h2>Steps</h2>
               <span>
-                {grams(waterOf(r().steps))}, {clock(timeOf(r().steps))}
+                {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(', ')}
               </span>
             </div>
             <ol class="steps">

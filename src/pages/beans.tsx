@@ -4,7 +4,7 @@ import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, 
 import { Icon } from '../icons';
 import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
-import { bag as chosen, deleteWithUndo, params, pickBag, tweak } from '../next';
+import { bag as chosen, deleteWithUndo, finishBag, makeAgain, params, pickBag } from '../next';
 import { Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
@@ -195,7 +195,7 @@ export function openBag(id: string) {
             </div>
             <Show when={best()}>
               {(c) => (
-                <button type="button" class="card best" onClick={() => { const cup = c(); pickBag(current<Bag>(id)!); patchSettings({ recipeId: cup.recipeId }); tweak({ ...cup.params }); closeAll(() => go('brew')); }}>
+                <button type="button" class="card best" onClick={() => { const cup = c(); pickBag(current<Bag>(id)!); makeAgain(cup); closeAll(() => go('brew')); }}>
                   <span>
                     <small>Best cup so far. Tap to make it again</small>
                     <span class="facts">
@@ -217,9 +217,7 @@ export function openBag(id: string) {
                     unit={settings().bagUnit}
                     value={leftIn(b(), cups())! / (settings().bagUnit === 'oz' ? OZ : 1)}
                     onChange={(n) => {
-                      const now = current<Bag>(id);
-                      if (n === null || !now || now.size === null) return;
-                      edit({ gone: now.size - usedFrom(id, cups()) - n * (settings().bagUnit === 'oz' ? OZ : 1) });
+                      if (n !== null) setLeft(id, n * (settings().bagUnit === 'oz' ? OZ : 1));
                     }}
                   />
                 )}
@@ -234,7 +232,7 @@ export function openBag(id: string) {
               <Show
                 when={b().finishedAt}
                 fallback={
-                  <button type="button" class="btn" onClick={() => closeSheet(() => toast('Bag finished', undoable(() => patch<Bag>(id, { finishedAt: Date.now() }))))}>
+                  <button type="button" class="btn" onClick={() => closeSheet(() => finishBag(id))}>
                     <Icon name="check" size={20} /> Finished it
                   </button>
                 }
@@ -286,7 +284,7 @@ function Drunk(props: { bag: Bag }) {
               ? `At this rate it lasts until about ${day(pace()!.out)}`
               : `From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)}`}
         </p>
-        <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" role="img" aria-label={`From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)} in ${plural(levels().length - 1, 'cup')}`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)}>
+        <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" role="img" aria-label={`From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)} in ${plural(levels().filter((l) => l.cup).length, 'cup')}`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)}>
           <path class="under" d={`${line()}V${H}H0Z`} />
           <path class="over" d={line()} />
           <Show when={at() !== null && levels()[at()!]}>
@@ -299,15 +297,15 @@ function Drunk(props: { bag: Bag }) {
         </div>
         <details>
           <summary>
-            {plural(levels().length - 1, 'cup')} from this bag <Icon name="down" size={18} />
+            {plural(levels().filter((l) => l.cup).length, 'cup')} from this bag <Icon name="down" size={18} />
           </summary>
           <ul class="ledger">
             <For each={levels().slice(1).reverse()}>
               {(l) => (
                 <li>
                   <span>{day(l.at)}</span>
-                  <span>{l.cup!.tossed ? 'Stopped' : l.cup!.recipe}</span>
-                  <span>−{grams(l.cup!.params.dose)}</span>
+                  <span>{l.cup ? (l.cup.tossed ? 'Stopped' : l.cup.recipe) : 'Corrected'}</span>
+                  <span>{l.cup ? `−${grams(l.cup.params.dose)}` : amount(l.left)}</span>
                 </li>
               )}
             </For>
@@ -318,27 +316,32 @@ function Drunk(props: { bag: Bag }) {
   );
 }
 
-/** Straight to the one number that's wrong. */
+/** Correct what's in the bag, and remember when, so its history stays as it was. */
+function setLeft(id: string, grams: number) {
+  const b = current<Bag>(id);
+  if (!b || b.size === null) return;
+  const gone = b.size - usedFrom(id, cups()) - Math.min(b.size, grams);
+  const by = gone - b.gone;
+  if (Math.abs(by) < 0.05) return;
+  const fixes = [...(b.fixes ?? [])];
+  const last = fixes.at(-1);
+  // Second thoughts within the hour are the same correction.
+  if (last && Date.now() - last.at < 3_600_000) fixes[fixes.length - 1] = { at: Date.now(), by: last.by + by };
+  else fixes.push({ at: Date.now(), by });
+  patch<Bag>(id, { gone, fixes });
+}
+
+/** Straight to the one number that's wrong. In grams, like the coffee it's compared with. */
 export function correctLeft(id: string) {
   const bag = () => find<Bag>('bag', id);
-  const unit = () => settings().bagUnit;
-  const per = () => (unit() === 'oz' ? OZ : 1);
   openSheet({
     title: 'What’s in the bag?',
     view: () => (
       <Show when={bag()}>
         {(b) => (
           <>
-            <NumberInput
-              label="Left in the bag"
-              unit={unit()}
-              value={leftIn(b(), cups())! / per()}
-              onChange={(n) => n !== null && patch<Bag>(id, { gone: current<Bag>(id)!.size! - usedFrom(id, cups()) - n * per() })}
-            />
-            <p class="explain">Weigh it, or make a good guess.</p>
-            <button type="button" class="btn" onClick={() => closeSheet(() => { toast(`${b().name} finished`, undoable(() => patch<Bag>(id, { finishedAt: Date.now() }))); })}>
-              It’s finished
-            </button>
+            <NumberInput label="Left in the bag, in grams" unit="g" value={leftIn(b(), cups())} onChange={(n) => n !== null && setLeft(id, n)} />
+            <p class="explain">Weigh it, or make a good guess. A full bag was {grams(b().size!)}.</p>
           </>
         )}
       </Show>

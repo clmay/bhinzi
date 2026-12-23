@@ -1,16 +1,16 @@
 // The brew itself. One instruction, one clock, and the colour of the beans rising behind them.
 import { Dynamic } from '@solidjs/web';
 import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js';
-import { cups, current, find, patch, patchSettings, plain, settings } from '../db';
+import { cups, current, find, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
 import { type Bag, clock, comingChanges, cupsLeft, degrees, grams, grindText, leftIn, type Live, momentAt, PLAIN, plural, type Recipe, type Step, stepLength, stepName } from '../model';
 import { guardBack, unguard } from '../nav';
-import { abandonBrew, changeLive, finishBrew } from '../next';
+import { abandonBrew, changeLive, finishBag, finishBrew } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
-const verb = (s: Step) => `${s.cup ? 'Top up' : 'Pour'} to`;
+const verb = (s: Step) => `${s.cup ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : 'Pour'} to`;
 const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${verb(s)} ${grams(s.to)}`);
 
 export function LivePage(props: { live: Live }) {
@@ -61,7 +61,7 @@ export function LivePage(props: { live: Live }) {
         const left = b && !b.finishedAt ? leftIn(b, cups()) : null;
         if (!b || left === null) return;
         const n = cupsLeft(left, l.params.dose);
-        if (n < 1) toast(`That was the last of ${b.name}`, () => patch<Bag>(b.id, { finishedAt: Date.now() }), 'Finish the bag');
+        if (n < 1) toast(`That was the last of ${b.name}`, () => finishBag(b.id), 'Finish the bag');
         else if (n <= settings().lowCups) toast(`${plural(n, 'cup')} left of ${b.name}`);
       });
     });
@@ -100,7 +100,12 @@ export function LivePage(props: { live: Live }) {
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
       swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
       const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px)`;
-      for (const el of floats) el.style.transform = bob;
+      // Out of sight before the start, and gone again before it bumps into the buttons at the top.
+      const seen = props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (y - 70) / 60));
+      for (const el of floats) {
+        el.style.transform = bob;
+        el.style.opacity = String(seen);
+      }
       frame = requestAnimationFrame(draw);
     };
     frame = requestAnimationFrame(draw);
@@ -180,16 +185,16 @@ export function LivePage(props: { live: Live }) {
     <>
       <p class="live-name">{step().to === null ? 'First' : `First, ${verb(step()).toLowerCase()}`}</p>
       <h1>{step().to === null ? order(step(), 0) : grams(step().to!)}</h1>
-      <Show when={step().secs !== null}>
-        <Clock text={clock(step().secs!)} quiet />
-      </Show>
+      <Clock text={clock(step().secs ?? 0)} quiet />
       <p class="live-note">{step().note}</p>
+    </>
+  );
+  const Numbers = () => (
       <dl class="live-set">
         <div><dt>Coffee</dt><dd>{grams(props.live.params.dose)}</dd></div>
         <div><dt>Grind</dt><dd>{grindText(props.live.params, find<Recipe>('recipe', props.live.recipeId)?.grindWord ?? '')}</dd></div>
-        <div><dt>Water</dt><dd>{degrees(props.live.params.temp, settings().temp)}</dd></div>
+        <div><dt>Temp</dt><dd>{degrees(props.live.params.temp, settings().temp)}</dd></div>
       </dl>
-    </>
   );
 
   const Scene = (scene: { wet?: boolean }) => (
@@ -199,7 +204,7 @@ export function LivePage(props: { live: Live }) {
           <Show when={tall} fallback={<Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="wide" />}>
             <Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="tall" />
           </Show>
-          <div class={['float', { hidden: ready() }]} ref={(el) => floats.push(el)}>
+          <div class="float" ref={(el) => floats.push(el)}>
             <Dynamic component={w().Croc} />
           </div>
         </>
@@ -245,11 +250,15 @@ export function LivePage(props: { live: Live }) {
       </div>
 
       <footer>
-        <p class="live-next">
-          <Show when={!ready() && next()} fallback={ready() ? '' : m().left === null || m().left! <= 0 ? 'Enjoy it' : 'Then it’s ready'}>
-            Then <strong>{order(next()!, index() + 1)}</strong>
+        <div class="live-under">
+          <Show when={!ready()} fallback={<Numbers />}>
+            <p class="live-next">
+              <Show when={next()} fallback={m().left === null || m().left! <= 0 ? 'Tap Done when it’s ready' : 'Then it’s ready'}>
+                Then <strong>{order(next()!, index() + 1)}</strong>
+              </Show>
+            </p>
           </Show>
-        </p>
+        </div>
         <div class="live-buttons">
           <Show when={!ready()}>
             <Show

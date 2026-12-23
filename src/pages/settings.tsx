@@ -1,8 +1,8 @@
 import { For, Show } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
-import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash } from '../db';
+import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
-import { clock, dayName, grams, plural, type Rec, timeOf, timeOfDay, waterOf } from '../model';
+import { dayName, grams, lengthOf, plural, type Rec, timeOfDay, waterOf } from '../model';
 import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, now, setTheme, theme, Title, toast } from '../ui';
@@ -101,7 +101,7 @@ export function SettingsPage() {
                 <span class="row-text">
                   <strong>{r.name}</strong>
                   <small>
-                    {grams(r.dose)} · {grams(waterOf(r.steps))} · {clock(timeOf(r.steps))}
+                    {[grams(r.dose), grams(waterOf(r.steps)), lengthOf(r.steps)].filter(Boolean).join(' · ')}
                   </small>
                 </span>
                 <Icon name="right" size={18} />
@@ -144,7 +144,7 @@ export function SettingsPage() {
               </button>
             }
           >
-            <button type="button" class="btn" onClick={() => { eraseSample(); toast('Sample data cleared'); }}>
+            <button type="button" class="btn" onClick={() => toast('Sample data cleared', undoable(eraseSample))}>
               Clear sample data
             </button>
           </Show>
