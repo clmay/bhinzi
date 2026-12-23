@@ -44,7 +44,7 @@ test('prototype 1 data becomes bags, recipes and cups', () => {
     },
     {
       ...t, id: 'di', table: 'dialin', methodId: 'me', coffeeId: 'co', version: 2,
-      values: { dose: 17, temp: 90, grind: 12, steps: [{ water: 40 }, { water: 120 }, { water: null }, { water: 280 }] },
+      values: { dose: 17, temp: 90, grind: 12, steps: [{ water: 40, duration: 30 }, { water: 120, duration: 60 }, { water: null, duration: 30 }, { water: 280, duration: null }] },
       stages: [{ name: 'Fading', fromDay: 22, toDay: 35, overrides: { dose: 18 } }],
     },
   ];
@@ -55,4 +55,22 @@ test('prototype 1 data becomes bags, recipes and cups', () => {
   // The dial-in's freshness stage still decides the dose.
   expect(startFor(b, r, [], noon('2026-12-10')).params.dose).toBe(17);
   expect(startFor(b, r, [], noon('2026-12-28')).params.dose).toBe(18);
+  // A coffee without a bag comes along as a finished one, and different pours become a recipe of their own.
+  const more = fromPrototype1([
+    ...rows,
+    { ...t, id: 'c2', table: 'coffee', roasterId: 'ro', origin: 'Oaxaca', tagIds: [] },
+    { ...t, id: 'd2', table: 'dialin', methodId: 'me', coffeeId: 'c2', version: 1, values: { dose: 24, temp: 93, grind: 12, steps: [{ water: 50, duration: 30 }, { water: 170, duration: 90 }, { water: null, duration: 30 }, { water: 355, duration: null }] } },
+  ]).map(clean);
+  expect(more.find((x) => x?.id === 'c2')).toMatchObject({ name: 'Oaxaca', finishedAt: 6 });
+  const own = more.find((x) => x?.id === 'd2') as Recipe;
+  expect(own.name).toBe('AeroPress inverted, Oaxaca');
+  expect(own.steps.map((s) => s.to)).toEqual([50, 220, null, 355]);
+});
+
+test('a file cannot pass one kind of record off as another', () => {
+  expect(clean({ id: 'settings', type: 'bag', name: 'x' })).toBeNull();
+  const b = bag();
+  put(b);
+  restoreBackup(JSON.stringify({ bhinzi: 3, records: [{ ...cup(b, recipe(), 1), id: b.id, updatedAt: 9e15 }] }));
+  expect(current<Bag>(b.id)?.type).toBe('bag');
 });

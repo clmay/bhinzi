@@ -1,7 +1,7 @@
 // Recipes: start from a ready-made one, change anything.
 import { For, Show } from 'solid-js';
 import { current, find, fresh, patch, put, recipes, settings, undoable } from '../db';
-import { Icon } from '../icons';
+import { Icon, type IconName } from '../icons';
 import { clock, grams, parseClock, type Recipe, type Step, timeOf, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { deleteWithUndo } from '../next';
@@ -23,14 +23,32 @@ export function addRecipe(from: Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 
   return base.id;
 }
 
+type Preset = Parameters<typeof addRecipe>[0];
+
+export const Presets = (props: { icon: IconName; pick: (r: Preset) => void }) => (
+  <For each={PRESETS}>
+    {(p) => (
+      <button type="button" class="pick" onClick={() => props.pick(p.recipe)}>
+        <span class="pick-text">
+          <strong>{p.recipe.name}</strong>
+          <span class="facts">
+            <span>{p.blurb}</span>
+          </span>
+        </span>
+        <Icon name={props.icon} />
+      </button>
+    )}
+  </For>
+);
+
 export function openNewRecipe(then: (id: string) => void) {
-  const pick = (from: Parameters<typeof addRecipe>[0], edit = false) => {
+  const pick = (from: Preset, edit = false) => {
     let id = '';
     const undo = undoable(() => {
       id = addRecipe(from);
       then(id);
     });
-    closeSheet(() => (edit ? openRecipe(id) : toast(`${find<Recipe>('recipe', id)?.name} is ready`, undo)));
+    closeSheet(() => (edit ? openRecipe(id, undo) : toast(`${find<Recipe>('recipe', id)?.name} is ready`, undo)));
   };
   openSheet({
     title: 'New recipe',
@@ -38,21 +56,7 @@ export function openNewRecipe(then: (id: string) => void) {
     view: () => (
       <div class="picks">
         <p class="lead">Start from one that works. You can change all of it later.</p>
-        <For each={PRESETS}>
-          {(p) => (
-            <button type="button" class="pick" onClick={() => pick(p.recipe)}>
-              <span class="pick-text">
-                <strong>{p.recipe.name}</strong>
-                <span class="facts">
-                  <span>{p.blurb}</span>
-                  <span>{grams(waterOf(p.recipe.steps))}</span>
-                  <span>{clock(timeOf(p.recipe.steps))}</span>
-                </span>
-              </span>
-              <Icon name="plus" />
-            </button>
-          )}
-        </For>
+        <Presets icon="plus" pick={(r) => pick(r)} />
         <button type="button" class="btn" onClick={() => pick({ ...blank(), name: 'My recipe' }, true)}>
           Write my own
         </button>
@@ -61,27 +65,38 @@ export function openNewRecipe(then: (id: string) => void) {
   });
 }
 
-export function openRecipe(id: string) {
+/** `drop`: this recipe is new; leaving it as it came takes it away again. */
+export function openRecipe(id: string, drop?: () => void) {
   const recipe = () => find<Recipe>('recipe', id);
   const saved = editing<Recipe>(id, () => current<Recipe>(id));
-  /** New numbers start afresh: cups from before no longer decide where to begin. */
-  const tune = (change: Partial<Recipe>) => patch<Recipe>(id, { ...change, tunedAt: Date.now() });
+  const asItCame = JSON.stringify(current<Recipe>(id));
+  /** Change a number and note when, so it reaches coffees that already have numbers of their own. */
+  const tune = (change: Partial<Recipe>) => {
+    const was = current<Recipe>(id)!;
+    const tuned = { ...was.tuned };
+    for (const k of ['dose', 'temp', 'grind'] as const) if (k in change && change[k] !== was[k]) tuned[k] = Date.now();
+    if (change.steps && waterOf(change.steps) !== waterOf(was.steps)) tuned.water = Date.now();
+    patch<Recipe>(id, { ...change, tuned });
+  };
   const steps = (fn: (s: Step[]) => void) => {
     const s = current<Recipe>(id)!.steps;
     fn(s);
     return s;
   };
   const setStep = (i: number, change: Partial<Step>) => {
-    const next = steps((s) => void Object.assign(s[i], change));
-    const wet = 'to' in change;
-    if (wet) tune({ steps: next });
-    else patch<Recipe>(id, { steps: next });
+    tune({ steps: steps((s) => void Object.assign(s[i], change)) });
   };
+  /** A scale only counts up. */
+  const falls = (all: Step[], i: number) => all[i].to !== null && all.slice(0, i).some((s) => s.to !== null && s.to > all[i].to!);
   openSheet({
     title: () => recipe()?.name || 'Recipe',
     onClose: () => {
-      if (current<Recipe>(id)?.name.trim() === '') patch<Recipe>(id, { name: 'My recipe' });
-      saved();
+      const is = current<Recipe>(id);
+      if (!is || is.deletedAt !== null) return;
+      if (drop && JSON.stringify(is) === asItCame) return drop();
+      if (!is.name.trim()) patch<Recipe>(id, { name: 'My recipe' });
+      if (drop) toast(`${is.name.trim() || 'My recipe'} is ready`, drop);
+      else saved();
     },
     view: () => (
       <Show when={recipe()}>
@@ -89,7 +104,7 @@ export function openRecipe(id: string) {
           <>
             <TextField label="Name" value={r().name} onChange={(name) => patch<Recipe>(id, { name })} />
             <div class="grid">
-              <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && tune({ dose: n })} />}</Field>
+              <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && tune({ dose: Math.min(200, n) })} />}</Field>
               <Field label="Water temp">
                 {(f) => (
                   <NumberInput
@@ -97,7 +112,7 @@ export function openRecipe(id: string) {
                     unit={`°${settings().temp}`}
                     digits={0}
                     value={r().temp === null ? null : settings().temp === 'F' ? toF(r().temp!) : r().temp}
-                    onChange={(n) => tune({ temp: n === null ? null : settings().temp === 'F' ? toC(n) : n })}
+                    onChange={(n) => tune({ temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) })}
                   />
                 )}
               </Field>
@@ -106,7 +121,7 @@ export function openRecipe(id: string) {
             </div>
 
             <div class="section-head">
-              <h3>Steps</h3>
+              <h2>Steps</h2>
               <span>
                 {grams(waterOf(r().steps))}, {clock(timeOf(r().steps))}
               </span>
@@ -126,6 +141,9 @@ export function openRecipe(id: string) {
                         {(f) => <NumberInput id={f} placeholder="Until I tap" parse={parseClock} format={clock} value={s().secs} onChange={(secs) => setStep(i, { secs: secs || null })} />}
                       </Field>
                     </div>
+                    <Show when={falls(r().steps, i)}>
+                      <p class="warn">An earlier step already reads more than this.</p>
+                    </Show>
                     <input type="text" class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => setStep(i, { note: e.currentTarget.value })} />
                     <Show when={s().cup || (i > 0 && s().to !== null && r().steps.slice(i + 1).every((x) => x.to === null))}>
                       <label class="check">

@@ -65,8 +65,8 @@ export interface Recipe extends Base {
   grind: number | null;
   grindWord: string;
   steps: Step[];
-  /** When its numbers last changed: cups from before then no longer say where to start. */
-  tunedAt: number;
+  /** When each number was last changed here. A change made after a coffee's last cup applies to its next one. */
+  tuned: Partial<Record<'dose' | 'water' | 'temp' | 'grind', number>>;
   seeds: Seed[];
 }
 
@@ -150,6 +150,17 @@ export function phaseOf(day: number | null): Phase | null {
 export const coffeeKey = (c: { roaster: string; name: string } | null | undefined) =>
   c ? `${c.roaster}|${c.name}`.toLowerCase().replace(/\s+/g, ' ').trim() : '';
 
+/** The same, but a roaster left blank on either side doesn't tell them apart. */
+export function sameCoffee(a: string, b: string): boolean {
+  const [ra, na] = a.split('|');
+  const [rb, nb] = b.split('|');
+  return !!na && na === nb && (ra === rb || !ra || !rb);
+}
+
+/** Was this cup made from this bag, or another bag of the same coffee? No bag matches cups without one. */
+export const cupOf = (c: Cup, bag: Bag | null | undefined) =>
+  bag ? c.bagId === bag.id || sameCoffee(coffeeKey({ roaster: c.roaster, name: c.coffee }), coffeeKey(bag)) : !c.bagId && !c.coffee;
+
 /** Grams used by the cups brewed from a bag. */
 export const usedFrom = (bagId: string, cups: Cup[]) =>
   cups.reduce((n, c) => (c.bagId === bagId ? n + c.params.dose : n), 0);
@@ -162,10 +173,12 @@ export const cupsLeft = (left: number, dose: number) => (dose > 0 ? Math.floor(l
 
 // ---------- Recipes ----------
 
-export const waterOf = (steps: Step[]) => steps.reduce((n, s) => s.to ?? n, 0);
+export const waterOf = (steps: Step[]) => steps.reduce((n, s) => Math.max(n, s.to ?? 0), 0);
+
+export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
 /** The most the brewer has to hold. */
-export const inBrewer = (steps: Step[]) => steps.reduce((n, s) => (s.to !== null && !s.cup ? s.to : n), 0);
+export const inBrewer = (steps: Step[]) => steps.reduce((n, s) => (s.cup ? n : Math.max(n, s.to ?? 0)), 0);
 
 export const timeOf = (steps: Step[]) => steps.reduce((n, s) => n + (s.secs ?? 0), 0);
 
@@ -223,30 +236,39 @@ export interface Start {
   /** Which cup the numbers come from; undefined = the recipe, or numbers brought in with it. */
   cup?: Cup;
   seeded: boolean;
+  /** The cup isn't the latest of this coffee, but the latest from when it was as fresh as now. */
+  older: boolean;
+  /** The recipe has changed since, and its new numbers are in these. */
+  retuned: boolean;
 }
 
 /** The numbers to begin the next cup from. */
 export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number): Start {
-  const key = coffeeKey(bag);
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
-  const known: (Seed & { cup?: Cup })[] = [
-    ...cups
-      .filter((c) => !c.tossed && c.recipeId === recipe.id && c.at >= recipe.tunedAt)
-      .map((cup) => ({
-        coffee: cup.coffee ? coffeeKey({ roaster: cup.roaster, name: cup.coffee }) : '',
-        phase: phaseOf(cup.day),
-        at: cup.at,
-        params: nextParams(cup),
-        cup,
-      })),
-    ...recipe.seeds.filter((s) => s.at >= recipe.tunedAt),
-  ]
-    .filter((s) => s.coffee === key)
-    .sort((a, b) => b.at - a.at);
+  const mine = cups.filter((c) => !c.tossed && c.recipeId === recipe.id).sort((a, b) => b.at - a.at);
+  const known: { phase: Phase | null; at: number; params: Params; cup?: Cup }[] = [
+    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: nextParams(cup), cup })),
+    ...recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))),
+  ].sort((a, b) => b.at - a.at);
   const best = known.find((s) => s.phase === phase) ?? known[0];
-  return best
-    ? { params: { ...best.params }, cup: best.cup, seeded: !best.cup }
-    : { params: baseParams(recipe), seeded: false };
+  if (!best) {
+    // A coffee that's new here still goes through the same grinder.
+    const grind = recipe.grind ?? mine.find((c) => c.params.grind !== null)?.params.grind ?? null;
+    return { params: { ...baseParams(recipe), grind }, seeded: false, older: false, retuned: false };
+  }
+  const newer = (k: keyof Recipe['tuned']) => (recipe.tuned[k] ?? 0) > best.at;
+  let params = { ...best.params };
+  if (newer('water')) params = resize(params, waterOf(recipe.steps));
+  if (newer('dose')) params.dose = recipe.dose;
+  if (newer('temp')) params.temp = recipe.temp;
+  if (newer('grind')) Object.assign(params, { grind: recipe.grind, nudge: 0 });
+  return {
+    params,
+    cup: best.cup,
+    seeded: !best.cup,
+    older: best !== known[0],
+    retuned: newer('water') || newer('dose') || newer('temp') || newer('grind'),
+  };
 }
 
 // ---------- The brew clock ----------
@@ -358,7 +380,7 @@ export function grindText(p: Pick<Params, 'grind' | 'nudge'>, word: string): str
   const base = word || 'Medium';
   if (!p.nudge) return base;
   const how = p.nudge < 0 ? 'finer' : 'coarser';
-  return Math.abs(p.nudge) === 1 ? `${base}, a touch ${how}` : `${base}, ${how}`;
+  return Math.abs(p.nudge) === 1 ? `${base}, a touch ${how}` : `${base}, ${Math.abs(p.nudge)} steps ${how}`;
 }
 
 /** What changes from one set of numbers to the next, in words. */

@@ -4,6 +4,7 @@ import {
   ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, grindText, inBrewer, leftIn, type Live, momentAt, nextParams,
   parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, waterOf,
 } from './model';
+import type { Recipe } from './model';
 import { PRESETS } from './presets';
 
 const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
@@ -69,8 +70,6 @@ test('the next cup starts from the last at the same freshness, then the last, th
   expect(startFor(bag({ name: 'Other' }), r, [peakThen], at).cup).toBeUndefined();
   expect(startFor(now, recipe(), [peakThen], at).cup).toBeUndefined();
   expect(startFor(now, r, [{ ...peakThen, tossed: true }], at).cup).toBeUndefined();
-  // Changing the recipe's numbers starts afresh.
-  expect(startFor(now, { ...r, tunedAt: at }, [peakThen], at).cup).toBeUndefined();
   // Brewing without a bag has a memory of its own.
   expect(startFor(null, r, [peakThen, cup(null, r, 5, { params: params(9) })], at).params.grind).toBe(9);
 });
@@ -107,4 +106,40 @@ test('reading what people type', () => {
   expect(['17.5', '17,5', '1,000', '', '-3', '1e3', '.5', 'abc'].map(parseNumber)).toEqual([17.5, 17.5, 1000, null, null, null, 0.5, null]);
   expect(['1:30', '90', '2m', '1:', 'x'].map(parseClock)).toEqual([90, 90, 120, null, null]);
   expect(clock(89.6)).toBe('1:30');
+});
+
+test('a coffee keeps its numbers when its roaster is filled in or left out', () => {
+  const r = recipe();
+  const b = bag({ roaster: '' });
+  const made = cup(b, r, noon('2026-12-10'), { params: { ...baseParams(r), grind: 9 } });
+  const at = noon('2026-12-12');
+  expect(startFor({ ...b, roaster: 'Equiano', name: 'Aviv Estate' }, r, [made], at).cup).toBe(made);
+  expect(startFor(bag({ roaster: 'Equiano' }), r, [made], at).cup).toBe(made);
+  expect(startFor(bag({ roaster: 'X' }), r, [{ ...made, roaster: 'Y' }], at).cup).toBeUndefined();
+});
+
+test('a new coffee starts from the grinder number last used with the recipe', () => {
+  const r = recipe({ grind: null });
+  const other = cup(bag({ name: 'Other' }), r, 5, { params: { ...baseParams(r), grind: 21 } });
+  expect(startFor(bag(), r, [other], noon('2026-12-12'))).toMatchObject({ params: { grind: 21 } });
+});
+
+test('changing one number of a recipe leaves the others dialled in', () => {
+  const r = recipe();
+  const b = bag();
+  const made = cup(b, r, noon('2026-12-10'), { params: { dose: 18, water: 280, temp: 95, grind: 9, nudge: 0 } });
+  const later = noon('2026-12-11');
+  const from = (x: Partial<Recipe>) => startFor(b, { ...r, ...x }, [made], noon('2026-12-12'));
+  expect(from({ temp: 88, tuned: { temp: later } })).toMatchObject({ params: { dose: 18, temp: 88, grind: 9 }, retuned: true });
+  expect(from({ steps: scaleSteps(r.steps, 560), tuned: { water: later } }).params).toMatchObject({ dose: 36, water: 560 });
+  expect(from({ tuned: { temp: 1 } }).retuned).toBe(false);
+});
+
+test('says when the numbers come from an older cup', () => {
+  const r = recipe();
+  const b = bag();
+  const young = cup(b, r, noon('2026-12-03'));
+  const newer = cup(b, r, noon('2026-12-10'));
+  expect(startFor(b, r, [young, newer], noon('2026-12-12'))).toMatchObject({ cup: newer, older: false });
+  expect(startFor(bag({ roasted: '2026-12-11' }), r, [young, newer], noon('2026-12-12'))).toMatchObject({ cup: young, older: true });
 });

@@ -1,6 +1,6 @@
 // Backup files, and the way in for data from prototype 1.
 import { current, everything, put, undoable } from './db';
-import { ageOn, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, type Step } from './model';
+import { ageOn, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, type Step } from './model';
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
@@ -28,8 +28,8 @@ const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: 
 
 /** Rebuild a record field by field, so a damaged or hostile file can only ever yield whole records. */
 export function clean(r: Raw): Rec | null {
-  if (!r || typeof r !== 'object' || !okId(r.id)) return null;
-  const base: Base = { id: r.id, createdAt: num(r.createdAt) ?? 0, updatedAt: num(r.updatedAt) ?? 0, deletedAt: num(r.deletedAt) };
+  if (!r || typeof r !== 'object' || !okId(r.id) || (r.id === 'settings') !== (r.type === 'settings')) return null;
+  const base: Base = { id: r.id, createdAt: num(r.createdAt) ?? 0, updatedAt: Math.min(Date.now(), num(r.updatedAt) ?? 0), deletedAt: num(r.deletedAt) };
   switch (r.type) {
     case 'bag':
       return {
@@ -61,7 +61,7 @@ export function clean(r: Raw): Rec | null {
         grind: num(r.grind),
         grindWord: str(r.grindWord, 80),
         steps,
-        tunedAt: num(r.tunedAt) ?? 0,
+        tuned: { dose: num(r.tuned?.dose) ?? 0, water: num(r.tuned?.water) ?? 0, temp: num(r.tuned?.temp) ?? 0, grind: num(r.tuned?.grind) ?? 0 },
         seeds: (Array.isArray(r.seeds) ? r.seeds : []).map(
           (s: Raw): Seed => ({
             coffee: str(s?.coffee, 400),
@@ -95,7 +95,6 @@ export function clean(r: Raw): Rec | null {
         note: str(r.note, 10_000),
       };
     case 'settings':
-      if (r.id !== 'settings') return null;
       return {
         ...base,
         id: 'settings',
@@ -133,6 +132,7 @@ export function restoreBackup(text: string): { count: number; undo: () => void }
     for (const r of records) {
       const mine = current(r.id);
       // Settings only fill in a new device; they never change one in use.
+      if (mine && mine.type !== r.type) continue;
       if (r.type === 'settings' ? mine : mine && mine.updatedAt >= r.updatedAt) continue;
       put(r, false);
       if (r.type !== 'settings') count++;
@@ -173,7 +173,25 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
     nudge: 0,
   });
 
-  const bagRows = live('beans');
+  const recipeOf = (m: Raw, v: Raw, its: Step[], seeds: Seed[]) => ({
+    ...base(m),
+    type: 'recipe',
+    name: m.name,
+    filter: v?.filter,
+    holds: num(by.get(m.brewerId)?.maxCapacity),
+    dose: v?.dose,
+    temp: v?.temp,
+    grind: v?.grind,
+    grindWord: '',
+    steps: its,
+    seeds,
+  });
+
+  // A coffee with no bag left comes along as a finished one, so it can be bought again.
+  const bagRows = [
+    ...live('beans'),
+    ...live('coffee').filter((c) => !live('beans').some((b) => b.coffeeId === c.id)).map((c) => ({ ...base(c), coffeeId: c.id, finished: true }) as Raw),
+  ];
   const bags = bagRows.map((b, i) => {
     const coffee = by.get(b.coffeeId);
     return {
@@ -188,42 +206,35 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
       notes: tags(coffee?.tagIds),
       link: coffee?.url,
       hue: HUES[i % HUES.length],
-      finishedAt: null,
+      finishedAt: b.finished ? b.updatedAt : null,
     };
   });
-  const recipes = live('method').map((m) => {
-    const brewer = by.get(m.brewerId);
+  const recipes = live('method').flatMap((m) => {
     const seeds: Seed[] = [];
+    const own: Raw[] = [];
+    const usual = steps(m.steps, m.values?.steps);
     const coffees = new Set(live('dialin').filter((d) => d.methodId === m.id).map((d) => d.coffeeId));
     for (const coffeeId of coffees) {
       const d = live('dialin').filter((x) => x.methodId === m.id && x.coffeeId === coffeeId).sort((a, b) => b.version - a.version)[0];
       const { name, roaster } = naming(by.get(coffeeId));
       const common = { coffee: coffeeKey({ name, roaster }), at: num(d.updatedAt) ?? 0 };
       const values = paramsOf(m.steps, d.values);
+      // Other pours or times than the method's make it a recipe of its own.
+      const its = steps(m.steps, d.values?.steps);
+      const differs = JSON.stringify(scaleSteps(usual, values.water)) !== JSON.stringify(its);
+      const into: Seed[] = differs ? [] : seeds;
+      if (differs) own.push({ ...recipeOf(m, d.values, its, into), ...base(d), name: `${m.name}, ${name}` });
       for (const [phase, day] of PHASE_DAY) {
         const stage = (d.stages ?? []).find((s: Raw) => day >= s.fromDay && (s.toDay == null || day <= s.toDay));
         const o = stage?.overrides ?? {};
-        seeds.push({
+        into.push({
           ...common,
           phase,
           params: { ...values, dose: o.dose ?? values.dose, temp: o.temp ?? values.temp, grind: o.grind === undefined ? values.grind : o.grind },
         });
       }
     }
-    return {
-      ...base(m),
-      type: 'recipe',
-      name: m.name,
-      filter: m.values?.filter,
-      holds: num(brewer?.maxCapacity),
-      dose: m.values?.dose,
-      temp: m.values?.temp,
-      grind: m.values?.grind,
-      grindWord: '',
-      steps: steps(m.steps, m.values?.steps),
-      tunedAt: 0,
-      seeds,
-    };
+    return [recipeOf(m, m.values, usual, seeds), ...own];
   });
   const cups = live('brew')
     .filter((b) => b.status === 'completed' || b.doseOutcome === 'discarded')

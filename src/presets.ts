@@ -5,7 +5,7 @@ type Fields = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 const step = (name: string, to: number | null, secs: number | null, note = '', cup = false): Step => ({ name, to, secs, note, cup });
 
-const make = (r: Omit<Fields, 'type' | 'tunedAt' | 'seeds' | 'grind'>): Fields => ({ ...r, type: 'recipe', grind: null, tunedAt: 0, seeds: [] });
+const make = (r: Omit<Fields, 'type' | 'tuned' | 'seeds' | 'grind'>): Fields => ({ ...r, type: 'recipe', grind: null, tuned: {}, seeds: [] });
 
 export const PRESETS: { blurb: string; recipe: Fields }[] = [
   {
