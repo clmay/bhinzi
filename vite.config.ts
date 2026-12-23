@@ -27,9 +27,9 @@ export default defineConfig({
       },
     }),
   ],
-  // Its own port, so it can run beside prototype 1.
+  // Its own port, so it can run beside the earlier prototypes.
   clearScreen: false,
-  server: { port: 1430, strictPort: true },
+  server: { port: 1432, strictPort: true },
   ssr: { resolve: { conditions: ['browser', 'development'] } },
   test: { environment: 'node', server: { deps: { inline: [/solid-js/, /@solidjs\//] } } },
 });
