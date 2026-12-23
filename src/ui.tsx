@@ -288,6 +288,8 @@ function Frame(props: { sheet: OpenSheet }) {
   const title = () => (typeof props.sheet.title === 'function' ? props.sheet.title() : props.sheet.title);
   onSettled(() => {
     dialog.showModal();
+    // The heading takes the focus, unless the sheet is there to be typed in.
+    dialog.querySelector<HTMLElement>('input[autofocus]')?.focus();
     // Older news would only cover the new sheet.
     clearToast();
   });
@@ -297,7 +299,7 @@ function Frame(props: { sheet: OpenSheet }) {
   return (
     <dialog
       ref={(el) => (dialog = el)}
-      class={['sheet', { leaving: props.sheet.leaving() }]}
+      class={['sheet', { leaving: props.sheet.leaving(), tall: !!props.sheet.tall }]}
       aria-labelledby={id}
       onCancel={(e) => {
         // Only this dialog's own Escape: a file picker inside it fires the same event.
@@ -340,7 +342,9 @@ export function ask(title: string, text: string, answers: { label: string; sub?:
     done,
     view: () => (
       <>
-        <p class="lead">{text}</p>
+        <Show when={text}>
+          <p class="lead">{text}</p>
+        </Show>
         <div class="answers">
           <For each={answers}>
             {(a) => (

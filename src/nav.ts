@@ -14,6 +14,8 @@ export interface SheetSpec {
   /** What the closing button says; default "Done". */
   done?: string;
   onClose?: () => void;
+  /** Keeps its height while its contents change, as a search does. */
+  tall?: boolean;
 }
 export interface OpenSheet extends SheetSpec {
   id: number;
@@ -62,6 +64,7 @@ export function closeSheet(then?: () => void, count = 1) {
 export const closeAll = (then?: () => void) => closeSheet(then, stack.length);
 
 function trim(to: number) {
+  const closed: OpenSheet[] = [];
   while (stack.length > to) {
     const s = stack[stack.length - 1];
     stack = stack.slice(0, -1);
@@ -74,8 +77,10 @@ function trim(to: number) {
       const from = s.from as HTMLElement | null;
       if (from?.isConnected && document.activeElement === document.body) from.focus({ preventScroll: true });
     }, 180);
-    s.onClose?.();
+    closed.push(s);
   }
+  // Only now: closing one sheet may open the next, which must not be swept away with it.
+  for (const s of closed) s.onClose?.();
 }
 
 export function startNav() {

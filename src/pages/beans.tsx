@@ -2,7 +2,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, nextHue, OZ, usedFrom, weight } from '../model';
+import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, params, pickBag, tweak } from '../next';
 import { Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
@@ -225,6 +225,7 @@ export function openBag(id: string) {
                 )}
               </Field>
             </Show>
+            <Drunk bag={b()} />
             <Fields bag={b()} edit={edit} />
             <div class="actions">
               <button type="button" class="btn" onClick={() => { const b = current<Bag>(id)!; closeSheet(() => openNewBag(pickBag, again(b))); }}>
@@ -246,6 +247,98 @@ export function openBag(id: string) {
                 <Icon name="trash" size={20} /> Delete
               </button>
             </div>
+          </>
+        )}
+      </Show>
+    ),
+  });
+}
+
+/** How the bag went down, cup by cup, and when it runs out at this rate. */
+function Drunk(props: { bag: Bag }) {
+  const levels = createMemo(() => levelsOf(props.bag, cups()));
+  const pace = () => (props.bag.finishedAt ? null : paceOf(props.bag, cups(), now()));
+  const [at, setAt] = createSignal<number | null>(null);
+  const W = 300;
+  const H = 84;
+  const from = () => levels()[0].at;
+  const span = () => Math.max(86_400_000, (props.bag.finishedAt ?? now()) - from());
+  const x = (t: number) => Math.min(W, ((t - from()) / span()) * W);
+  const y = (g: number) => 4 + (1 - g / (levels()[0].left || 1)) * (H - 4);
+  const line = () => levels().map((l, i) => (i ? `H${x(l.at).toFixed(1)}V${y(l.left).toFixed(1)}` : `M0 ${y(l.left).toFixed(1)}`)).join('') + `H${W}`;
+  const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const amount = (g: number) => weight(g, settings().bagUnit);
+  const pick = (e: PointerEvent & { currentTarget: SVGSVGElement }) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    const t = from() + ((e.clientX - box.left) / box.width) * span();
+    setAt(Math.max(0, levels().findLastIndex((l) => l.at <= t)));
+  };
+  return (
+    <Show when={levels().length > 1}>
+      <section class="drunk">
+        <div class="section-head">
+          <h2>Left after each cup</h2>
+        </div>
+        <p class="lead">
+          {at() !== null && levels()[at()!]
+            ? `${day(levels()[at()!].at)}: ${amount(levels()[at()!].left)}`
+            : pace() && pace()!.out > now()
+              ? `At this rate it lasts until about ${day(pace()!.out)}`
+              : `From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)}`}
+        </p>
+        <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" role="img" aria-label={`From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)} in ${plural(levels().length - 1, 'cup')}`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)}>
+          <path class="under" d={`${line()}V${H}H0Z`} />
+          <path class="over" d={line()} />
+          <Show when={at() !== null && levels()[at()!]}>
+            <path class="cross" d={`M${x(levels()[at()!].at)} 0V${H}`} />
+          </Show>
+        </svg>
+        <div class="axis">
+          <span>{day(from())}</span>
+          <span>{props.bag.finishedAt ? day(props.bag.finishedAt) : 'Today'}</span>
+        </div>
+        <details>
+          <summary>
+            {plural(levels().length - 1, 'cup')} from this bag <Icon name="down" size={18} />
+          </summary>
+          <ul class="ledger">
+            <For each={levels().slice(1).reverse()}>
+              {(l) => (
+                <li>
+                  <span>{day(l.at)}</span>
+                  <span>{l.cup!.tossed ? 'Stopped' : l.cup!.recipe}</span>
+                  <span>−{grams(l.cup!.params.dose)}</span>
+                </li>
+              )}
+            </For>
+          </ul>
+        </details>
+      </section>
+    </Show>
+  );
+}
+
+/** Straight to the one number that's wrong. */
+export function correctLeft(id: string) {
+  const bag = () => find<Bag>('bag', id);
+  const unit = () => settings().bagUnit;
+  const per = () => (unit() === 'oz' ? OZ : 1);
+  openSheet({
+    title: 'What’s in the bag?',
+    view: () => (
+      <Show when={bag()}>
+        {(b) => (
+          <>
+            <NumberInput
+              label="Left in the bag"
+              unit={unit()}
+              value={leftIn(b(), cups())! / per()}
+              onChange={(n) => n !== null && patch<Bag>(id, { gone: current<Bag>(id)!.size! - usedFrom(id, cups()) - n * per() })}
+            />
+            <p class="explain">Weigh it, or make a good guess.</p>
+            <button type="button" class="btn" onClick={() => closeSheet(() => { toast(`${b().name} finished`, undoable(() => patch<Bag>(id, { finishedAt: Date.now() }))); })}>
+              It’s finished
+            </button>
           </>
         )}
       </Show>

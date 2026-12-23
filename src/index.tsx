@@ -17,3 +17,5 @@ const update = registerSW({ immediate: true, onNeedRefresh: () => toast('A new B
 render(() => <App />, document.getElementById('root')!);
 tintBrowser();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tintBrowser);
+// The brew screen's drawings, fetched once everything else is up.
+setTimeout(() => void import('./world'), 1500);

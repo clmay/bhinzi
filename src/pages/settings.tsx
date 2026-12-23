@@ -1,11 +1,13 @@
 import { For, Show } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
-import { emptyTrash, eraseAll, patchSettings, recipes, restore, settings, trash } from '../db';
+import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash } from '../db';
 import { Icon } from '../icons';
 import { clock, dayName, grams, plural, type Rec, timeOf, timeOfDay, waterOf } from '../model';
 import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, now, setTheme, theme, Title, toast } from '../ui';
+import { loadSample } from '../sample';
+import { GearList } from './gear';
 import { KeepCard } from './keep';
 import { openNewRecipe, openRecipe } from './recipes';
 
@@ -59,7 +61,7 @@ function openTrash() {
               <div class="row">
                 <span class="row-text">
                   <strong>{nameOf(r)}</strong>
-                  <small>{{ bag: 'Beans', recipe: 'Recipe', cup: 'Cup', settings: '' }[r.type]}</small>
+                  <small>{{ bag: 'Beans', recipe: 'Recipe', cup: 'Cup', gear: 'Gear', settings: '' }[r.type]}</small>
                 </span>
                 <button type="button" class="text-btn" aria-label={`Put back ${nameOf(r)}`} onClick={() => restore(r.id)}>
                   Put back
@@ -82,6 +84,8 @@ export function SettingsPage() {
       <header class="page-head">
         <Title text="Settings" weave={5} />
       </header>
+
+      <GearList />
 
       <section>
         <div class="section-head">
@@ -110,6 +114,7 @@ export function SettingsPage() {
       <section class="stack">
         <Choice label="Look" options={[{ value: 'dark', label: 'Dark roast' }, { value: 'light', label: 'Latte' }, { value: 'auto', label: 'Automatic' }]} value={theme()} onChange={setTheme} />
         <Choice label="Temperature" options={[{ value: 'C', label: 'Celsius' }, { value: 'F', label: 'Fahrenheit' }]} value={settings().temp} onChange={(temp) => patchSettings({ temp })} />
+        <Choice label="Say when a bag is running low" options={[{ value: 0, label: 'Never' }, { value: 2, label: '2 cups' }, { value: 3, label: '3 cups' }, { value: 5, label: '5 cups' }]} value={settings().lowCups} onChange={(lowCups) => patchSettings({ lowCups })} />
         <label class="check wide">
           Chime at each step
           <input type="checkbox" class="switch" checked={settings().sound} onChange={(e) => patchSettings({ sound: e.currentTarget.checked })} />
@@ -131,6 +136,18 @@ export function SettingsPage() {
             Back up
           </button>
           <RestoreButton label="Restore" />
+          <Show
+            when={hasSample()}
+            fallback={
+              <button type="button" class="btn" onClick={() => { loadSample(); toast('Sample data added'); }}>
+                Add sample data
+              </button>
+            }
+          >
+            <button type="button" class="btn" onClick={() => { eraseSample(); toast('Sample data cleared'); }}>
+              Clear sample data
+            </button>
+          </Show>
           <button type="button" class="btn" onClick={openTrash}>
             Recently deleted
           </button>

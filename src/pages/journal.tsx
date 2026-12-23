@@ -3,7 +3,7 @@ import { createMemo, For, Show } from 'solid-js';
 import { bags, cups, current, find, patch, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, grams, grindText, isoDay, parseClock, PLAIN, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, onDial, parseClock, PLAIN, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, pickBag, tweak } from '../next';
@@ -19,7 +19,13 @@ export function openCup(id: string, justMade = false, then?: () => void) {
   const cup = () => find<Cup>('cup', id);
   const edit = (change: Partial<Cup>) => patch<Cup>(id, change);
   const saved = justMade ? undefined : editing<Cup>(id, () => current<Cup>(id));
-  const change = () => cup() && suggestion(cup()!);
+  const change = () => {
+    const c = cup();
+    if (!c) return null;
+    const to = suggestion(c);
+    const mill = find<Gear>('gear', c.grinderId);
+    return to && (to.grind == null ? to : { ...to, grind: onDial(mill, to.grind) });
+  };
   // Tapping the answer already given takes it back.
   const answer = (key: 'taste' | 'body') => (v: number) => edit({ [key]: current<Cup>(id)?.[key] === v ? null : (v as Axis), adjust: true });
 
@@ -62,7 +68,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                 </Show>
               </span>
             </div>
-            <Show when={!c().tossed} fallback={<p class="lead">This one was thrown out. Its coffee still came off the bag.</p>}>
+            <Show when={!c().tossed} fallback={<p class="lead">This one was stopped part-way. Its coffee came off the bag.</p>}>
               <Rate value={c().rating} onChange={(rating) => edit({ rating })} />
               <Choice label="Flavour" options={[{ value: -1, label: 'Sour' }, { value: 0, label: 'Just right' }, { value: 1, label: 'Bitter' }]} value={c().taste} onChange={answer('taste')} />
               <Choice label="Strength" options={[{ value: -1, label: 'Weak' }, { value: 0, label: 'Just right' }, { value: 1, label: 'Strong' }]} value={c().body} onChange={answer('body')} />
@@ -71,7 +77,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   <label class="next-time">
                     <span>
                       <small>Next time</small>
-                      <strong>{changeText(c().params, to())}</strong>
+                      <strong>{changeText(c().params, to(), c().fine)}</strong>
                     </span>
                     <input type="checkbox" class="switch" checked={c().adjust} onChange={(e) => edit({ adjust: e.currentTarget.checked })} />
                   </label>
@@ -232,7 +238,7 @@ export function JournalPage() {
                           {timeOfDay(c.at)} · {c.recipe}
                         </small>
                       </span>
-                      <Show when={!c.tossed} fallback={<small>Thrown out</small>}>
+                      <Show when={!c.tossed} fallback={<small>Stopped</small>}>
                         <Show when={c.rating} fallback={<small class="rate-me">Rate</small>}>
                           <Beans value={c.rating} />
                         </Show>

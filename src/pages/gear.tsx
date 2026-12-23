@@ -1,0 +1,344 @@
+// Brewers, grinders and kettles: find yours by typing, or describe it by hand.
+import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { blankGear, catalogue, factOf, type Model, search } from '../catalog';
+import { current, find, gear, patch, patchSettings } from '../db';
+import { Icon } from '../icons';
+import { type Brewing, type Gear, type GearKind } from '../model';
+import { closeSheet, openSheet } from '../nav';
+import { addGear, deleteWithUndo, grinder, kettle } from '../next';
+import { Choice, Field, NumberInput, TextField, toast } from '../ui';
+import { editing } from './beans';
+
+export const WAYS: { brewing: Brewing; label: string; like: string }[] = [
+  { brewing: 'pourover', label: 'Pour-over', like: 'V60, Chemex, Kalita' },
+  { brewing: 'aeropress', label: 'AeroPress', like: 'Original, Go, XL' },
+  { brewing: 'french', label: 'French press', like: 'Chambord, Espro' },
+  { brewing: 'release', label: 'Steep and release', like: 'Clever, Hario Switch' },
+  { brewing: 'moka', label: 'Moka pot', like: 'Bialetti and friends' },
+  { brewing: 'other', label: 'Something else', like: 'Tell Bhinzi about it' },
+];
+
+const DRAWN: Record<Brewing, string> = {
+  pourover: 'M6 7h20l-7.500 11h-5zM12 18h8M9 21.500h14M10.500 21.500l1.500 6h8l1.500-6M11 10.500l3.500 5M21 10.500l-3.500 5',
+  aeropress: 'M11.500 4.500h9M13 4.500V13M19 4.500V13M10.500 10h11v13h-11zM8.500 23h15M10.500 26h11M13 13h6M10.500 18.500h2.500M10.500 15.500h2.500',
+  french: 'M9 9h13v18.500H9zM22 12h3.500v9.500H22M15.500 9V4M13.500 4h4M9 17.500h13M8 9h15M11 20.500h9',
+  release: 'M7 6h18l-4 13.500H11zM13 19.500v3h6v-3M10 25.500h12M8.200 10.500h15.600M16 22.500v3',
+  moka: 'M11 14.500L9.500 5.500h11l2-1.500M20.500 5.500l1.500 9M11 14.500h11M11 14.500L9 27.500h15l-2-13M20.800 7.500h4.700v7M14.500 3.500h3M9.700 22h13.600',
+  other: 'M8 10h13v7a7 7 0 0 1-7 7h0a6 6 0 0 1-6-6zM21 12h2.500a3 3 0 0 1 0 6.500H21M7 27.500h15M12 4.500v2.500M16.500 4.500v2.500',
+};
+export const WayIcon = (props: { brewing: Brewing }) => (
+  <svg class="way" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={DRAWN[props.brewing]} />
+  </svg>
+);
+
+const WORDS: Record<GearKind, { ask: string; hint: string }> = {
+  brewer: { ask: 'Which one is it?', hint: 'Make or model' },
+  grinder: { ask: 'What do you grind with?', hint: 'Make or model, like Encore' },
+  kettle: { ask: 'And your kettle?', hint: 'Make or model, like Stagg' },
+};
+
+const factLine = (g: Gear) =>
+  g.kind === 'grinder' ? (g.min === null ? 'Range not set' : `Settings ${factOf('grinder', g)}`) : g.holds ? `Holds ${factOf(g.kind, g)}` : 'Size not set';
+
+/** Search the catalogue. Whatever is typed can always be used as it is. */
+export function openGearSearch(
+  kind: GearKind,
+  then: (g: Gear) => void,
+  options: { brewing?: Brewing; title?: string; skip?: () => void } = {},
+) {
+  const [all, setAll] = createSignal<Model[]>([]);
+  const [text, setText] = createSignal('');
+  const [at, setAt] = createSignal(0);
+  let done = false;
+  const finish = (g: Gear) => closeSheet(() => then(g));
+  const take = (m: Model) => {
+    if (done) return;
+    done = true;
+    // The same model twice is one piece of gear.
+    const mine = gear(kind).find((g) => g.name === m.name);
+    finish(mine ?? addGear({ kind, name: m.name, ...m.gear }));
+  };
+  const byHand = () => {
+    if (done) return;
+    done = true;
+    const name = text().trim();
+    closeSheet(() => openNewGear(kind, name, options.brewing ?? 'other', then));
+  };
+  const found = () => search(all(), text(), options.brewing).slice(0, 40);
+  openSheet({
+    title: options.title ?? WORDS[kind].ask,
+    done: options.skip ? 'Skip' : 'Cancel',
+    tall: true,
+    onClose: () => !done && options.skip?.(),
+    view: () => {
+      onSettled(() => void catalogue(kind).then(setAll));
+      const move = (by: number) => {
+        setAt((i) => Math.max(0, Math.min(found().length, i + by)));
+        queueMicrotask(() => document.querySelector('.results [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+      };
+      return (
+        <div class="finder">
+          <div class="search">
+            <Icon name="search" size={20} />
+            <input
+              type="text"
+              role="combobox"
+              aria-expanded="true"
+              aria-controls="found"
+              aria-activedescendant={`found-${at()}`}
+              aria-label={WORDS[kind].hint}
+              placeholder={WORDS[kind].hint}
+              value={text()}
+              autofocus
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck={false}
+              enterkeyhint="done"
+              onInput={(e) => {
+                setText(e.currentTarget.value);
+                setAt(0);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown') move(1);
+                else if (e.key === 'ArrowUp') move(-1);
+                else if (e.key === 'Enter') at() < found().length ? take(found()[at()]) : byHand();
+                else return;
+                e.preventDefault();
+              }}
+            />
+          </div>
+          <div class="results" id="found" role="listbox" aria-label="Matches">
+            <For each={found()}>
+              {(m, i) => (
+                <button type="button" role="option" tabindex="-1" id={`found-${i()}`} aria-selected={at() === i() ? 'true' : 'false'} class="result" onClick={() => take(m)}>
+                  <span>
+                    <small>{m.make}</small>
+                    <strong>{m.model}</strong>
+                  </span>
+                  <span class="fact">{m.fact}</span>
+                </button>
+              )}
+            </For>
+            <button type="button" role="option" tabindex="-1" id={`found-${found().length}`} aria-selected={at() === found().length ? 'true' : 'false'} class="result own" onClick={byHand}>
+              <span>
+                <strong>{text().trim() ? `Add “${text().trim()}”` : 'Mine isn’t here'}</strong>
+                <small>Enter {kind === 'grinder' ? 'its range' : 'its size'} yourself</small>
+              </span>
+              <Icon name="plus" size={20} />
+            </button>
+          </div>
+        </div>
+      );
+    },
+  });
+}
+
+
+type Edit = (change: Partial<Gear>) => void;
+
+function Numbers(props: { gear: Gear | ReturnType<typeof blankGear>; edit: Edit }) {
+  return (
+    <Show
+      when={props.gear.kind === 'grinder'}
+      fallback={
+        <Field label="Holds" hint={props.gear.kind === 'kettle' ? 'Its maximum fill line.' : 'As much water as it takes in one brew. 1 ml is 1 g.'}>
+          {(id) => <NumberInput id={id} unit="ml" digits={0} placeholder="Not set" value={props.gear.holds} onChange={(holds) => props.edit({ holds: holds || null })} />}
+        </Field>
+      }
+    >
+      <div class="grid three">
+        <Field label="Finest">{(id) => <NumberInput id={id} digits={2} placeholder="1" value={props.gear.finer === 'low' ? props.gear.min : props.gear.max} onChange={(n) => props.edit(ends(props.gear, n, 'fine'))} />}</Field>
+        <Field label="Coarsest">{(id) => <NumberInput id={id} digits={2} placeholder="40" value={props.gear.finer === 'low' ? props.gear.max : props.gear.min} onChange={(n) => props.edit(ends(props.gear, n, 'coarse'))} />}</Field>
+        <Field label="One step">{(id) => <NumberInput id={id} digits={3} value={props.gear.step} onChange={(n) => n && props.edit({ step: n })} />}</Field>
+      </div>
+      <p class="hint">The numbers on its dial, or clicks from closed.</p>
+    </Show>
+  );
+}
+
+/** Finest and coarsest, whichever way the dial runs. */
+function ends(g: Pick<Gear, 'min' | 'max' | 'finer'>, n: number | null, end: 'fine' | 'coarse'): Partial<Gear> {
+  const low = g.finer === 'low';
+  let fine = low ? g.min : g.max;
+  let coarse = low ? g.max : g.min;
+  if (end === 'fine') fine = n;
+  else coarse = n;
+  if (fine !== null && coarse !== null && fine > coarse) return { min: coarse, max: fine, finer: 'high' };
+  return { min: fine, max: coarse, finer: 'low' };
+}
+
+function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: Gear) => void) {
+  const [draft, setDraft] = createSignal(blankGear(kind, name, brewing));
+  const edit: Edit = (change) => setDraft((d) => ({ ...d, ...change }) as typeof d);
+  let done = false;
+  const add = () => {
+    if (done || !draft().name.trim()) return;
+    done = true;
+    const g = addGear({ ...draft(), name: draft().name.trim() });
+    closeSheet(() => then(g));
+  };
+  openSheet({
+    title: { brewer: 'Your brewer', grinder: 'Your grinder', kettle: 'Your kettle' }[kind],
+    done: 'Cancel',
+    view: () => (
+      <form onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <TextField label="Name" value={draft().name} onChange={(n) => edit({ name: n })} focus={!name} />
+        <Show when={kind === 'brewer'}>
+          <Way value={draft().brewing} onChange={(b) => edit({ brewing: b })} />
+        </Show>
+        <Numbers gear={draft()} edit={edit} />
+        <button type="submit" hidden />
+      </form>
+    ),
+    foot: () => (
+      <button type="button" class="btn primary" disabled={!draft().name.trim()} onClick={add}>
+        Add it
+      </button>
+    ),
+  });
+}
+
+const Way = (props: { value: Brewing; onChange: (b: Brewing) => void }) => (
+  <Field label="How it brews">
+    {(id) => (
+      <select id={id} value={props.value} onChange={(e) => props.onChange(e.currentTarget.value as Brewing)}>
+        <For each={WAYS}>{(w) => <option value={w.brewing}>{w.label}</option>}</For>
+      </select>
+    )}
+  </Field>
+);
+
+export function openGear(id: string) {
+  const g = () => find<Gear>('gear', id);
+  const saved = editing<Gear>(id, () => current<Gear>(id));
+  const edit: Edit = (change) => patch<Gear>(id, change);
+  openSheet({
+    title: () => g()?.name || 'Gear',
+    onClose: () => {
+      if (current<Gear>(id)?.name.trim() === '') edit({ name: 'My gear' });
+      saved();
+    },
+    view: () => (
+      <Show when={g()}>
+        {(it) => (
+          <>
+            <TextField label="Name" value={it().name} onChange={(name) => edit({ name })} />
+            <Show when={it().kind === 'brewer'}>
+              <Way value={it().brewing} onChange={(brewing) => edit({ brewing })} />
+            </Show>
+            <Numbers gear={it()} edit={edit} />
+            <div class="actions">
+              <Show when={it().kind !== 'brewer' && inUse(it()) === false}>
+                <button type="button" class="btn" onClick={() => use(it())}>
+                  <Icon name="check" size={20} /> Use this one
+                </button>
+              </Show>
+              <button type="button" class="btn danger" onClick={() => { const name = it().name; closeSheet(() => deleteWithUndo(id, name)); }}>
+                <Icon name="trash" size={20} /> Delete
+              </button>
+            </div>
+          </>
+        )}
+      </Show>
+    ),
+  });
+}
+
+const inUse = (g: Gear) => (g.kind === 'grinder' ? grinder()?.id === g.id : g.kind === 'kettle' ? kettle()?.id === g.id : null);
+const use = (g: Gear) => patchSettings(g.kind === 'grinder' ? { grinderId: g.id } : { kettleId: g.id });
+
+/** Choose between grinders, or add one. */
+export function openGrinders() {
+  if (!gear('grinder').length) return openGearSearch('grinder', () => {});
+  openSheet({
+    title: 'Your grinders',
+    view: () => (
+      <div class="picks">
+        <For each={gear('grinder')}>
+          {(g) => (
+            <div class={['pick', { on: grinder()?.id === g.id }]}>
+              <button type="button" class="pick-main" onClick={() => { use(g); closeSheet(); }}>
+                <span class="pick-text">
+                  <strong>{g.name}</strong>
+                  <span class="facts">{factLine(g)}</span>
+                </span>
+                <Show when={grinder()?.id === g.id}>
+                  <Icon name="check" />
+                </Show>
+              </button>
+              <button type="button" class="text-btn" aria-label={`Edit ${g.name}`} onClick={() => openGear(g.id)}>
+                Edit
+              </button>
+            </div>
+          )}
+        </For>
+        <button type="button" class="btn" onClick={() => closeSheet(() => openGearSearch('grinder', () => {}))}>
+          <Icon name="plus" /> Another grinder
+        </button>
+      </div>
+    ),
+  });
+}
+
+export function GearList() {
+  const add = () =>
+    openSheet({
+      title: 'Add gear',
+      done: 'Cancel',
+      view: () => (
+        <div class="picks">
+          <For each={['brewer', 'grinder', 'kettle'] as GearKind[]}>
+            {(k) => (
+              <button
+                type="button"
+                class="pick"
+                onClick={() => closeSheet(() => openGearSearch(k, (g) => toast(`${g.name} added`), { title: { brewer: 'Which brewer?', grinder: 'Which grinder?', kettle: 'Which kettle?' }[k] }))}
+              >
+                <span class="pick-text">
+                  <strong>{{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]}</strong>
+                </span>
+                <Icon name="right" />
+              </button>
+            )}
+          </For>
+        </div>
+      ),
+    });
+  const rows = createMemo(() => [...gear('brewer'), ...gear('grinder'), ...gear('kettle')]);
+  return (
+    <section>
+      <div class="section-head">
+        <h2>Your gear</h2>
+        <button type="button" class="text-btn" onClick={add}>
+          Add
+        </button>
+      </div>
+      <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder and kettle, and Bhinzi minds their limits.</p>}>
+        <div class="rows">
+          <For each={rows()}>
+            {(g) => (
+              <button type="button" class="row" onClick={() => openGear(g.id)}>
+                <span class="row-text">
+                  <strong>{g.name}</strong>
+                  <small>{factLine(g)}</small>
+                </span>
+                <Show when={inUse(g) && gear(g.kind).length > 1}>
+                  <small>In use</small>
+                </Show>
+                <Icon name="right" size={18} />
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    </section>
+  );
+}
+
+/** After the brewer: the two things that decide what a cup can be. Each can be skipped. */
+export function askForTheRest() {
+  openGearSearch('grinder', () => askKettle(), { skip: askKettle, title: 'What do you grind with?' });
+}
+const askKettle = () => openGearSearch('kettle', () => {}, { skip: () => {} });
+

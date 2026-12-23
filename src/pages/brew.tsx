@@ -1,19 +1,21 @@
 // Home: the next cup, ready to start.
 import { createMemo, For, Show } from 'solid-js';
-import { bags, cups, patchSettings, recipes, settings } from '../db';
+import { bags, cups, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, grindText, inBrewer, leftIn, phaseOf, PLAIN, plural,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, fixFor, grindText, leftIn, onDial, phaseOf, PLAIN, type Problem, plural,
   ratio, resize, scaleSteps, stepName, suggestion, timeOf, toC, toF, waterOf,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, logCup, openBags, params, pickBag, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
+import { bag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
 import { NumberInput, Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
-import { openNewBag } from './beans';
+import { correctLeft, openNewBag } from './beans';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
-import { addRecipe, openNewRecipe, openRecipe, Presets } from './recipes';
+import { openGrinders } from './gear';
+import { openNewRecipe, openRecipe } from './recipes';
+import { beginWith, Ways } from './welcome';
 
 /** "Day 9 · Peak · 14 cups left" */
 export function BagFacts(props: { bag: Bag; dose?: number }) {
@@ -27,7 +29,7 @@ export function BagFacts(props: { bag: Bag; dose?: number }) {
         <span>{phaseOf(day())}</span>
       </Show>
       <Show when={n() !== null}>
-        <span class={{ low: n()! <= 3 }}>{n() ? `${plural(n()!, 'cup')} left` : left()! < 1 ? 'Empty' : 'Nearly empty'}</span>
+        <span class={{ low: n()! <= settings().lowCups }}>{n() ? `${plural(n()!, 'cup')} left` : left()! < 1 ? 'Empty' : 'Nearly empty'}</span>
       </Show>
     </span>
   );
@@ -128,12 +130,10 @@ function Stepper(props: { label: string; value: number | null; unit?: string; by
 
 const p = () => params()!;
 
-/** Running out of room can't be fixed mid-brew, so it's said before. */
-const tooMuch = () => {
-  const r = recipe()!;
-  const need = inBrewer(scaleSteps(r.steps, p().water));
-  return r.holds !== null && need > r.holds ? `Too much for the brewer: it holds ${grams(r.holds)}, and this needs ${grams(need)}.` : '';
-};
+/** What the current numbers run into, said where they are changed. */
+const Trouble = (props: { what: Problem['what'][] }) => (
+  <For each={problems().filter((x) => props.what.includes(x.what))}>{(x) => <p class="warn">{x.text}</p>}</For>
+);
 
 function editDose() {
   openSheet({
@@ -142,6 +142,7 @@ function editDose() {
       <>
         <Stepper label="Coffee" unit="g" by={0.5} min={0.5} max={200} value={p().dose} onChange={(dose) => tweak({ dose })} />
         <p class="explain">More is stronger, less is weaker. The water stays at {grams(p().water)}, which makes this {ratio(p())}.</p>
+        <Trouble what={['beans']} />
       </>
     ),
   });
@@ -156,15 +157,14 @@ function editWater() {
       <>
         <Stepper label="Water" unit="g" by={10} min={20} digits={0} value={p().water} max={3000} onChange={(water) => tweak({ water, dose: resize(base, water).dose })} />
         <p class="explain">A bigger or smaller cup, just as strong. The coffee follows: {grams(p().dose)}.</p>
-        <Show when={tooMuch()}>
-          <p class="warn">{tooMuch()}</p>
-        </Show>
+        <Trouble what={['brewer', 'kettle', 'beans']} />
       </>
     ),
   });
 }
 
 function editGrind() {
+  const dialled = () => grinder()?.min != null && grinder()?.max != null;
   openSheet({
     title: 'Grind',
     view: () => (
@@ -178,17 +178,43 @@ function editGrind() {
                 <button type="button" class="btn" onClick={() => tweak({ nudge: p().nudge - 1 })}>Finer</button>
                 <button type="button" class="btn" onClick={() => tweak({ nudge: p().nudge + 1 })}>Coarser</button>
               </div>
-              <div class="field">
-                <span class="label">Does your grinder have numbers?</span>
-                <NumberInput label="Your grinder's setting" placeholder="Its setting, like 12" value={null} digits={2} onChange={(n) => n !== null && tweak({ grind: n, nudge: 0 })} />
-              </div>
+              <Show when={grinder()}>
+                <button type="button" class="btn" onClick={() => tweak({ grind: onDial(grinder(), dialled() ? (grinder()!.min! + grinder()!.max!) / 2 : 10), nudge: 0 })}>
+                  Use its numbers
+                </button>
+              </Show>
             </>
           }
         >
-          <Stepper label="Grind" by={1} max={9999} digits={2} value={p().grind} onChange={(grind) => tweak({ grind, nudge: 0 })} />
-          <p class="explain">Lower is finer on most grinders. Go finer if it tastes sour, coarser if it's bitter.</p>
-          <button type="button" class="text-btn center" onClick={() => tweak({ grind: null })}>My grinder has no numbers</button>
+          <Stepper
+            label="Grind"
+            by={grinder()?.step ?? 1}
+            min={grinder()?.min ?? 0}
+            max={grinder()?.max ?? 9999}
+            digits={2}
+            value={p().grind}
+            onChange={(n) => tweak({ grind: onDial(grinder(), n), nudge: 0 })}
+          />
+          <Show when={dialled()}>
+            <div class="dial">
+              <input
+                type="range"
+                aria-label="Grind"
+                min={grinder()!.min!}
+                max={grinder()!.max!}
+                step={grinder()!.step}
+                value={p().grind!}
+                onInput={(e) => tweak({ grind: onDial(grinder(), e.currentTarget.valueAsNumber), nudge: 0 })}
+              />
+              <span>{grinder()!.finer === 'low' ? 'Finer' : 'Coarser'} {grinder()!.min}</span>
+              <span>{grinder()!.max} {grinder()!.finer === 'low' ? 'coarser' : 'finer'}</span>
+            </div>
+          </Show>
+          <p class="explain">Finer if it tastes sour, coarser if it’s bitter.</p>
         </Show>
+        <button type="button" class="text-btn center" onClick={openGrinders}>
+          {grinder() ? `On the ${grinder()!.name}. Change` : 'Add your grinder'}
+        </button>
       </>
     ),
   });
@@ -229,7 +255,7 @@ function Because() {
     if (s.retuned) return 'Your last cup, with the new numbers from the recipe';
     const change = s.cup.adjust ? suggestion(s.cup) : null;
     if (s.older) return `Like your cup on ${new Date(s.cup.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, when the beans were this fresh`;
-    return change ? `${changeText(s.cup.params, change)}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? "today's" : 'your last'} cup`;
+    return change ? `${changeText(s.cup.params, { ...change, ...(change.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine)}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? "today's" : 'your last'} cup`;
   });
   return (
     <p class="because">
@@ -265,8 +291,8 @@ export function BrewPage() {
 
       <Show when={recipe() && params()} fallback={
           <div class="picks">
-            <h2>What do you brew with?</h2>
-            <Presets icon="right" pick={(r) => patchSettings({ recipeId: addRecipe(r) })} />
+            <h2>How do you brew?</h2>
+            <Ways then={beginWith} />
           </div>
         }>
         <section class="card hero" data-hue={bag()?.hue ?? PLAIN} aria-label="Your next cup">
@@ -295,11 +321,27 @@ export function BrewPage() {
             <Tile label="Grind" value={grindText(p(), recipe()!.grindWord)} wordy={p().grind === null} onClick={editGrind} />
             <Tile label="Temp" value={degrees(p().temp, settings().temp)} onClick={editTemp} />
           </div>
-          <Show when={tooMuch()} fallback={<Because />}>
-            <p class="because"><strong>{tooMuch()}</strong></p>
+          <Show when={problems().length} fallback={<Because />}>
+            <div class="trouble" role="status">
+              <For each={problems()}>{(x) => <p>{x.text}</p>}</For>
+              <div>
+                <Show when={fixFor(problems())}>
+                  {(fix) => (
+                    <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
+                      Make it {grams(fix().water)}
+                    </button>
+                  )}
+                </Show>
+                <Show when={problems().some((x) => x.what === 'beans')}>
+                  <button type="button" class="pill" onClick={() => correctLeft(bag()!.id)}>
+                    The bag has more
+                  </button>
+                </Show>
+              </div>
+            </div>
           </Show>
-          <button type="button" class="btn start" onClick={startBrew}>
-            Start brewing
+          <button type="button" class="btn start" disabled={problems().some((x) => x.stop)} onClick={startBrew}>
+            {problems().length && !problems().some((x) => x.stop) ? 'Brew anyway' : 'Start brewing'}
           </button>
         </section>
 

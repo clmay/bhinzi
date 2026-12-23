@@ -15,6 +15,7 @@ const PATHS = {
   sound: 'M4 10v4h3.500L12 18V6L7.500 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10',
   mute: 'M4 10v4h3.500L12 18V6L7.500 10zM16 10l4 4M20 10l-4 4',
   swap: 'M7 4L3.500 7.500 7 11M4 7.500h15M17 13l3.500 3.500L17 20M20 16.500H5',
+  search: 'M10.500 4.500a6 6 0 1 0 0 12 6 6 0 1 0 0-12zM15 15l5 5',
   undo: 'M8 5L4 9l4 4M4.500 9H14a5 5 0 0 1 0 10h-3',
 } as const;
 export type IconName = keyof typeof PATHS;
