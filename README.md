@@ -25,6 +25,6 @@ npm run build
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 
-Pushing `prototype-3` builds and publishes it to GitHub Pages, in place of whatever is there.
+Pushing `prototype-3` publishes it at https://www.clm.dev/bhinzi/prototype-3/, beside the other prototypes.
 
 Animal silhouettes are from [PhyloPic](https://www.phylopic.org), all CC0 or public domain.
