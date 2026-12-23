@@ -1,0 +1,1136 @@
+{
+ "settings": [
+  {
+   "name": "brewmark.io",
+   "url": "https://brewmark.io/grinders/1zpresso-q-air",
+   "n": 68
+  },
+  {
+   "name": "coffeechronicler.com",
+   "url": "https://coffeechronicler.com/grind-size-chart/",
+   "n": 26
+  },
+  {
+   "name": "1zpresso.coffee",
+   "url": "https://1zpresso.coffee/wp-content/uploads/2026/04/grind-setting_q_en_20260423.jpg",
+   "n": 11
+  },
+  {
+   "name": "breville.com",
+   "url": "https://assets.breville.com/ZCG485/manual-encore-en-v4-3-120122.pdf",
+   "n": 6
+  },
+  {
+   "name": "Fellow",
+   "url": "https://cdn.shopify.com/s/files/1/0057/6235/1219/files/Fellow_OdeBrewGrinder_QuickStartGuide.pdf",
+   "n": 4
+  },
+  {
+   "name": "kingrinder.com",
+   "url": "https://www.kingrinder.com/tw",
+   "n": 4
+  },
+  {
+   "name": "honestcoffeeguide.com",
+   "url": "https://honestcoffeeguide.com/kitchenaid-coffee-grinder-5kcg8433-grind-settings/",
+   "n": 3
+  },
+  {
+   "name": "Timemore",
+   "url": "https://cdn.shopify.com/s/files/1/0642/9153/7138/files/Timemore_Grinder_Manual-C3_Pro.pdf",
+   "n": 3
+  },
+  {
+   "name": "Turin",
+   "url": "https://cdn.shopify.com/s/files/1/0774/3632/2009/files/1_DF54_Grind_Size_US.pdf",
+   "n": 3
+  },
+  {
+   "name": "Comandante",
+   "url": "https://cdn.shopify.com/s/files/1/0875/2057/5818/files/C40-Manual-E-01-23-web.pdf",
+   "n": 2
+  },
+  {
+   "name": "comandantegrinder.com",
+   "url": "https://comandantegrinder.com/pages/faq",
+   "n": 2
+  },
+  {
+   "name": "espressooracle.com",
+   "url": "https://espressooracle.com/coffee-grind-size-chart",
+   "n": 2
+  },
+  {
+   "name": "nichecoffee.co.uk",
+   "url": "https://www.nichecoffee.co.uk/blogs/exploring-coffee/the-ultimate-grind-size-guide-for-niche-grinders",
+   "n": 2
+  },
+  {
+   "name": "orphanespresso.com",
+   "url": "https://www.orphanespresso.com/assets/images/LIDO%203%20Operation%20Manual%20-%20English%20Version.pdf",
+   "n": 2
+  },
+  {
+   "name": "wilfa.com",
+   "url": "https://wilfa.com/cdn/shop/files/CG1B-275_User_Manual.pdf",
+   "n": 2
+  },
+  {
+   "name": "AeroPress",
+   "url": "https://cdn.shopify.com/s/files/1/0601/8783/6659/files/Manual_Grinder_instructions_English.pdf",
+   "n": 1
+  },
+  {
+   "name": "caferatio.com",
+   "url": "https://caferatio.com/grind-settings/timemore-s3/",
+   "n": 1
+  },
+  {
+   "name": "coolblue.be",
+   "url": "https://manuals.coolblue.be/23/wilfa-svart-uniform-wsfbs-100b.pdf",
+   "n": 1
+  },
+  {
+   "name": "Cuisinart",
+   "url": "https://images.salsify.com/images/d901d296ef1fde917a6049c2e380b4786ec24146/DBM-8.pdf",
+   "n": 1
+  },
+  {
+   "name": "cuisinart.ca",
+   "url": "https://cuisinart.ca/on/demandware.static/-/Sites-master-ca/en_CA/v1728810201358//Instruction%20Booklet/CBM-18C_en.pdf",
+   "n": 1
+  },
+  {
+   "name": "espressocoffeeshop.com",
+   "url": "https://www.espressocoffeeshop.com/en/coffee-grinders/1548-option-o-lagom-casa-macinacaffe-.html",
+   "n": 1
+  },
+  {
+   "name": "Kingrinder",
+   "url": "https://uploads.strikinglycdn.com/files/ee29f87e-528d-40eb-9e1d-3ac54583a9dd/KINGrinder+K6-EN.pdf",
+   "n": 1
+  },
+  {
+   "name": "kitchenaid.com",
+   "url": "https://www.kitchenaid.com/content/dam/global/documents/201910/owners-manual-w11381672-reva.pdf",
+   "n": 1
+  },
+  {
+   "name": "mahlkoenig.de",
+   "url": "https://downloads.mahlkoenig.de/Service/Mahlkoenig_X54_Allround_Home_Grinder_Original_instruction_manual_EN.pdf",
+   "n": 1
+  },
+  {
+   "name": "melitta.de",
+   "url": "https://www.melitta.de/media/42/24/b0/1759140630/2025_bda-calibra_4195-1224_handbuch.pdf",
+   "n": 1
+  },
+  {
+   "name": "morningdripvault.com",
+   "url": "https://morningdripvault.com/solis-scala-zero-static-coffee-and-espresso-grinder-review/",
+   "n": 1
+  },
+  {
+   "name": "timemore.com",
+   "url": "https://www.timemore.com/blogs/read-our-blog/sculptor-064s-gen-ii",
+   "n": 1
+  },
+  {
+   "name": "variabrewing.com",
+   "url": "https://www.variabrewing.com/products/varia-vs3-grinder",
+   "n": 1
+  },
+  {
+   "name": "williams-sonoma.com",
+   "url": "https://www.williams-sonoma.com/netstorage/pdf/OXO-Brew-Conical-Burr-Coffee-Grinder-8717000-UserManual.pdf",
+   "n": 1
+  }
+ ],
+ "sizes": [
+  {
+   "name": "honestcoffeeguide.com",
+   "url": "https://honestcoffeeguide.com/1zpresso-j-grind-settings/",
+   "n": 43
+  },
+  {
+   "name": "bodum.com",
+   "url": "https://www.bodum.com/gb/en/11592-01s-pour-over",
+   "n": 21
+  },
+  {
+   "name": "breville.com",
+   "url": "https://assets.breville.com/BDC400/SDC400_450_EU_UG8_J23_FA_Online.pdf",
+   "n": 21
+  },
+  {
+   "name": "hamiltonbeach.com",
+   "url": "https://hamiltonbeach.com/12-cup-coffee-maker-49316rg",
+   "n": 21
+  },
+  {
+   "name": "hario-usa.com",
+   "url": "https://www.hario-usa.com/products/drip-pot-woodneck",
+   "n": 17
+  },
+  {
+   "name": "espressooracle.com",
+   "url": "https://espressooracle.com/machines/delonghi-dedica-duo",
+   "n": 14
+  },
+  {
+   "name": "blackanddecker.com",
+   "url": "https://www.blackanddecker.com/products/cm1160b-1",
+   "n": 12
+  },
+  {
+   "name": "brewmark.io",
+   "url": "https://brewmark.io/grinders/1zpresso-k-max",
+   "n": 12
+  },
+  {
+   "name": "1zpresso.coffee",
+   "url": "https://1zpresso.coffee/wp-content/uploads/2026/04/grind-setting_q_en_20260423.jpg",
+   "n": 10
+  },
+  {
+   "name": "amazon.com",
+   "url": "https://www.amazon.com/Mueller-Insulated-Stainless-Filtration-Dishwasher/dp/B07JGBK6XV",
+   "n": 10
+  },
+  {
+   "name": "fellowproducts.com",
+   "url": "https://fellowproducts.com/products/stagg-xf-pour-over-set",
+   "n": 9
+  },
+  {
+   "name": "hasbean.co.uk",
+   "url": "https://www.hasbean.co.uk/products/kalita-wave-stainless-steel",
+   "n": 9
+  },
+  {
+   "name": "aeropress.com",
+   "url": "https://aeropress.com/pages/compare-aeropress",
+   "n": 8
+  },
+  {
+   "name": "beansespresso.com",
+   "url": "https://beansespresso.com/brewing-guides-coffee-recipes/moka-pot-size-chart/",
+   "n": 7
+  },
+  {
+   "name": "chemexcoffeemaker.com",
+   "url": "https://chemexcoffeemaker.com/pages/getting-started",
+   "n": 7
+  },
+  {
+   "name": "grosche.ca",
+   "url": "https://grosche.ca/products/madrid-french-press-350ml",
+   "n": 7
+  },
+  {
+   "name": "hario.co.uk",
+   "url": "https://www.hario.co.uk/products/hario-v60-dripper-neo",
+   "n": 7
+  },
+  {
+   "name": "oxo.com",
+   "url": "https://www.oxo.com/pour-over-coffee-maker-with-water-tank-matte-black.html",
+   "n": 7
+  },
+  {
+   "name": "wholelattelove.com",
+   "url": "https://www.wholelattelove.com/products/capresso-mg-900-10-cup-rapid-brew-coffee-maker",
+   "n": 7
+  },
+  {
+   "name": "wilfa.com",
+   "url": "https://www.wilfa.com/products/zense-black-automatic",
+   "n": 7
+  },
+  {
+   "name": "flairespresso.com",
+   "url": "https://support.flairespresso.com/knowledge/what-dose-does-the-classic-support",
+   "n": 6
+  },
+  {
+   "name": "moccamaster.com",
+   "url": "https://us.moccamaster.com/collections/they-might-like-the-kbgv-select-or-the-cup-one",
+   "n": 6
+  },
+  {
+   "name": "philips.com",
+   "url": "https://www.documents.philips.com/assets/20210504/7733ac72f0c34bcd95d6ad1e018866de.pdf",
+   "n": 6
+  },
+  {
+   "name": "timemore.com",
+   "url": "https://www.timemore.com/products/timemore-u-french-press",
+   "n": 6
+  },
+  {
+   "name": "cuisinart.ca",
+   "url": "https://www.cuisinart.ca/on/demandware.static/-/Sites-master-ca/en_CA/v1726736669045//Instruction%20Booklet/DCC-1100C_en.pdf",
+   "n": 5
+  },
+  {
+   "name": "hario-europe.com",
+   "url": "https://www.hario-europe.com/products/v60-plastic-dripper-set",
+   "n": 5
+  },
+  {
+   "name": "lelit.com",
+   "url": "https://www.lelit.com/product/anna-pl41tem/",
+   "n": 5
+  },
+  {
+   "name": "manuals.plus",
+   "url": "https://manuals.plus/m/a495d925cbd9da2bcc66f302088783c50002b01e3add9c8e23605a24eae785b5",
+   "n": 5
+  },
+  {
+   "name": "mrcoffee.com",
+   "url": "https://www.mrcoffee.com/coffee-makers/10-cup-coffee-makers/mr.-coffee-12-cup-programmable-coffeemaker/SP_544000.html",
+   "n": 5
+  },
+  {
+   "name": "profitec-espresso.com",
+   "url": "https://www.profitec-espresso.com/en/products/pro300",
+   "n": 5
+  },
+  {
+   "name": "ecm.de",
+   "url": "https://www.ecm.de/en/products/classika-pid/",
+   "n": 4
+  },
+  {
+   "name": "espro.com",
+   "url": "https://www.espro.com/products/coffee-french-press-p3",
+   "n": 4
+  },
+  {
+   "name": "frieling.com",
+   "url": "https://direct.frieling.com/frieling_french_press_brushed_p/fpb.htm",
+   "n": 4
+  },
+  {
+   "name": "homedepot.com",
+   "url": "https://www.homedepot.com/p/Cuisinart-Burr-Grind-and-Brew-10-Cup-Thermal-Coffeemaker-in-Brushed-Stainless-DGB-850/304662246",
+   "n": 4
+  },
+  {
+   "name": "manua.ls",
+   "url": "https://www.manua.ls/delonghi/icm-15250/specifications",
+   "n": 4
+  },
+  {
+   "name": "manualslib.com",
+   "url": "https://www.manualslib.com/manual/2272459/Bonavita-Connoisseur.html",
+   "n": 4
+  },
+  {
+   "name": "williams-sonoma.com",
+   "url": "https://www.williams-sonoma.com/products/zwilling-sorrento-plus-double-wall-french-press/",
+   "n": 4
+  },
+  {
+   "name": "alessi.com",
+   "url": "https://us.alessi.com/products/9090-espresso-coffee-maker",
+   "n": 3
+  },
+  {
+   "name": "artdevivrecoffee.com",
+   "url": "https://www.artdevivrecoffee.com/best-luxury-designer-moka-pots-2026",
+   "n": 3
+  },
+  {
+   "name": "cafune.ca",
+   "url": "https://cafune.ca/products/delter-coffee-press",
+   "n": 3
+  },
+  {
+   "name": "cosori.com",
+   "url": "https://cosori.com/products/cosori-1-7l-electric-kettle-with-tea-infuser-temperature-control",
+   "n": 3
+  },
+  {
+   "name": "dualit.com",
+   "url": "https://www.dualit.com/products/architect-kettle",
+   "n": 3
+  },
+  {
+   "name": "Fellow",
+   "url": "https://cdn.shopify.com/s/files/1/0057/6235/1219/files/Fellow_Ode_Gen2_GTKYG_NA.pdf",
+   "n": 3
+  },
+  {
+   "name": "gevi.com",
+   "url": "https://www.gevi.com/products/gevi-12-cup-programmable-drip-coffee-maker",
+   "n": 3
+  },
+  {
+   "name": "lamarzoccousa.com",
+   "url": "https://home.lamarzoccousa.com/product/linea-mini/",
+   "n": 3
+  },
+  {
+   "name": "melitta.de",
+   "url": "https://www.melitta.de/filterkaffeemaschinen/optima-timer",
+   "n": 3
+  },
+  {
+   "name": "Mr. Coffee",
+   "url": "https://s7d9.scene7.com/is/content/NewellRubbermaid/DASH/S7_int/2020/SC12_19ESM1%20(Walmart).pdf",
+   "n": 3
+  },
+  {
+   "name": "quickmill.it",
+   "url": "https://www.quickmill.it/en/products/silvano/",
+   "n": 3
+  },
+  {
+   "name": "ratiocoffee.com",
+   "url": "https://ratiocoffee.com/products/ratio-four",
+   "n": 3
+  },
+  {
+   "name": "russellhobbs.com",
+   "url": "https://uk.russellhobbs.com/buckingham-coffee-maker-20680",
+   "n": 3
+  },
+  {
+   "name": "smeg.com",
+   "url": "https://www.smeg.com/kettle-maintenance",
+   "n": 3
+  },
+  {
+   "name": "wacaco.com",
+   "url": "https://www.wacaco.com/products/nanopresso-grey-jungle",
+   "n": 3
+  },
+  {
+   "name": "3fe.com",
+   "url": "https://3fe.com/products/bialetti-preziosa-pressofiltro-coffee-press-350ml",
+   "n": 2
+  },
+  {
+   "name": "aarke.us",
+   "url": "https://aarke.us/products/coffee-maker",
+   "n": 2
+  },
+  {
+   "name": "amazon.co.uk",
+   "url": "https://www.amazon.co.uk/Gooseneck-Kettle-Thermometer-Speedy-Fill-Professional/dp/B07N7MVNVN",
+   "n": 2
+  },
+  {
+   "name": "balmuda.com",
+   "url": "https://us.balmuda.com/products/moonkettle",
+   "n": 2
+  },
+  {
+   "name": "bialetti.us",
+   "url": "https://www.bialetti.us/coffee/stovetop/stainless-pots/venus-c-1_7_21_35.html",
+   "n": 2
+  },
+  {
+   "name": "bonavitaworld.com",
+   "url": "https://bonavitaworld.com/product-categories/kettles",
+   "n": 2
+  },
+  {
+   "name": "bosch-home.co.uk",
+   "url": "https://www.bosch-home.co.uk/en/product/small-appliances/kettles/TWK5P480GB",
+   "n": 2
+  },
+  {
+   "name": "braunhousehold.com",
+   "url": "https://www.braunhousehold.com/en/puraroma-7-coffee-maker-kf-7120/p/3109-B-KF7120BK",
+   "n": 2
+  },
+  {
+   "name": "brewmethods.com.au",
+   "url": "https://brewmethods.com.au/products/orea-brewer-v4",
+   "n": 2
+  },
+  {
+   "name": "cafemystiquecoffeeshop.com",
+   "url": "https://cafemystiquecoffeeshop.com/product/bodum-eileen-french-press-3cups/",
+   "n": 2
+  },
+  {
+   "name": "chibeanscene.com",
+   "url": "https://chibeanscene.com/products/smart-pour%E2%84%A2-1-2l-electric-switch-kettle-stainless-steel",
+   "n": 2
+  },
+  {
+   "name": "coffeeangel.com",
+   "url": "https://coffeeangel.com/collections/timemore",
+   "n": 2
+  },
+  {
+   "name": "coffeebrandcenter.com",
+   "url": "https://coffeebrandcenter.com/bunn-coffee-maker/",
+   "n": 2
+  },
+  {
+   "name": "coffeefriend.co.uk",
+   "url": "https://www.coffeefriend.co.uk/p/filter-coffee-maker-delonghi-icm17210/",
+   "n": 2
+  },
+  {
+   "name": "coffeehit.co.uk",
+   "url": "https://www.coffeehit.co.uk/products/bonavita-cosmo-digital-kettle",
+   "n": 2
+  },
+  {
+   "name": "coffeeness.de",
+   "url": "https://www.coffeeness.de/en/cuisinart-coffee-center-review/",
+   "n": 2
+  },
+  {
+   "name": "Comandante",
+   "url": "https://cdn.shopify.com/s/files/1/0875/2057/5818/files/C40-Manual-E-01-23-web.pdf",
+   "n": 2
+  },
+  {
+   "name": "consiglioskitchenware.com",
+   "url": "https://us.consiglioskitchenware.com/products/giannina-3-cup-stainless-steel-stove-top-espresso-maker",
+   "n": 2
+  },
+  {
+   "name": "consumerreports.org",
+   "url": "https://www.consumerreports.org/appliances/coffee-makers/kitchenaid-pour-over-brewer-kcm0802/m291725/",
+   "n": 2
+  },
+  {
+   "name": "Cuisinart",
+   "url": "https://linqcdn.avbportal.com/documents/ce73e9ce-f66e-4e2f-b552-6d7dd8c207c5.pdf",
+   "n": 2
+  },
+  {
+   "name": "decentespresso.com",
+   "url": "https://decentespresso.com/included_de1black",
+   "n": 2
+  },
+  {
+   "name": "delonghi.com",
+   "url": "https://www.delonghi.com/en/manuals/la-specialista-arte-manual-espresso-maker-ec9155-gr/p/EC9155.GR",
+   "n": 2
+  },
+  {
+   "name": "espressoparts.com",
+   "url": "https://www.espressoparts.com/products/oxo-8-cup-french-press-with-grounds-lifter",
+   "n": 2
+  },
+  {
+   "name": "fac.co.jp",
+   "url": "https://www.fac.co.jp/c/items/kettle/takahiro-879770",
+   "n": 2
+  },
+  {
+   "name": "gaggia.com",
+   "url": "https://www.gaggia.com/manual-machines/classic-up/",
+   "n": 2
+  },
+  {
+   "name": "hario.com",
+   "url": "https://global.hario.com/pickup01.html",
+   "n": 2
+  },
+  {
+   "name": "homecoffeesolutions.com",
+   "url": "https://www.homecoffeesolutions.com/products/gaggia-classic-e24-espresso-machine-ri9380-46-thunder-black-with-bottomless-walnut-portafilter-walnut-tamper-bundle-copy",
+   "n": 2
+  },
+  {
+   "name": "homegrounds.co",
+   "url": "https://www.homegrounds.co/moka-pot-sizes/",
+   "n": 2
+  },
+  {
+   "name": "ikea.com",
+   "url": "https://www.ikea.com/ca/en/p/upphetta-french-press-coffee-maker-glass-stainless-steel-00297850/",
+   "n": 2
+  },
+  {
+   "name": "japanesetaste.com",
+   "url": "https://int.japanesetaste.com/products/kalita-copper-pot-pour-over-coffee-kettle-900ml",
+   "n": 2
+  },
+  {
+   "name": "kinto-europe.com",
+   "url": "https://kinto-europe.com/collections/pour-over-kettle",
+   "n": 2
+  },
+  {
+   "name": "kitchenaid.com",
+   "url": "https://www.kitchenaid.com/content/dam/business-unit/kitchenaid/en-us/digital-assets/quickstart/kcm1208_kcm1209/kcm1208-use-and-care.pdf",
+   "n": 2
+  },
+  {
+   "name": "lapavoni.com",
+   "url": "https://www.lapavoni.com/en/products/home-machines/professional-lusso",
+   "n": 2
+  },
+  {
+   "name": "melitta.com",
+   "url": "https://shoponline.melitta.com/collections/pour-over%E2%84%A2/pour-over-sets",
+   "n": 2
+  },
+  {
+   "name": "moccamaster.eu",
+   "url": "https://www.moccamaster.eu/pub/media/handleidingen/talen/ENG_Brochure_Moccamaster_-_versie_5.2_-_web.pdf",
+   "n": 2
+  },
+  {
+   "name": "ninjakitchen.com",
+   "url": "https://www.ninjakitchen.com/products/12-cup-water-reservoir-and-lid-zid116KNK200",
+   "n": 2
+  },
+  {
+   "name": "orphanespresso.com",
+   "url": "https://www.orphanespresso.com/assets/images/LIDO%203%20Operation%20Manual%20-%20English%20Version.pdf",
+   "n": 2
+  },
+  {
+   "name": "purehqfilters.com",
+   "url": "https://www.purehqfilters.com/blog/keurig-coffee-makers-with-carafe/",
+   "n": 2
+  },
+  {
+   "name": "ranciliogroup.com",
+   "url": "https://www.ranciliogroup.com/rancilio/silvia/silvia/",
+   "n": 2
+  },
+  {
+   "name": "seattlecoffeegear.com",
+   "url": "https://www.seattlecoffeegear.com/products/flair-kettle",
+   "n": 2
+  },
+  {
+   "name": "thebrewratio.com",
+   "url": "https://thebrewratio.com/wp-content/uploads/2020/12/SOLIS-Barista-Perfetta-Plus-Instruction-Booklet.pdf",
+   "n": 2
+  },
+  {
+   "name": "thecoffeemaven.com",
+   "url": "https://www.thecoffeemaven.com/reviews/cuisinart-dgb-800-grind-and-brew",
+   "n": 2
+  },
+  {
+   "name": "Turin",
+   "url": "https://cdn.shopify.com/s/files/1/0774/3632/2009/files/1_DF54_Grind_Size_US.pdf",
+   "n": 2
+  },
+  {
+   "name": "variabrewing.com",
+   "url": "https://variabrewing.com/products/varia-aura-smart-kettle-0-8l",
+   "n": 2
+  },
+  {
+   "name": "zojirushi.com",
+   "url": "https://store.zojirushi.com/products/ecytc",
+   "n": 2
+  },
+  {
+   "name": "abt.com",
+   "url": "https://www.abt.com/GE-12-Cup-Drip-Coffee-Maker-with-Adjustable-Keep-Warm-Plate-in-Stainless-Steel-G7CDAASSTSS/p/248970.html",
+   "n": 1
+  },
+  {
+   "name": "AeroPress",
+   "url": "https://cdn.shopify.com/s/files/1/0601/8783/6659/files/Manual_Grinder_instructions_English.pdf",
+   "n": 1
+  },
+  {
+   "name": "alternativebrewing.com.au",
+   "url": "https://alternativebrewing.com.au/products/fellow-stagg-pour-over-set",
+   "n": 1
+  },
+  {
+   "name": "arcadiatvandappliance.com",
+   "url": "https://www.arcadiatvandappliance.com/products/GE-Appliances/ge/g7cdaasspss.html",
+   "n": 1
+  },
+  {
+   "name": "ascaso-usa.com",
+   "url": "https://ascaso-usa.com/products/steel-uno-pid-programmable-espresso-machine-w-volumetric-controls-single-thermoblock-120v-black",
+   "n": 1
+  },
+  {
+   "name": "backcountry.com",
+   "url": "https://www.backcountry.com/stanley-classic-vacuum-french-press",
+   "n": 1
+  },
+  {
+   "name": "baristaheaven.com",
+   "url": "https://baristaheaven.com/products/smart-pour-2",
+   "n": 1
+  },
+  {
+   "name": "beanbros.co",
+   "url": "https://beanbros.co/products/cafec-flower-dripper-deep-27-clear",
+   "n": 1
+  },
+  {
+   "name": "beanground.com",
+   "url": "https://www.beanground.com/timemore-kettle-review/",
+   "n": 1
+  },
+  {
+   "name": "behmor.com",
+   "url": "https://behmor.com/docs/Behmor%20Brazen%20Plus%203.0.pdf",
+   "n": 1
+  },
+  {
+   "name": "belco.fr",
+   "url": "https://www.belco.fr/equipements/GOAT_GB_B",
+   "n": 1
+  },
+  {
+   "name": "bettr.coffee",
+   "url": "https://bettr.coffee/products/december-coffee-dripper",
+   "n": 1
+  },
+  {
+   "name": "bosch-home.com",
+   "url": "https://www.bosch-home.com/ne/en/mkt-product/TWK8613P",
+   "n": 1
+  },
+  {
+   "name": "brewerrepair.com",
+   "url": "https://brewerrepair.com/parts/ninja-coffee-maker-water-reservoir/",
+   "n": 1
+  },
+  {
+   "name": "cafelat.com",
+   "url": "https://www.cafelat.com/uploads/1/5/3/6/15367184/robot_user_manual.pdf",
+   "n": 1
+  },
+  {
+   "name": "cafeliegeois.ca",
+   "url": "https://cafeliegeois.ca/products/breville-barista-touch-impress",
+   "n": 1
+  },
+  {
+   "name": "caferatio.com",
+   "url": "https://caferatio.com/grind-settings/timemore-s3/",
+   "n": 1
+  },
+  {
+   "name": "caffeinelab.me",
+   "url": "https://caffeinelab.me/products/coffee-carafe-set-scs",
+   "n": 1
+  },
+  {
+   "name": "capresso.com",
+   "url": "https://www.capresso.com/mt900.html",
+   "n": 1
+  },
+  {
+   "name": "catering-appliance.com",
+   "url": "https://assets.catering-appliance.com/content/product-docs/7e/e1/5kes6403bbm150-specsheet.pdf",
+   "n": 1
+  },
+  {
+   "name": "chefman.com",
+   "url": "https://www.chefman.com/products/0-8l-electric-gooseneck-kettle",
+   "n": 1
+  },
+  {
+   "name": "cleverbrewing.coffee",
+   "url": "https://www.cleverbrewing.coffee/products/clever-dripper",
+   "n": 1
+  },
+  {
+   "name": "clumsygoat.co.uk",
+   "url": "https://clumsygoat.co.uk/products/14g-double-filter-basket-for-la-pavoni-europiccola-espresso-machines",
+   "n": 1
+  },
+  {
+   "name": "coffeebros.com",
+   "url": "https://coffeebros.com/products/rocket-espresso-appartamento-copper-brass-components-58mm-e61-group-head",
+   "n": 1
+  },
+  {
+   "name": "coffeechronicler.com",
+   "url": "https://coffeechronicler.com/review-breville-sage-precision-brewer/",
+   "n": 1
+  },
+  {
+   "name": "coffeefriend.eu",
+   "url": "https://www.coffeefriend.eu/p/filter-coffee-maker-delonghi-icm-16710/",
+   "n": 1
+  },
+  {
+   "name": "coffeemakerusa.com",
+   "url": "https://coffeemakerusa.com/wp-content/uploads/2025/10/Cuisinart-Coffeemaker-P-DCC-1200NAS.pdf",
+   "n": 1
+  },
+  {
+   "name": "coffeeuniversum.com",
+   "url": "https://coffeeuniversum.com/comparisons/ninja-cp301-vs-ninja-cp307/",
+   "n": 1
+  },
+  {
+   "name": "coffeeworld.co.uk",
+   "url": "https://coffeeworld.co.uk/blogs/brewing-guides/how-to-brew-the-perfect-cup-with-your-cafetiere-french-press",
+   "n": 1
+  },
+  {
+   "name": "coffeexplore.com",
+   "url": "https://coffeexplore.com/ninja-hot-and-cold-brewed-system-review/",
+   "n": 1
+  },
+  {
+   "name": "coolblue.be",
+   "url": "https://manuals.coolblue.be/23/wilfa-svart-uniform-wsfbs-100b.pdf",
+   "n": 1
+  },
+  {
+   "name": "crateandbarrel.com",
+   "url": "https://www.crateandbarrel.com/melitta-precision-pour-stainless-steel-electric-kettle/s628197",
+   "n": 1
+  },
+  {
+   "name": "cuisinart.com",
+   "url": "https://www.cuisinart.com/perfectemp-cordless-electric-kettle/CPK-17P1.html",
+   "n": 1
+  },
+  {
+   "name": "device.report",
+   "url": "https://device.report/manual/6389507",
+   "n": 1
+  },
+  {
+   "name": "digitaltrends.com",
+   "url": "https://digitaltrends.com/?review=bonavita-bv1500ts-review",
+   "n": 1
+  },
+  {
+   "name": "dunelm.com",
+   "url": "https://www.dunelm.com/product/la-cafetiere-monaco-3-cup-cafetiere-1000202536",
+   "n": 1
+  },
+  {
+   "name": "ep.de",
+   "url": "https://www.ep.de/p/1293410/look-therm-perfection",
+   "n": 1
+  },
+  {
+   "name": "espressomachinesworld.com",
+   "url": "https://espressomachinesworld.com/product/gaggia-classic-evo-pro/",
+   "n": 1
+  },
+  {
+   "name": "foodthinkers.com",
+   "url": "https://assets-dam.foodthinkers.com/ZKCA55LU/at/mz7brxs7mv8j53m3hcrzk3r7/BES810-instruction-manual.pdf",
+   "n": 1
+  },
+  {
+   "name": "gourmetkava.cz",
+   "url": "https://www.gourmetkava.cz/en/filtrovaci-sady-hario-114pk",
+   "n": 1
+  },
+  {
+   "name": "hughinc.com",
+   "url": "https://hughinc.com/collections/leverpresso-pro/products/leverpresso-pro-pressure-gauge-espresso-maker",
+   "n": 1
+  },
+  {
+   "name": "kaffeemacher.ch",
+   "url": "https://kaffeemacher.ch/en/blogs/kaffeewissen/delonghi-dedica-der-einstieg-in-die-welt-des-hochwertigen-kaffees",
+   "n": 1
+  },
+  {
+   "name": "kakaku.com",
+   "url": "https://kakaku.com/item/J0000029825/spec/",
+   "n": 1
+  },
+  {
+   "name": "kalitaofficial.com",
+   "url": "https://kalitaofficial.com/product/kalita-wave-stainless-steel-kettle-1l/",
+   "n": 1
+  },
+  {
+   "name": "kbean.com.au",
+   "url": "https://www.kbean.com.au/coffee-machines/ascaso-dream-pid-espresso-coffee-machine",
+   "n": 1
+  },
+  {
+   "name": "kinto-usa.com",
+   "url": "https://kinto-usa.com/products/27621",
+   "n": 1
+  },
+  {
+   "name": "kitchenaid.co.uk",
+   "url": "https://www.kitchenaid.co.uk/kettles/859780015460/variable-temperature-kettle-1-5l-artisan-5kek1522-cast-iron-black",
+   "n": 1
+  },
+  {
+   "name": "kitchenaid.ie",
+   "url": "https://www.kitchenaid.ie/kettles/859711582380/variable-temperature-kettle-1-5l-artisan-5kek1522-pebbled-palm",
+   "n": 1
+  },
+  {
+   "name": "kitchenaid.ua",
+   "url": "https://kitchenaid.ua/storage/shop/product/document/959/TCInbvXA4LU1XAWVtD01VWYIcT8kGCYmBwaGNEF6.pdf",
+   "n": 1
+  },
+  {
+   "name": "kitchenkapers.com",
+   "url": "https://www.kitchenkapers.com/collections/bonavita",
+   "n": 1
+  },
+  {
+   "name": "kofio.co",
+   "url": "https://www.kofio.co/coffee-equipment/outin-nano-basket-plus-coffee-machine-attachment/13877",
+   "n": 1
+  },
+  {
+   "name": "kohls.com",
+   "url": "https://www.kohls.com/product/prd-4647563/cuisinart-digital-gooseneck-kettle.jsp",
+   "n": 1
+  },
+  {
+   "name": "krupsusa.com",
+   "url": "https://www.krupsusa.com/BREAKFAST-APPLIANCES/Filter-Coffee-Makers/12-Cup-Savoy-Programmable-Digital-Stainless-Steel-Coffee-Maker-EC314050/p/7211002075?superCategoryCode=coffee-machines",
+   "n": 1
+  },
+  {
+   "name": "kurasu.kyoto",
+   "url": "https://kurasu.kyoto/products/tsukiusagi-enamel-slim-pot-0-7l",
+   "n": 1
+  },
+  {
+   "name": "lecreuset.com",
+   "url": "https://www.lecreuset.com/french-press-white/70712200010171.html",
+   "n": 1
+  },
+  {
+   "name": "lifetimebrandseurope.com",
+   "url": "https://uk.lifetimebrandseurope.com/la-cafetiere-pisa-cafetiere-3-cup-stainless-steel/",
+   "n": 1
+  },
+  {
+   "name": "lowes.com",
+   "url": "https://pdf.lowes.com/useandcareguides/072504078052_use.pdf",
+   "n": 1
+  },
+  {
+   "name": "mahlkoenig.de",
+   "url": "https://downloads.mahlkoenig.de/Service/Mahlkoenig_X54_Allround_Home_Grinder_Original_instruction_manual_EN.pdf",
+   "n": 1
+  },
+  {
+   "name": "manuals.co.uk",
+   "url": "https://www.manuals.co.uk/delonghi/distinta-icmi-211/manual",
+   "n": 1
+  },
+  {
+   "name": "mhw3bomber.com",
+   "url": "https://mhw3bomber.com/products/mhw-3bomber-gooseneck-electric-kettle-pour-over-coffee-kettle",
+   "n": 1
+  },
+  {
+   "name": "newegg.com",
+   "url": "https://www.newegg.com/cuisinart-dcc-3200nas-70-ounces-fully-automatic/p/0TS-01VM-00008",
+   "n": 1
+  },
+  {
+   "name": "nextlevelbrewer.com",
+   "url": "https://nextlevelbrewer.com/shop/nextlevel-pulsar-brewer/",
+   "n": 1
+  },
+  {
+   "name": "Ninja",
+   "url": "https://images.webfronts.com/cache/frfsixiuxlua.pdf",
+   "n": 1
+  },
+  {
+   "name": "notice-facile.com",
+   "url": "https://www.notice-facile.com/en/manual/2170355/cuisinart+dgb-550bk",
+   "n": 1
+  },
+  {
+   "name": "odysseyespresso.com",
+   "url": "https://www.odysseyespresso.com/products/argos-espresso-machine",
+   "n": 1
+  },
+  {
+   "name": "officesupply.com",
+   "url": "https://www.officesupply.com/cleaning-breakroom/breakroom-supplies/breakroom-appliances/coffee-makers/bunn-velocity-brew-coffee-brewer-black-stainless-steel/p30304.html",
+   "n": 1
+  },
+  {
+   "name": "olympia-express.ch",
+   "url": "https://www.olympia-express.ch/resources/OLY_owners-book_cremina-sl_web_2020.pdf",
+   "n": 1
+  },
+  {
+   "name": "option-o.com",
+   "url": "https://www.option-o.com/lagom-mini-2",
+   "n": 1
+  },
+  {
+   "name": "otto.de",
+   "url": "https://www.otto.de/haushalt/kaffeemaschinen/?marke=melitta&s=kaffeemaschinen-mit-thermoskanne",
+   "n": 1
+  },
+  {
+   "name": "pannabrands.com",
+   "url": "https://pannabrands.com/products/hamilton-beach-40899c-electric-1-2-liter-gooseneck-kettle",
+   "n": 1
+  },
+  {
+   "name": "papanicholas.com",
+   "url": "https://www.papanicholas.com/products/bodum-bistro-gooseneck-electric-water-kettle",
+   "n": 1
+  },
+  {
+   "name": "redroostercoffee.com",
+   "url": "https://www.redroostercoffee.com/products/fellow-stagg-ekg-bluetooth-electric-pour-over-kettle",
+   "n": 1
+  },
+  {
+   "name": "rei.com",
+   "url": "https://www.rei.com/product/244835/stanley-boil-and-brew-french-press",
+   "n": 1
+  },
+  {
+   "name": "rhinocoffeegear.com",
+   "url": "https://rhinocoffeegear.com/rhino-hand-grinder-tall.html",
+   "n": 1
+  },
+  {
+   "name": "roastaroma.com",
+   "url": "https://roastaroma.com/gear/meticulous-espresso",
+   "n": 1
+  },
+  {
+   "name": "roastmasters.com",
+   "url": "https://www.roastmasters.com/bvstovetop.html",
+   "n": 1
+  },
+  {
+   "name": "roguewavecoffee.ca",
+   "url": "https://www.roguewavecoffee.ca/products/1-7l-brewista-v-spout-cupping-kettle-110v",
+   "n": 1
+  },
+  {
+   "name": "rok.coffee",
+   "url": "https://rok.coffee/products/naked-portafilter",
+   "n": 1
+  },
+  {
+   "name": "sageappliances.com",
+   "url": "https://www.sageappliances.com/en-gb/product/bke825",
+   "n": 1
+  },
+  {
+   "name": "saturn.de",
+   "url": "https://www.saturn.de/de/product/_melitta-1025-16-look-v-therm-perfection-sw-kaffeemaschine-schwarz-122957778.html",
+   "n": 1
+  },
+  {
+   "name": "sharkninja.com",
+   "url": "https://www.sharkninja.com/ninja-dualbrew-pro-specialty-coffee-system/CFP307.html",
+   "n": 1
+  },
+  {
+   "name": "shotandco.ch",
+   "url": "https://shotandco.ch/en/machines/de-longhi-dedica-ec685/",
+   "n": 1
+  },
+  {
+   "name": "simpletidings.com",
+   "url": "https://simpletidings.com/products/bodum-12-cup-brazil-black-frenc",
+   "n": 1
+  },
+  {
+   "name": "solis.com",
+   "url": "https://global.solis.com/products/solis-scala-zero-static",
+   "n": 1
+  },
+  {
+   "name": "somethingsbrewing.in",
+   "url": "https://somethingsbrewing.in/products/hario-cafe-press-slim-s",
+   "n": 1
+  },
+  {
+   "name": "sourcesupplycompany.com",
+   "url": "https://sourcesupplycompany.com/product/3466/bunn-52700-0000-10-cup-speed-brew-elite-csb2g-coffee-maker-gray-buncsb2g",
+   "n": 1
+  },
+  {
+   "name": "stelton.com",
+   "url": "https://www.stelton.com/products/em77-french-press-1-l-1",
+   "n": 1
+  },
+  {
+   "name": "target.com",
+   "url": "https://www.target.com/p/kitchenaid-1-25-l-electric-kettle-kek1222/-/A-1002951917",
+   "n": 1
+  },
+  {
+   "name": "thebasicbarista.com",
+   "url": "https://thebasicbarista.com/en-us/blogs/article/kettle-buying-guide",
+   "n": 1
+  },
+  {
+   "name": "thebrewtherapy.com",
+   "url": "https://thebrewtherapy.com/products/timemore-fish-smart-electric-pour-over-kettle-600-ml-800-ml",
+   "n": 1
+  },
+  {
+   "name": "thesecura.com",
+   "url": "https://www.thesecura.com/product/secura-french-coffee-press-stainless-steel/",
+   "n": 1
+  },
+  {
+   "name": "turingrinders.com",
+   "url": "https://www.turingrinders.com/products/turin%E2%84%A2-legato%E2%84%A2-v2-espresso-machine",
+   "n": 1
+  },
+  {
+   "name": "ucr.hk",
+   "url": "https://ucr.hk/products/brewista-artisan-600ml-gooseneck-variable-temperature-kettle",
+   "n": 1
+  },
+  {
+   "name": "wabilogic.com",
+   "url": "https://www.wabilogic.com/collections/melitta-coffee-makers/products/melitta-vision-12-cup-luxe-coffee-maker",
+   "n": 1
+  },
+  {
+   "name": "walmart.com",
+   "url": "https://business.walmart.com/ip/Greater-Goods-Electric-Gooseneck-Kettle-Perfect-for-Tea-and-Pour-over-Coffee-1200-Watt-Onyx-Black/1443010635",
+   "n": 1
+  },
+  {
+   "name": "wayfair.com",
+   "url": "https://www.wayfair.com/kitchen-tabletop/pdp/mr-coffee-13-qt-stainless-steel-gooseneck-kettle-ndrq1077.html",
+   "n": 1
+  },
+  {
+   "name": "wb.coffee",
+   "url": "https://www.wb.coffee/shop/ceado-hoop-coffee-brewer-51837",
+   "n": 1
+  },
+  {
+   "name": "winnings.com.au",
+   "url": "https://www.winnings.com.au/public/manuals/KitchenAid-5KCG0702ACA-Burr-Coffee-Grinder-User-Manual.pdf",
+   "n": 1
+  },
+  {
+   "name": "yodobashi.com",
+   "url": "https://www.yodobashi.com/product/100000001000324945/",
+   "n": 1
+  },
+  {
+   "name": "zojirushi.com.hk",
+   "url": "https://www.zojirushi.com.hk/enproductsview.php?oid=2&tid=23&pid=344",
+   "n": 1
+  }
+ ]
+}

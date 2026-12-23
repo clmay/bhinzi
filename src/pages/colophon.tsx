@@ -3,6 +3,7 @@ import { For, type ParentProps } from 'solid-js';
 import facts from '../data/facts.json';
 import packages from '../data/packages.json';
 import silhouettes from '../data/silhouettes.json';
+import sources from '../data/sources.json';
 import { Icon } from '../icons';
 import { plural } from '../model';
 import { Weave } from '../scene';
@@ -49,6 +50,19 @@ const Packages = (props: { list: Package[] }) => (
         <li>
           <Out href={`https://www.npmjs.com/package/${p.name}`}>{p.name}</Out>
           <small>{[p.by, p.licence].filter(Boolean).join(', ')}</small>
+        </li>
+      )}
+    </For>
+  </ul>
+);
+
+const Sites = (props: { list: { name: string; url: string; n: number }[] }) => (
+  <ul class="credits">
+    <For each={props.list}>
+      {(s) => (
+        <li>
+          <Out href={s.url}>{s.name}</Out>
+          <small>{plural(s.n, 'model')}</small>
         </li>
       )}
     </For>
@@ -129,9 +143,20 @@ export const Colophon = () => (
     <section>
       <h3>Equipment</h3>
       <p>
-        Sizes and settings of brewers, grinders, and kettles come from pages published by their makers and sellers. They can change, so if the maker’s
-        instructions say something else, follow those.
+        Suggested grind settings come from the makers’ own charts, and from people who chart many grinders at once, above all{' '}
+        <Out href="https://brewmark.io">BrewMark</Out> and <Out href="https://coffeechronicler.com">The Coffee Chronicler</Out>.
       </p>
+      <Fold label={`${plural(sources.settings.length, 'source')} for grind settings`}>
+        <Sites list={sources.settings} />
+      </Fold>
+      <p>
+        Sizes and ranges of brewers, grinders, and kettles come from makers, sellers, manuals, and reviews, with many of the grinders’ from{' '}
+        <Out href="https://honestcoffeeguide.com">Honest Coffee Guide</Out>.
+      </p>
+      <Fold label={`${plural(sources.sizes.length, 'source')} for sizes and ranges`}>
+        <Sites list={sources.sizes} />
+      </Fold>
+      <p>Figures can change, so if the maker’s instructions say something else, follow those.</p>
       <p>
         Product and company names may be trademarks or registered trademarks of their owners. Bhinzi uses them only to identify the products, and isn’t
         affiliated with, sponsored by, or endorsed by any of those owners.

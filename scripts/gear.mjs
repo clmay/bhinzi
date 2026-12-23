@@ -45,3 +45,34 @@ if (bad.length) {
 write('brewers', brewers);
 write('grinders', grinders);
 write('kettles', kettles);
+
+// ---------- Who to thank ----------
+
+// Shops' and makers' files often sit on somebody else's server: credit whoever put them there.
+const SERVERS = /(^|\.)(shopify\.com|strikinglycdn\.com|salsify\.com|scene7\.com|avbportal\.com|webfronts\.com)$/;
+const SAME = { 'thdstatic.com': 'homedepot.com' };
+/** "assets.breville.com" is Breville's, and "hario.co.uk" is a name of its own. */
+const siteOf = (host) => {
+  const parts = host.split('.');
+  const name = parts.slice(/^(co|com|org|net)$/.test(parts.at(-2)) && parts.at(-1).length === 2 ? -3 : -2).join('.');
+  return SAME[name] ?? name;
+};
+const urls = (x) => JSON.stringify(x ?? '').match(/https?:\/\/[^"\s\\]+/g) ?? [];
+const thank = (rows, from) => {
+  const sites = new Map();
+  for (const r of rows) {
+    for (const url of new Set(urls(from(r)))) {
+      const host = new URL(url).hostname;
+      const name = SERVERS.test(host) ? r.make : siteOf(host);
+      const s = sites.get(name) ?? { name, url, for: new Set() };
+      sites.set(name, { ...s, for: s.for.add(`${r.make} ${r.model}`) });
+    }
+  }
+  return [...sites.values()].map((s) => ({ name: s.name, url: s.url, n: s.for.size })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+};
+const sources = {
+  settings: thank([...read('grinders-start-sources'), ...read('espresso-starts')], (r) => r.sources ?? r.src),
+  sizes: thank([...['brewers', 'drip', 'espresso', 'kettles', 'grinders'].flatMap(read)], (r) => r.src),
+};
+fs.writeFileSync('src/data/sources.json', `${JSON.stringify(sources, null, 1)}\n`);
+console.log('sources', sources.settings.length, sources.sizes.length);
