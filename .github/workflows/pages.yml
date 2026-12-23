@@ -1,21 +1,20 @@
-# Builds the web app and publishes it to the `gh-pages` branch, which GitHub Pages
-# serves at https://www.clm.dev/bhinzi/. Nothing here touches `main`.
-name: Deploy to GitHub Pages
+# Builds this prototype and publishes it at https://www.clm.dev/bhinzi/<branch>/, next to the others.
+name: Publish prototype to GitHub Pages
 
 on:
   push:
-    branches: [prototype-2]
+    branches: ['prototype-*']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,17 +26,5 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
-      - name: Prepare the site
-        run: |
-          touch dist/.nojekyll
-      - name: Publish to gh-pages
-        working-directory: dist
-        run: |
-          # The repository uses SHA-256 object names; a default (SHA-1) repo can't push to it.
-          git init -q -b gh-pages --object-format=sha256
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Deploy ${{ github.sha }}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+          BASE_PATH: /${{ github.event.repository.name }}/${{ github.ref_name }}/
+      - run: .github/pages/publish.sh "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${{ github.ref_name }}"
