@@ -132,13 +132,12 @@ export function LivePage(props: { live: Live }) {
       }
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
       swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
-      // It travels while the water climbs to the ridge: up from behind it, or down.
-      const way = Math.min(1, level / 0.56);
-      const low = rising ? 1 - way : way;
+      // Coming up takes the whole brew, far slower than the water. Going down, it's gone by the time the water reaches the ridge.
+      const low = rising ? 1 - level : Math.min(1, level / 0.56);
       page.style.setProperty('--low', low.toFixed(4));
       if (shine) {
         shine.style.transform = `translateY(${y.toFixed(1)}px)`;
-        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.87 - level) * 8)));
+        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.82 - level) * 8)));
       }
       const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.
