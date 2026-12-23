@@ -1,11 +1,6 @@
 // The patterns from art.ts, as components.
-import { BEAN, CREASE, MOTIFS, WEAVES } from './art';
+import { BEAN, CREASE, MOTIFS, TILES } from './art';
 import { type Hue, HUES } from './model';
-
-const tiles = WEAVES.map(([w, lines, shapes]) => {
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='26' viewBox='0 0 ${w} 26'><path d='${lines}' fill='none' stroke='#000' stroke-width='1.7'/><path d='${shapes}'/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / auto 100% round`;
-});
 
 /** Eleven motifs in an eleven-by-eleven grid, each row starting four further on, so nothing lines up. */
 const cloth = (() => {
@@ -29,7 +24,7 @@ export const Cloth = (props: { class?: string }) => (
 
 /** A woven band. Each bag colour has a pattern of its own. */
 export const Weave = (props: { hue?: Hue; n?: number; class?: string }) => {
-  const tile = () => tiles[props.n ?? Math.max(0, HUES.indexOf(props.hue as Hue))];
+  const tile = () => TILES[props.n ?? Math.max(0, HUES.indexOf(props.hue as Hue))];
   return <span class={['weave', props.class]} style={{ mask: tile(), '-webkit-mask': tile() }} aria-hidden="true" />;
 };
 

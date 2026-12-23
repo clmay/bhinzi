@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Who and what Bhinzi is made with." />
+    <meta name="theme-color" content="#48301f" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-maskable.png" />
+    <title>Colophon · Bhinzi</title>
+    <script>
+      // The app's theme, before first paint. Dark roast unless told otherwise.
+      var t = 'dark';
+      try {
+        t = localStorage.getItem('bhinzi:theme') || t;
+      } catch (e) {}
+      if (t !== 'auto') document.documentElement.dataset.theme = t;
+    </script>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="page colophon">
+      <header class="page-head">
+        <h1>Colophon</h1>
+        <a class="text-btn" id="back" href="../">Back</a>
+      </header>
+      <!-- colophon -->
+    </main>
+    <script>
+      // Back to where they came from, if that was here.
+      document.getElementById('back').onclick = function (e) {
+        if (history.length < 2 || document.referrer.indexOf(location.origin + '/') !== 0) return;
+        e.preventDefault();
+        history.back();
+      };
+    </script>
+  </body>
+</html>

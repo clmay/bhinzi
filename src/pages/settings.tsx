@@ -1,9 +1,9 @@
-import { For, Show, lazy, Loading } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
 import { dayName, grams, lengthOf, OZ, plural, type Rec, timeOfDay, waterOf } from '../model';
-import { COLOPHON, go, openSheet, tab } from '../nav';
+import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
 import { loadSample } from '../sample';
@@ -11,8 +11,6 @@ import { allowTilt, canTilt, tiltWanted } from '../tilt';
 import { GearList } from './gear';
 import { KeepCard } from './keep';
 import { openNewRecipe, openRecipe } from './recipes';
-
-const Colophon = lazy(() => import('./colophon').then((m) => ({ default: m.Colophon })));
 
 export function backUp() {
   const f = exportText();
@@ -82,10 +80,6 @@ function openTrash() {
 }
 
 const per = () => (settings().bagUnit === 'oz' ? OZ : 1);
-
-/** Fetched when someone looks: the list of thanks is long. */
-export const openColophon = () =>
-  openSheet({ title: 'Colophon', address: COLOPHON, view: () => <Loading fallback={<p class="lead">One moment.</p>}><Colophon /></Loading> });
 
 export function SettingsPage() {
   return (
@@ -199,9 +193,9 @@ export function SettingsPage() {
           </button>
         </div>
       </section>
-      <button type="button" class="text-btn center" onClick={openColophon}>
+      <a class="text-btn center" href={`${import.meta.env.BASE_URL}colophon/`}>
         Colophon
-      </button>
+      </a>
     </main>
   );
 }

@@ -38,3 +38,9 @@ export const MOTIFS: Record<string, [string, string]> = {
   hourglass: ['M5 5.500h22M5 26.500h22', 'M7.500 8.500h17L16 15.200zM7.500 23.500h17L16 16.800z'],
   lattice: ['M5 5l22 22M27 5L5 27', 'M16 5.500l2.500 2.500-2.500 2.500L13.500 8zM16 21.500l2.500 2.500-2.500 2.500-2.500-2.500zM8 13.500l2.500 2.500L8 18.500 5.500 16zM24 13.500l2.500 2.500-2.500 2.500-2.500-2.500z'],
 };
+
+/** The weaves as CSS masks. */
+export const TILES = WEAVES.map(([w, lines, shapes]) => {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='26' viewBox='0 0 ${w} 26'><path d='${lines}' fill='none' stroke='#000' stroke-width='1.7'/><path d='${shapes}'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 0 0 / auto 100% round`;
+});

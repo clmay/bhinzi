@@ -1,11 +1,16 @@
 import { defineConfig } from 'vitest/config';
 import solid from '@solidjs/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
+import { colophon } from './src/colophon';
+
+const base = process.env.BASE_PATH || '/';
 
 export default defineConfig({
-  base: process.env.BASE_PATH || '/',
+  base,
+  build: { rollupOptions: { input: ['index.html', 'colophon/index.html'] } },
   plugins: [
     solid(),
+    { name: 'colophon', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<!-- colophon -->', () => colophon(base)) } },
     VitePWA({
       // Asks first: a reload in the middle of a brew would lose its sound.
       registerType: 'prompt',
@@ -15,7 +20,7 @@ export default defineConfig({
         short_name: 'Bhinzi',
         description: 'Brew better coffee, one cup at a time.',
         display: 'standalone',
-        id: process.env.BASE_PATH || '/',
+        id: base,
         categories: ['food', 'lifestyle'],
         theme_color: '#2c1a10',
         background_color: '#2c1a10',

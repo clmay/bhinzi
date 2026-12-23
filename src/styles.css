@@ -157,6 +157,7 @@ nav button[aria-current] svg { color: var(--accent); }
 .page-head .btn { min-height: 44px; border-radius: 16px; padding: 6px 16px 6px 12px; }
 .text-btn { min-height: 44px; padding: 0 6px; margin: 0 -6px; font-weight: 600; color: var(--accent); }
 .text-btn.center { justify-self: center; text-align: center; }
+a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .text-btn.small { font-size: 0.9375rem; margin-block: -12px; }
 .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: var(--soft); }
 .icon-btn:disabled { opacity: 0.3; }
@@ -338,20 +339,10 @@ details[open] summary svg { rotate: 180deg; }
 .keep-main strong, .keep-main small { display: block; }
 .keep-main small { color: var(--soft); }
 .how-part { display: grid; gap: 12px; }
-.how-part h3, .colophon h3 { font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.02em; }
+.how-part h3 { font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.02em; }
 .how b { font-weight: 750; }
 .how-other { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 500; }
 .how-other select { width: auto; }
-.colophon { display: grid; gap: 26px; }
-.colophon-lead { display: grid; gap: 12px; font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; text-wrap: balance; }
-.colophon .weave { height: 15px; opacity: 1; background: linear-gradient(90deg, var(--evening)); }
-.colophon section { display: grid; gap: 8px; }
-.colophon p { text-wrap: pretty; }
-.colophon a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-.colophon details > .credits { margin-top: 0; }
-.credits { list-style: none; margin: 0; padding: 0; }
-.credits li { display: grid; padding: 9px 0; border-top: 1px solid var(--line); font-weight: 600; overflow-wrap: anywhere; }
-.credits small { color: var(--soft); font-weight: 400; }
 .how { display: grid; gap: 12px; padding: 0; list-style: none; counter-reset: how; }
 .how li { counter-increment: how; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; min-height: 34px; }
 .how li::before { content: counter(how); display: grid; place-items: center; height: 34px; border-radius: 12px; background: var(--well); font-weight: 700; }

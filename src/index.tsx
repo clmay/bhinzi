@@ -8,20 +8,17 @@ import { bag } from './next';
 import { sceneFor } from './origin';
 import { loadScene } from './scenes';
 import { startKeep } from './keep';
-import { openColophon } from './pages/settings';
 import { addSample } from './pages/welcome';
 import { wanted } from './sample';
 import './styles.css';
 import { startClock, tintBrowser, toast } from './ui';
 
-const linked = startNav(openColophon);
+startNav();
 startClock();
 startKeep();
 void startDb(openDisk).then(() => {
   // Set up before there was a sample shelf: give them one, once.
   if (recipes().length && !settings().live && wanted()) addSample();
-  // Not over a brew that's under way.
-  if (linked && !settings().live) openColophon();
 });
 const update = registerSW({ immediate: true, onNeedRefresh: () => toast('A new Bhinzi is ready', () => void update(true), 'Update') });
 
