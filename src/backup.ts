@@ -85,7 +85,9 @@ export function clean(r: Raw): Rec | null {
         roaster: str(r.roaster, 200),
         hue: hue(r.hue),
         recipeId: str(r.recipeId, 100),
-        recipe: str(r.recipe, 200),
+        brewerId: okId(r.brewerId) ? r.brewerId : null,
+        method: str(r.method, 200),
+        ...(r.inverted === true ? { inverted: true } : {}),
         at: num(r.at) ?? base.createdAt,
         day: num(r.day),
         params: params(r.params),
@@ -133,7 +135,9 @@ export function clean(r: Raw): Rec | null {
         recipeId: okId(r.recipeId) ? r.recipeId : null,
         grinderId: okId(r.grinderId) ? r.grinderId : null,
         kettleId: okId(r.kettleId) ? r.kettleId : null,
-        lowCups: num(r.lowCups) ?? 3,
+        lowBy: ['never', 'cups', 'weight'].includes(r.lowBy) ? r.lowBy : r.lowCups === 0 ? 'never' : 'cups',
+        lowCups: num(r.lowCups) || 3,
+        lowWeight: num(r.lowWeight),
         welcomed: r.welcomed === true,
         sampled: r.sampled === true,
         tweaks: null,
@@ -150,9 +154,9 @@ export function readBackup(text: string): Rec[] {
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't a Bhinzi backup.");
+    throw new Error("That file isn't a bhinzi backup.");
   }
-  if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a Bhinzi backup.");
+  if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a bhinzi backup.");
   const rows = file.bhinzi === 3 ? file.records : fromPrototype1(file.records);
   // Upgraded rows come later and win over the ones they replace.
   const latest = new Map([...rows, ...upgrade(rows)].filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, isInverted, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
-  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, tagged, waterOf,
+  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
+  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, startOn, suggestion, tagged, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
@@ -273,4 +273,26 @@ test('which way up an AeroPress recipe goes', () => {
 
 test('tags are lower case, each once', () => {
   expect(tagged([' Peach', 'PEACH', 'Brown  Butter', ''])).toEqual(['peach', 'brown butter']);
+});
+
+test('a drip machine heats its own water, and overflows past its tank', () => {
+  const pot = gear({ name: 'Moccamaster', brewing: 'drip', holds: 1250, filters: ['Paper'] });
+  const r = { ...recipe(), ...recipeFor(pot, TECHNIQUES.find((t) => t.brewing === 'drip')!, null) };
+  expect(r).toMatchObject({ dose: 45, temp: null, steps: [{ to: 750 }] });
+  const at = (water: number) => problemsWith({ params: { ...baseParams(r), water }, steps: r.steps, brewer: pot, kettle: gear({ kind: 'kettle', holds: 500 }), left: null });
+  expect(at(1250)).toEqual([]);
+  expect(at(1400)).toMatchObject([{ what: 'brewer', stop: true, fix: { water: 1250 } }]);
+  expect(startOn(encore({ start: { release: 18, pourover: 15 } }), 'drip')).toBe(18);
+});
+
+test('everything poured over coffee by hand starts with a bloom', () => {
+  for (const t of TECHNIQUES.filter((x) => !['espresso', 'drip', 'moka'].includes(x.brewing))) expect(t.steps[0].name, `${t.brewing} ${t.how}`).toBe('Bloom');
+});
+
+test('running low, by cups, by weight, or never', () => {
+  const s = { lowCups: 3, lowWeight: 50 };
+  expect([60, 45].map((left) => isLow({ ...s, lowBy: 'cups' }, left, 15))).toEqual([false, true]);
+  expect([51, 50].map((left) => isLow({ ...s, lowBy: 'weight' }, left, 15))).toEqual([false, true]);
+  expect(isLow({ ...s, lowBy: 'weight', lowWeight: null }, 1, 15)).toBe(false);
+  expect(isLow({ ...s, lowBy: 'never' }, 0, 15)).toBe(false);
 });

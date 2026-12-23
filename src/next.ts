@@ -1,7 +1,7 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping and finishing it.
 import { createMemo, createRoot } from 'solid-js';
 import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor, isInverted } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
@@ -58,9 +58,17 @@ export function tweak(change: Partial<Params>) {
   const kept = old?.grinderId === mill ? { ...(grind === undefined ? {} : { grind }), ...(nudge === undefined ? {} : { nudge }) } : {};
   patchSettings({ tweaks: { key, grinderId: mill, params: { ...rest, ...kept, ...change } } });
 }
+/** A recipe to make this cup again with: the one it came from, or another for the same method. */
+export function recipeFor(c: Cup): Recipe | undefined {
+  const same = recipes().filter((r) => !!c.brewerId && r.brewerId === c.brewerId);
+  return find<Recipe>('recipe', c.recipeId) ?? same.find((r) => isInverted(r) === !!c.inverted) ?? same[0];
+}
+
 /** Set up the numbers of an earlier cup. A setting from another grinder is left behind. */
 export function makeAgain(cup: Cup) {
-  patchSettings({ recipeId: cup.recipeId });
+  const r = recipeFor(cup);
+  if (!r) return;
+  patchSettings({ recipeId: r.id });
   const { grind, nudge, ...rest } = cup.params;
   tweak(cup.grinderId === (grinder()?.id ?? null) ? { ...rest, grind, nudge } : rest);
 }
@@ -98,7 +106,9 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     roaster: b?.roaster ?? '',
     hue: b?.hue ?? PLAIN,
     recipeId: l.recipeId,
-    recipe: r?.name ?? 'Recipe',
+    brewerId: r?.brewerId ?? null,
+    method: find<Gear>('gear', r?.brewerId)?.name ?? '',
+    ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'aeropress' && isInverted(r) ? { inverted: true } : {}),
     at,
     day: b ? ageOn(b.roasted, at) : null,
     params: { ...l.params },
@@ -152,7 +162,7 @@ export function finishBrew(l: Live): string {
   const r = current<Recipe>(l.recipeId);
   cancelChimes();
   askToKeep();
-  put({ ...newCup(b, r, l, l.startAt ?? Date.now()), id: l.cupId, secs: brewSeconds(l, Date.now()) });
+  put({ ...newCup(b, r, l, l.startAt ?? Date.now()), id: l.cupId, secs: l.startAt === null ? null : brewSeconds(l, Date.now()) });
   patchSettings({ live: null, tweaks: null, bagId: usual(b), recipeId: l.recipeId });
   return l.cupId;
 }

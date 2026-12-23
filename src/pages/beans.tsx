@@ -4,10 +4,10 @@ import { type Coffee, coffeeList, searchCoffees } from '../catalog';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
 import {
-  type Bag, type Cup, cupOf, grams, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe,
+  type Bag, type Cup, cupOf, grams, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
-import { bag as chosen, deleteWithUndo, finishBag, makeAgain, params, pickBag } from '../next';
+import { bag as chosen, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
 import { CupNumbers, Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
@@ -57,7 +57,7 @@ function Size(props: { size: number | null; edit: Edit }) {
 }
 
 function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
-  // Coffees Bhinzi knows of, as the name is typed. One tap fills in the rest.
+  // Coffees bhinzi knows of, as the name is typed. One tap fills in the rest.
   const [coffees, setCoffees] = createSignal<Coffee[]>([]);
   onSettled(() => {
     if (props.isNew) void coffeeList().then(setCoffees, () => {});
@@ -327,7 +327,7 @@ function Drunk(props: { bag: Bag }) {
               {(l) => (
                 <li>
                   <span>{day(l.at)}</span>
-                  <span>{l.cup ? (l.cup.tossed ? 'Stopped' : l.cup.recipe) : 'Corrected'}</span>
+                  <span>{l.cup ? (l.cup.tossed ? 'Stopped' : methodOf(l.cup)) : 'Corrected'}</span>
                   <span>{l.cup ? `−${grams(l.cup.params.dose)}` : amount(l.left)}</span>
                 </li>
               )}
@@ -389,7 +389,7 @@ export function correctLeft(id: string) {
 const createBest = (id: string) => () => {
   const bag = find<Bag>('bag', id);
   return cups()
-    .filter((c) => c.rating >= 4 && !c.tossed && cupOf(c, bag) && find('recipe', c.recipeId))
+    .filter((c) => c.rating >= 4 && !c.tossed && cupOf(c, bag) && recipeFor(c))
     .reduce<Cup | undefined>((best, c) => (!best || c.rating > best.rating ? c : best), undefined);
 };
 
@@ -426,7 +426,7 @@ export function BeansPage() {
           <div class="empty">
             <Cloth class="border" />
             <h2>{done().length ? 'The shelf is empty' : 'What are you drinking?'}</h2>
-            <p>Add a bag and Bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
+            <p>Add a bag and bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
             <button type="button" class="btn primary" onClick={() => openNewBag()}>
               <Icon name="plus" size={20} /> Add beans
             </button>

@@ -1,11 +1,12 @@
 // Tags weren't always lower case. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import { type Brewing, tagged } from './model';
+import { type Brewing, isInverted, tagged } from './model';
 
 type Raw = Record<string, any>;
 
 export const brewingOf = (name: string): Brewing => {
   const n = name.toLowerCase();
   if (/aero\s*press/.test(n)) return 'aeropress';
+  if (/moccamaster|mr\.? coffee|(drip|coffee) ?(machine|maker)/.test(n)) return 'drip';
   if (/espresso|portafilter/.test(n)) return 'espresso';
   if (/moka|bialetti|stovetop/.test(n)) return 'moka';
   if (/clever|switch|release/.test(n)) return 'release';
@@ -13,6 +14,16 @@ export const brewingOf = (name: string): Brewing => {
   if (/v60|chemex|kalita|wave|origami|pour|drip|melitta|stagg/.test(n)) return 'pourover';
   return 'other';
 };
+
+/** Ready-made recipes that went straight to the full pour: give them a bloom first. Ones the user rewrote stay as they are. */
+const PLAIN_POUR = /^(Rinse the filter first\. )?Wet all the coffee(\.|, then set the plunger on top to seal\.)$|^Pour it all in, wetting everything\.$/;
+function withBloom(r: Raw): Raw {
+  const [first, second] = Array.isArray(r.steps) ? r.steps : [];
+  if (first?.name !== 'Pour' || second?.name !== 'Steep' || !PLAIN_POUR.test(first.note ?? '') || !(first.to > 0) || !(r.dose > 0)) return r;
+  const to = Math.min(Math.round((r.dose * 3) / 5) * 5, Math.round(first.to / 2));
+  const seal = /plunger/.test(first.note) ? 'Then set the plunger on top to seal.' : 'Slow and steady.';
+  return { ...r, steps: [{ name: 'Bloom', to, secs: 30, note: 'Wet all the coffee, then swirl.', cup: false }, { ...first, note: seal }, ...r.steps.slice(1)] };
+}
 
 /** Returns the records that changed or were made. */
 export function upgrade(rows: Raw[]): Raw[] {
@@ -37,8 +48,21 @@ export function upgrade(rows: Raw[]): Raw[] {
         made.set(key, gear);
         brewerId = gear.id;
       }
-      out.push({ ...rest, brewerId, grinderId: null });
-    } else if (r.type === 'cup' && r.grinderId === undefined) out.push({ ...r, grinderId: null, fine: -1 });
+      out.push(withBloom({ ...rest, brewerId, grinderId: null }));
+    } else if (r.type === 'recipe' && withBloom(r) !== r) out.push(withBloom(r));
+  }
+  // Cups used to name their recipe; now they name the brewer.
+  const latest = new Map([...rows, ...made.values(), ...out].map((r) => [r?.id, r]));
+  for (const c of rows) {
+    if (c?.type !== 'cup' || (c.grinderId !== undefined && c.brewerId !== undefined)) continue;
+    const { recipe, ...rest } = c;
+    const r = latest.get(c.recipeId);
+    const g = latest.get(r?.brewerId);
+    out.push({
+      ...rest,
+      ...(c.grinderId === undefined ? { grinderId: null, fine: -1 } : {}),
+      ...(c.brewerId === undefined ? { brewerId: g?.id ?? null, method: g?.name ?? recipe ?? '', ...(r && isInverted({ name: String(r.name), inverted: r.inverted }) ? { inverted: true } : {}) } : {}),
+    });
   }
   return [...made.values(), ...out];
 }

@@ -3,7 +3,7 @@
 import coffees from './data/coffees.json';
 import type { Coffee } from './catalog';
 import { bags, cups, fresh, gear, patchSettings, put, recipes, settings } from './db';
-import { ageOn, type Bag, baseParams, type Cup, fineOf, type Gear, type Hue, HUES, isoDay, onDial, type Recipe, timeOf } from './model';
+import { ageOn, type Bag, baseParams, type Cup, fineOf, type Gear, type Hue, HUES, isoDay, onDial, type Recipe, startOn, timeOf } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
 
 const DAY = 86_400_000;
@@ -80,14 +80,14 @@ export function loadSample(now = Date.now()) {
       const machine = /espresso/i.test(pick.bag.name) ? ways.find((w) => w.g?.brewing === 'espresso') : undefined;
       const { r, g } = machine ?? ways[roll() < 0.45 ? 0 : Math.floor(roll() * ways.length)];
       const early = day > 9;
-      const start = mill?.start[g?.brewing ?? 'other'];
+      const start = startOn(mill, g?.brewing ?? 'other');
       const params = { ...baseParams(r), grind: mill && start !== undefined ? onDial(mill, start - (early ? 2 * fineOf(mill) : 0)) : null };
       const shot = g?.brewing === 'espresso';
       const aim = timeOf(r.steps);
       pick.used += params.dose;
       pick.dose = params.dose;
       made.push({
-        ...fresh(), createdAt: at, sample: true, type: 'cup', bagId: pick.bag.id, coffee: pick.bag.name, roaster: pick.bag.roaster, hue: pick.bag.hue, recipeId: r.id, recipe: r.name, at,
+        ...fresh(), createdAt: at, sample: true, type: 'cup', bagId: pick.bag.id, coffee: pick.bag.name, roaster: pick.bag.roaster, hue: pick.bag.hue, recipeId: r.id, brewerId: g?.id ?? null, method: g?.name ?? '', at,
         day: ageOn(pick.bag.roasted, at), params, grindWord: r.grindWord, grinderId: mill?.id ?? null, fine: fineOf(mill),
         secs: Math.max(15, Math.round(aim + (roll() - 0.4) * (shot ? 5 : 24))), ...(shot ? { espresso: true, aim } : {}), tossed: day === 8 && hour === 14,
         rating: early ? 2 + Math.round(roll()) : 4 + Math.round(roll() * 0.7), taste: early ? -1 : 0, body: roll() > 0.88 ? -1 : 0, adjust: early, note: roll() > 0.62 ? notes[Math.floor(roll() * notes.length)] : '',

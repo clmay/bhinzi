@@ -1,8 +1,8 @@
 import { beforeEach, expect, test } from 'vitest';
-import { bags, cups, emptyTrash, eraseAll, eraseSample, find, gear, patch, patchSettings, put, remove, settings, undoable } from './db';
-import { bag, cup, recipe } from './fixtures';
+import { bags, cups, current, emptyTrash, eraseAll, eraseSample, find, gear, patch, patchSettings, put, remove, settings, undoable } from './db';
+import { bag, cup, gear as gearOf, recipe } from './fixtures';
 import { loadSample } from './sample';
-import type { Bag, Cup, Recipe } from './model';
+import { type Bag, type Cup, type Gear, startFor } from './model';
 
 beforeEach(eraseAll);
 
@@ -46,19 +46,37 @@ test('clearing sample data spares what is real, restores the old choices, and ca
   expect(bags()).toHaveLength(before);
 });
 
-test('cups follow their beans and recipe, and keep the names once those are gone for good', () => {
+test('cups follow their beans and brewer, and keep the names once those are gone for good', () => {
   const b = bag({ name: 'Test', roasted: '2026-12-01' });
-  const r = recipe();
+  const g = gearOf({ name: 'Old name' });
+  const r = recipe({ brewerId: g.id });
   const c = cup(b, r, new Date('2026-12-10T12:00').getTime());
-  [b, r, c].forEach((x) => put(x));
+  [b, g, r, c].forEach((x) => put(x));
   patch<Bag>(b.id, { name: 'Blarg', roaster: 'New', roasted: '2026-12-05' });
-  patch<Recipe>(r.id, { name: 'Renamed' });
-  const expected = { coffee: 'Blarg', roaster: 'New', day: 5, recipe: 'Renamed', params: c.params };
+  patch<Gear>(g.id, { name: 'New name' });
+  const expected = { coffee: 'Blarg', roaster: 'New', day: 5, method: 'New name', params: c.params };
   expect(cups()[0]).toMatchObject(expected);
   expect(find<Cup>('cup', c.id)).toMatchObject(expected);
   remove(b.id);
+  remove(g.id);
   expect(cups()[0]).toMatchObject(expected);
   emptyTrash();
   expect(bags()).toHaveLength(0);
   expect(cups()[0]).toMatchObject(expected);
+});
+
+test('no cup points at a deleted recipe, and its numbers still help the next recipe for that brewer', () => {
+  const g = gearOf();
+  const r = recipe({ brewerId: g.id });
+  const c = cup(null, r, 5, { params: { dose: 16, water: 210, temp: 88, grind: null, nudge: 1 } });
+  [g, r, c].forEach((x) => put(x));
+  const undo = undoable(() => remove(r.id));
+  expect(cups()[0].recipeId).toBe('');
+  const next = recipe({ brewerId: g.id });
+  expect(startFor(null, next, cups(), 10).params).toMatchObject({ dose: 16, water: 210 });
+  undo();
+  expect(cups()[0].recipeId).toBe(r.id);
+  remove(r.id);
+  emptyTrash();
+  expect(current<Cup>(c.id)?.recipeId).toBe('');
 });

@@ -11,9 +11,11 @@ export interface Base {
 }
 
 export type GearKind = 'brewer' | 'grinder' | 'kettle';
-export const BREWS = ['pourover', 'aeropress', 'espresso', 'french', 'release', 'moka', 'other'] as const;
+export const BREWS = ['pourover', 'drip', 'espresso', 'aeropress', 'french', 'release', 'moka', 'other'] as const;
 /** How a brewer works, which decides its recipes and how strictly its size counts. */
 export type Brewing = (typeof BREWS)[number];
+/** Machines that heat their own water, so no kettle comes into it. */
+export const heatsItself = (b: Brewing | undefined) => b === 'espresso' || b === 'drip';
 
 /** A brewer, grinder or kettle the user owns. Filled in from the catalogue, or by hand. */
 export interface Gear extends Base {
@@ -108,8 +110,12 @@ export interface Cup extends Base {
   coffee: string;
   roaster: string;
   hue: Hue;
+  /** How it was brewed: the brewer, by its name today, and which way up. */
+  brewerId: string | null;
+  method: string;
+  inverted?: boolean;
+  /** Never shown: which recipe's next cup starts from this one. '' once that recipe is deleted. */
   recipeId: string;
-  recipe: string;
   at: number;
   /** Days since roast when brewed. */
   day: number | null;
@@ -143,8 +149,11 @@ export interface Settings extends Base {
   recipeId: string | null;
   grinderId: string | null;
   kettleId: string | null;
-  /** Warn when this many cups or fewer are left in a bag; 0 = never. */
+  /** Say when a bag is running low: never, at so many cups, or at so much coffee. */
+  lowBy: 'never' | 'cups' | 'weight';
   lowCups: number;
+  /** Grams; null until they've said how much. */
+  lowWeight: number | null;
   /** Numbers changed for the next cup but not brewed yet. */
   tweaks: { key: string; params: Partial<Params>; grinderId?: string | null } | null;
   /** Setup is over, even if every recipe is deleted later. */
@@ -223,6 +232,13 @@ export const leftIn = (bag: Bag, cups: Cup[]): number | null =>
 /** Whole cups left; the hair floating point can lose doesn't cost one. */
 export const cupsLeft = (left: number, dose: number) => (dose > 0 ? Math.floor(left / dose + 1e-6) : 0);
 
+/** Is this little enough to mention? */
+export function isLow(s: Pick<Settings, 'lowBy' | 'lowCups' | 'lowWeight'>, left: number, dose: number): boolean {
+  if (s.lowBy === 'cups') return cupsLeft(left, dose) <= s.lowCups;
+  // Two bags and one unit conversion apart, a hair shouldn't decide it.
+  return s.lowBy === 'weight' && s.lowWeight !== null && left <= s.lowWeight + 0.05;
+}
+
 /** How fast a bag is going: grams a day over its last three weeks of use, and the day it runs out at that rate. */
 export function paceOf(bag: Bag, cups: Cup[], now: number): { perDay: number; out: number } | null {
   const left = leftIn(bag, cups);
@@ -256,6 +272,9 @@ export function fineOf(g: Gear | null | undefined): number {
   const clicks = g.min !== null && g.max !== null ? (g.max - g.min) / g.step : 40;
   return tidy(g.step * Math.max(1, Math.round(clicks / 45))) * (g.finer === 'low' ? -1 : 1);
 }
+
+/** Where a grinder's chart would begin. Drip machines take what a flat, slow filter does. */
+export const startOn = (g: Gear | null | undefined, b: Brewing) => g?.start[b] ?? (b === 'drip' ? (g?.start.release ?? g?.start.pourover) : undefined);
 
 /** The nearest setting the dial really has. */
 export function onDial(g: Gear | null | undefined, n: number): number {
@@ -317,7 +336,7 @@ export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear |
       fix: fit(brewer.holds),
     });
   }
-  if (kettle?.holds && water > kettle.holds) {
+  if (kettle?.holds && !heatsItself(brewer?.brewing) && water > kettle.holds) {
     out.push({ what: 'kettle', stop: false, text: `${kettle.name} holds ${grams(kettle.holds)}, and this pours ${grams(water)}. You’d have to refill it.`, fix: fit(kettle.holds) });
   }
   return out;
@@ -334,6 +353,12 @@ export function fixFor(list: Problem[]): Problem['fix'] {
 export const waterOf = (steps: Step[]) => steps.reduce((n, s) => Math.max(n, s.to ?? 0), 0);
 
 export const isInverted = (r: Pick<Recipe, 'name' | 'inverted'>) => r.inverted ?? /invert/i.test(r.name);
+
+export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${c.method}${c.inverted ? ', inverted' : ''}` : '');
+
+/** Cups that say where this recipe's numbers stand: its own, and those by the same method whose recipe is gone. */
+export const informs = (c: Cup, r: Recipe) =>
+  c.recipeId ? c.recipeId === r.id : !!c.brewerId && c.brewerId === r.brewerId && !!c.inverted === isInverted(r);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
@@ -417,12 +442,12 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   /** Where this grinder would start, never having made this coffee. */
   const usual = () =>
     (recipe.grinderId === mill ? recipe.grind : null) ??
-    cups.find((c) => !c.tossed && c.recipeId === recipe.id && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
-    grinder?.start[brewing] ??
+    cups.find((c) => !c.tossed && informs(c, recipe) && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
+    startOn(grinder, brewing) ??
     null;
   const settled = (p: Params): Params => (p.grind === null && !p.nudge ? { ...p, grind: usual() } : p);
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
-  const mine = cups.filter((c) => !c.tossed && c.recipeId === recipe.id).sort((a, b) => b.at - a.at);
+  const mine = cups.filter((c) => !c.tossed && informs(c, recipe)).sort((a, b) => b.at - a.at);
   const known: { phase: Phase | null; at: number; params: Params; cup?: Cup }[] = [
     ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: dial(nextParams(cup), cup.grinderId), cup })),
     ...recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).map((s) => ({ ...s, params: dial(s.params, recipe.grinderId) })),
@@ -458,6 +483,10 @@ export interface Live {
   recipeId: string;
   params: Params;
   steps: Step[];
+  /** Everything is laid out; until then the prep list shows. */
+  ready?: boolean;
+  /** What has been ticked off that list. */
+  got?: string[];
   /** When the clock was started; null while getting ready. */
   startAt: number | null;
   /** Actual lengths of steps that were cut short, extended, or ended by hand. */

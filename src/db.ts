@@ -36,7 +36,9 @@ const DEFAULTS: Settings = {
   recipeId: null,
   grinderId: null,
   kettleId: null,
+  lowBy: 'cups',
   lowCups: 3,
+  lowWeight: null,
   before: null,
   tweaks: null,
   live: null,
@@ -87,7 +89,7 @@ function merge(to: any, from: any) {
 
 function show(id: string) {
   const r = raw.get(id);
-  if (!r || r.type === 'cup' || r.type === 'bag' || r.type === 'recipe') {
+  if (!r || r.type === 'cup' || r.type === 'bag' || r.type === 'recipe' || r.type === 'gear') {
     cupList = null;
     setCupTick((n) => n + 1);
   }
@@ -116,30 +118,33 @@ const list = <T extends Rec>(type: T['type']) =>
 
 export const settings = (): Settings => {
   const s = state.recs.settings as Settings | undefined;
-  return s ? { ...DEFAULTS, ...s } : localDefaults();
+  if (!s) return localDefaults();
+  // "Never" used to be kept as 0 cups.
+  return { ...DEFAULTS, ...s, ...(s.lowBy === undefined && s.lowCups === 0 ? { lowBy: 'never', lowCups: 3 } : {}) };
 };
 export const bags = () => list<Bag>('bag').sort((a, b) => b.createdAt - a.createdAt);
 export const recipes = () => list<Recipe>('recipe').sort((a, b) => a.createdAt - b.createdAt);
 /**
- * A cup as it reads today: its beans and recipe are looked up, so a corrected name, roaster or roast date shows
+ * A cup as it reads today: its beans and brewer are looked up, so a corrected name, roaster or roast date shows
  * everywhere at once. What was brewed stays as recorded, and so do the names once the beans are gone for good.
  */
 function upToDate(c: Cup): Cup {
   const b = raw.get(c.bagId ?? '');
-  const r = raw.get(c.recipeId);
+  const g = raw.get(c.brewerId ?? '');
   return {
     ...c,
     ...(b?.type === 'bag' ? { coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, c.at) } : {}),
-    ...(r?.type === 'recipe' ? { recipe: r.name } : {}),
+    ...(g?.type === 'gear' ? { method: g.name } : {}),
+    ...(raw.get(c.recipeId)?.deletedAt === null ? {} : { recipeId: '' }),
   };
 }
 
-/** Before beans or a recipe go for good, their cups note down what they were called. */
+/** Before beans or a brewer go for good, their cups note down what they were called. */
 function noteDown(id: string) {
   const type = raw.get(id)?.type;
-  if (type !== 'bag' && type !== 'recipe') return;
+  if (type !== 'bag' && type !== 'recipe' && type !== 'gear') return;
   for (const c of [...raw.values()]) {
-    if (c.type !== 'cup' || (c.bagId !== id && c.recipeId !== id)) continue;
+    if (c.type !== 'cup' || (c.bagId !== id && c.recipeId !== id && c.brewerId !== id)) continue;
     const now = upToDate(c);
     if (JSON.stringify(now) !== JSON.stringify(c)) put(now, false);
   }
@@ -246,7 +251,7 @@ export function emptyTrash() {
 export function eraseSample() {
   const all = [...raw.values()];
   // Gear that something real relies on has become real itself.
-  const needed = new Set(all.flatMap((r) => (r.sample ? [] : r.type === 'recipe' ? [r.brewerId, r.grinderId] : r.type === 'cup' ? [r.grinderId] : [])));
+  const needed = new Set(all.flatMap((r) => (r.sample ? [] : r.type === 'recipe' ? [r.brewerId, r.grinderId] : r.type === 'cup' ? [r.grinderId, r.brewerId] : [])));
   for (const r of all) {
     if (!r.sample) continue;
     if (r.type === 'gear' && needed.has(r.id)) put({ ...r, sample: undefined });

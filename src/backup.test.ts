@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { clean, exportText, fromPrototype1, readBackup, restoreBackup } from './backup';
 import { cups, current, eraseAll, patch, put, remove } from './db';
 import { bag, cup, noon, recipe } from './fixtures';
+import { upgrade } from './upgrade';
 import { type Bag, type Recipe, startFor } from './model';
 
 beforeEach(eraseAll);
@@ -23,7 +24,7 @@ test('a backup comes back whole, and never replaces something newer', () => {
 });
 
 test('damaged files are refused or repaired, never stored as they are', () => {
-  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":9,"records":[]}']) expect(() => readBackup(text)).toThrow("isn't a Bhinzi backup");
+  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":9,"records":[]}']) expect(() => readBackup(text)).toThrow("isn't a bhinzi backup");
   expect(clean({ id: '__proto__', type: 'bag' })).toBeNull();
   expect(clean({ id: 'x', type: 'recipe', steps: [] })).toBeNull();
   expect(clean({ id: 'x', type: 'cup', params: null, rating: 99, taste: 7 })).toMatchObject({ rating: 5, taste: null, params: { dose: 15 } });
@@ -91,4 +92,26 @@ test('prototype 2 backups gain gear, and their settings stay usable', () => {
   const r = all.find((x) => x.id === 'r1') as Recipe;
   expect(all.find((x) => x.id === r.brewerId)).toMatchObject({ type: 'gear', brewing: 'aeropress', holds: 230 });
   expect(all.find((x) => x.id === 'c1')).toMatchObject({ grinderId: null, fine: -1 });
+});
+
+test('ready-made recipes without a bloom gain one, once; rewritten ones are left alone', () => {
+  const t = { createdAt: 5, updatedAt: 6, deletedAt: null, type: 'recipe', brewerId: null, dose: 14 };
+  const pour = { name: 'Pour', to: 200, secs: 20, note: 'Wet all the coffee, then set the plunger on top to seal.', cup: false };
+  const steep = { name: 'Steep', to: null, secs: 90, note: '', cup: false };
+  const old = { ...t, id: 'a', steps: [pour, steep] };
+  const [now] = upgrade([old, { ...t, id: 'b', steps: [{ ...pour, note: 'My way' }, steep] }]);
+  expect(now.steps.map((s: { name: string; to: number }) => [s.name, s.to])).toEqual([['Bloom', 40], ['Pour', 200], ['Steep', null]]);
+  expect(upgrade([now])).toEqual([]);
+});
+
+test('cups that named a recipe name its brewer instead', () => {
+  const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
+  const g = { ...t, id: 'g', type: 'gear', kind: 'brewer', name: 'AeroPress' };
+  const r = { ...t, id: 'r', type: 'recipe', name: 'Morning', brewerId: 'g', inverted: true, steps: [] };
+  const c = { ...t, id: 'c', type: 'cup', recipeId: 'r', recipe: 'Morning', grinderId: null, fine: -1 };
+  const [now] = upgrade([g, r, c]);
+  expect(now).toMatchObject({ brewerId: 'g', method: 'AeroPress', inverted: true });
+  expect(now).not.toHaveProperty('recipe');
+  expect(upgrade([g, r, now])).toEqual([]);
+  expect(upgrade([{ ...c, recipeId: 'gone' }])[0]).toMatchObject({ brewerId: null, method: 'Morning' });
 });

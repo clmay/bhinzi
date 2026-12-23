@@ -1,12 +1,12 @@
 // Every cup, and the one sheet that rates, notes and corrects it.
 import { createMemo, For, Show } from 'solid-js';
-import { bagOf, bags, cups, current, find, patch, recipes, settings } from '../db';
+import { bagOf, bags, cups, current, find, gear, patch, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, onDial, parseClock, PLAIN, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, methodOf, onDial, parseClock, PLAIN, plural, ratio, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
-import { deleteWithUndo, makeAgain, pickBag } from '../next';
+import { deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
 import { CupNumbers, Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
 import { editing, openBag } from './beans';
@@ -18,6 +18,10 @@ const about = (c: Cup) => {
   const b = bagOf(c);
   return [c.roaster, b?.notes.join(', '), b?.process.toLowerCase(), b?.roast && `${b.roast} roast`].filter(Boolean).join(' · ');
 };
+
+/** Every brewer, and an AeroPress both ways up. */
+const methods = () =>
+  gear('brewer').flatMap((g) => [{ value: g.id, label: g.name }, ...(g.brewing === 'aeropress' ? [{ value: `${g.id}|inverted`, label: `${g.name}, inverted` }] : [])]);
 
 /** `justMade`: opened to be rated, so the rest stays out of the way. */
 export function openCup(id: string, justMade = false, then?: () => void) {
@@ -64,7 +68,9 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                 <span>{about(c())}</span>
               </Show>
               <span class="facts">
-                <span>{c().recipe}</span>
+                <Show when={methodOf(c())}>
+                  <span>{methodOf(c())}</span>
+                </Show>
                 <span>{dayName(c().at, now())}, {timeOfDay(c().at)}</span>
                 <Show when={c().day !== null}>
                   <span>Day {c().day}</span>
@@ -116,13 +122,23 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                       />
                     )}
                   </Field>
-                  <Field label="Recipe">
+                  <Field label="Method">
                     {(fid) => (
-                      <select id={fid} value={c().recipeId} onChange={(e) => { const r = current<Recipe>(e.currentTarget.value); if (r) edit({ recipeId: r.id, recipe: r.name, grindWord: r.grindWord }); }}>
-                        <Show when={!find<Recipe>('recipe', c().recipeId)}>
-                          <option value={c().recipeId}>{c().recipe}</option>
+                      <select
+                        id={fid}
+                        value={`${c().brewerId ?? ''}${c().inverted ? '|inverted' : ''}`}
+                        onChange={(e) => {
+                          const [brewerId, way] = e.currentTarget.value.split('|');
+                          const g = current<Gear>(brewerId);
+                          const shot = g?.brewing === 'espresso';
+                          edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: way ? true : undefined, recipeId: '', espresso: shot || undefined, aim: shot ? 28 : undefined });
+                        }}
+                      >
+                        <option value="">Not set</option>
+                        <Show when={c().brewerId && !find<Gear>('gear', c().brewerId)}>
+                          <option value={`${c().brewerId}${c().inverted ? '|inverted' : ''}`}>{methodOf(c())}</option>
                         </Show>
-                        <For each={recipes()}>{(r) => <option value={r.id}>{r.name}</option>}</For>
+                        <For each={methods()}>{(x) => <option value={x.value}>{x.label}</option>}</For>
                       </select>
                     )}
                   </Field>
@@ -172,7 +188,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                     <Icon name="bag" size={20} /> See the beans
                   </button>
                 </Show>
-                <Show when={!c().tossed && find<Recipe>('recipe', c().recipeId)}>
+                <Show when={!c().tossed && recipeFor(c())}>
                   <button type="button" class="btn" onClick={() => {
                     const cup = current<Cup>(id)!;
                     const b = current<Bag>(cup.bagId ?? '');
@@ -252,7 +268,7 @@ export function JournalPage() {
                         <Show when={c.roaster || bagOf(c)?.notes.length}>
                           <small>{[c.roaster, bagOf(c)?.notes.join(', ')].filter(Boolean).join(' · ')}</small>
                         </Show>
-                        <small>{[timeOfDay(c.at), c.recipe, c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
+                        <small>{[timeOfDay(c.at), methodOf(c), c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
                       </span>
                     </button>
                   )}
