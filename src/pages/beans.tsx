@@ -5,7 +5,8 @@ import { Icon } from '../icons';
 import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, nextHue, OZ, usedFrom, weight } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, params, pickBag, tweak } from '../next';
-import { Choice, Field, NumberInput, now, Stars, TextField, toast, Words } from '../ui';
+import { Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
+import { Savanna, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
 
 /** Every answer given before, most recent first, each once. */
@@ -204,7 +205,7 @@ export function openBag(id: string) {
                       <span>{degrees(c().params.temp, settings().temp)}</span>
                     </span>
                   </span>
-                  <Stars value={c().rating} />
+                  <Beans value={c().rating} />
                 </button>
               )}
             </Show>
@@ -280,7 +281,7 @@ export function BeansPage() {
   return (
     <main class="page">
       <header class="page-head">
-        <h1>Beans</h1>
+        <Title text="Beans" weave={1} />
         <Show when={bags().length}>
           <button type="button" class="btn primary" onClick={() => openNewBag()}>
             <Icon name="plus" size={20} /> Add
@@ -291,7 +292,7 @@ export function BeansPage() {
         when={open().length}
         fallback={
           <div class="empty">
-            <div class="courses" aria-hidden="true" />
+            <Savanna />
             <h2>{done().length ? 'The shelf is empty' : 'What are you drinking?'}</h2>
             <p>Add a bag and Bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
             <button type="button" class="btn primary" onClick={() => openNewBag()}>
@@ -309,7 +310,7 @@ export function BeansPage() {
                 <Show when={b.notes.length}>
                   <span class="notes">{b.notes.join(', ')}</span>
                 </Show>
-                <span class="courses" aria-hidden="true" />
+                <Weave hue={b.hue} />
                 <BagFacts bag={b} dose={params()?.dose} />
                 <Show when={b.size !== null}>
                   <Meter bag={b} />
@@ -328,7 +329,7 @@ export function BeansPage() {
             <For each={done()}>
               {(b) => (
                 <button type="button" class="row" onClick={() => openBag(b.id)}>
-                  <span class="swatch" data-hue={b.hue} />
+                  <Swatch hue={b.hue} />
                   <span class="row-text">
                     <strong>{b.name}</strong>
                     <small>{b.roaster}</small>

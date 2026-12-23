@@ -3,14 +3,16 @@ import { createMemo, For, Show } from 'solid-js';
 import { bags, cups, patchSettings, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, grindText, inBrewer, leftIn, phaseOf, plural,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, grindText, inBrewer, leftIn, phaseOf, PLAIN, plural,
   ratio, resize, scaleSteps, stepName, suggestion, timeOf, toC, toF, waterOf,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { bag, logCup, openBags, params, pickBag, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
-import { NumberInput, now, Stars, toast, Wordmark } from '../ui';
+import { NumberInput, Beans, now, toast, Wordmark } from '../ui';
+import { Savanna, Swatch, Weave } from '../scene';
 import { openNewBag } from './beans';
 import { openCup } from './journal';
+import { KeepCard } from './keep';
 import { addRecipe, openNewRecipe, openRecipe, Presets } from './recipes';
 
 /** "Day 9 · Peak · 14 cups left" */
@@ -40,7 +42,7 @@ function pickBeans() {
         <For each={openBags()}>
           {(b) => (
             <button type="button" class={['pick', { on: bag()?.id === b.id }]} onClick={() => { pickBag(b); closeSheet(); }}>
-              <span class="swatch" data-hue={b.hue} />
+              <Swatch hue={b.hue} />
               <span class="pick-text">
                 <strong>{b.name}</strong>
                 <BagFacts bag={b} dose={params()?.dose} />
@@ -254,6 +256,7 @@ export function BrewPage() {
   });
   return (
     <main class="page brew-page">
+      <Savanna class="horizon" />
       <header class="page-head">
         <h1>
           <Wordmark />
@@ -266,7 +269,7 @@ export function BrewPage() {
             <Presets icon="right" pick={(r) => patchSettings({ recipeId: addRecipe(r) })} />
           </div>
         }>
-        <section class="card hero" data-hue={bag()?.hue ?? 'fern'} aria-label="Your next cup">
+        <section class="card hero" data-hue={bag()?.hue ?? PLAIN} aria-label="Your next cup">
           <div class="hero-top">
             <p class="roaster">{bag()?.roaster || 'Your next cup'}</p>
             <button type="button" class="pill" onClick={() => (openBags().length ? pickBeans() : openNewBag((b) => pickBag(b)))}>
@@ -278,7 +281,7 @@ export function BrewPage() {
             <h2 class={{ long: (bag()?.name.length ?? 0) > 24 }}>{bag()?.name ?? (bags().length ? 'Something else' : 'Any coffee')}</h2>
             <Show when={bag()}>{(b) => <BagFacts bag={b()} dose={p().dose} />}</Show>
           </div>
-          <div class="courses" aria-hidden="true" />
+          <Weave hue={bag()?.hue ?? PLAIN} />
           <button type="button" class="method" onClick={pickRecipe}>
             <span>
               <strong>{recipe()!.name}</strong>
@@ -301,6 +304,7 @@ export function BrewPage() {
         </section>
 
         <aside class="beside">
+          <KeepCard />
           <Show when={unrated()}>
             {(c) => (
               <button type="button" class="card nudge" onClick={() => openCup(c().id, true)}>
@@ -308,7 +312,7 @@ export function BrewPage() {
                   <strong>How was the last one?</strong>
                   <small>Two taps, and the next is better.</small>
                 </span>
-                <Stars value={0} size={16} />
+                <Beans value={0} size={16} />
               </button>
             )}
           </Show>

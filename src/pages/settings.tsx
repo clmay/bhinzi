@@ -1,12 +1,19 @@
-import { createSignal, For, Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, patchSettings, recipes, restore, settings, trash } from '../db';
 import { Icon } from '../icons';
 import { clock, dayName, grams, plural, type Rec, timeOf, timeOfDay, waterOf } from '../model';
 import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
-import { ask, Choice, now, setTheme, theme, toast } from '../ui';
+import { ask, Choice, now, setTheme, theme, Title, toast } from '../ui';
+import { KeepCard } from './keep';
 import { openNewRecipe, openRecipe } from './recipes';
+
+export function backUp() {
+  const f = exportText();
+  saveFile(f.name, f.text);
+  toast(`Saved as ${f.name}`);
+}
 
 export function RestoreButton(props: { label: string; class?: string }) {
   let input!: HTMLInputElement;
@@ -70,11 +77,10 @@ function openTrash() {
 }
 
 export function SettingsPage() {
-  const [saving, setSaving] = createSignal(false);
   return (
     <main class="page narrow">
       <header class="page-head">
-        <h1>Settings</h1>
+        <Title text="Settings" weave={5} />
       </header>
 
       <section>
@@ -102,7 +108,7 @@ export function SettingsPage() {
       </section>
 
       <section class="stack">
-        <Choice label="Look" options={[{ value: 'auto', label: 'Match device' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} value={theme()} onChange={setTheme} />
+        <Choice label="Look" options={[{ value: 'dark', label: 'Dark roast' }, { value: 'light', label: 'Latte' }, { value: 'auto', label: 'Automatic' }]} value={theme()} onChange={setTheme} />
         <Choice label="Temperature" options={[{ value: 'C', label: 'Celsius' }, { value: 'F', label: 'Fahrenheit' }]} value={settings().temp} onChange={(temp) => patchSettings({ temp })} />
         <label class="check wide">
           Chime at each step
@@ -114,23 +120,13 @@ export function SettingsPage() {
         <div class="section-head">
           <h2>Your data</h2>
         </div>
+        <KeepCard always />
         <p class="lead">Everything stays on this device. Back it up now and then.</p>
         <div class="actions">
           <button
             type="button"
             class="btn"
-            disabled={saving()}
-            onClick={async () => {
-              setSaving(true);
-              try {
-                const f = exportText();
-                if (await saveFile(f.name, f.text)) toast('Backup saved');
-              } catch (e) {
-                console.error(e);
-                toast("The backup couldn't be saved");
-              }
-              setSaving(false);
-            }}
+            onClick={backUp}
           >
             Back up
           </button>

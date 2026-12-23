@@ -2,10 +2,11 @@
 import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js';
 import { cups, current, find, patch, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
-import { type Bag, clock, comingChanges, cupsLeft, grams, leftIn, type Live, momentAt, type Step, stepLength, stepName } from '../model';
+import { type Bag, clock, comingChanges, cupsLeft, grams, leftIn, type Live, momentAt, PLAIN, type Step, stepLength, stepName } from '../model';
 import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBrew } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
+import { Savanna, SavannaTall } from '../scene';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
@@ -20,7 +21,7 @@ export function LivePage(props: { live: Live }) {
   const next = () => props.live.steps[index() + 1] as Step | undefined;
   const leadIn = createMemo(() => m().t < 0);
   const last = () => index() === props.live.steps.length - 1;
-  const hue = () => find<Bag>('bag', props.live.bagId)?.hue ?? 'fern';
+  const hue = () => find<Bag>('bag', props.live.bagId)?.hue ?? PLAIN;
 
   let fill!: HTMLDivElement;
   let swell!: HTMLDivElement;
@@ -240,6 +241,8 @@ export function LivePage(props: { live: Live }) {
       <Face />
       {/* Paint only: taps and focus belong to the first face. */}
       <div class="live-fill" ref={(el) => (fill = el)} aria-hidden="true" inert>
+        <SavannaTall />
+        <Savanna class="ink" whole />
         <Face over />
       </div>
       <p class="sr-only" role="status">

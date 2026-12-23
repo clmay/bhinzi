@@ -3,12 +3,13 @@ import { createMemo, For, Show } from 'solid-js';
 import { bags, cups, current, find, patch, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, grams, grindText, isoDay, parseClock, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, grams, grindText, isoDay, parseClock, PLAIN, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, pickBag, tweak } from '../next';
 import { patchSettings } from '../db';
-import { Choice, Field, NumberInput, now, Rate, Stars } from '../ui';
+import { Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
+import { Savanna, Swatch } from '../scene';
 import { editing } from './beans';
 
 const title = (c: Cup) => c.coffee || 'Coffee';
@@ -140,7 +141,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                         value={c().bagId ?? ''}
                         onChange={(e) => {
                           const b = current<Bag>(e.currentTarget.value);
-                          edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, c().at) } : { bagId: null, coffee: '', roaster: '', hue: 'fern', day: null });
+                          edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, c().at) } : { bagId: null, coffee: '', roaster: '', hue: PLAIN, day: null });
                         }}
                       >
                         <option value="">None</option>
@@ -195,13 +196,13 @@ export function JournalPage() {
   return (
     <main class="page">
       <header class="page-head">
-        <h1>Journal</h1>
+        <Title text="Journal" weave={2} />
       </header>
       <Show
         when={cups().length}
         fallback={
           <div class="empty">
-            <div class="courses" aria-hidden="true" />
+            <Savanna />
             <h2>No cups yet</h2>
             <p>Each brew lands here by itself, with everything needed to make it again.</p>
             <button type="button" class="btn primary" onClick={() => go('brew')}>
@@ -211,8 +212,8 @@ export function JournalPage() {
         }
       >
         <p class="lead">
-          {plural(recent().length, 'cup')} in the last 30 days
-          <Show when={rated().length > 2}>, {(rated().reduce((n, c) => n + c.rating, 0) / rated().length).toFixed(1)} stars on average</Show>
+          {plural(recent().length, 'cup')} in 30 days
+          <Show when={rated().length > 2}>, averaging {(rated().reduce((n, c) => n + c.rating, 0) / rated().length).toFixed(1)} out of 5</Show>
         </p>
         <For each={days()}>
           {(d) => (
@@ -224,7 +225,7 @@ export function JournalPage() {
                 <For each={d.cups}>
                   {(c) => (
                     <button type="button" class="row" onClick={() => openCup(c.id)}>
-                      <span class="swatch" data-hue={c.hue} />
+                      <Swatch hue={c.hue} />
                       <span class="row-text">
                         <strong>{title(c)}</strong>
                         <small>
@@ -233,7 +234,7 @@ export function JournalPage() {
                       </span>
                       <Show when={!c.tossed} fallback={<small>Thrown out</small>}>
                         <Show when={c.rating} fallback={<small class="rate-me">Rate</small>}>
-                          <Stars value={c.rating} />
+                          <Beans value={c.rating} />
                         </Show>
                       </Show>
                     </button>
