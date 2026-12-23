@@ -3,7 +3,6 @@ import { For, type ParentProps } from 'solid-js';
 import facts from '../data/facts.json';
 import packages from '../data/packages.json';
 import silhouettes from '../data/silhouettes.json';
-import coffees from '../data/coffees.json';
 import { Icon } from '../icons';
 import { plural } from '../model';
 import { Weave } from '../scene';
@@ -32,7 +31,6 @@ const artists = Object.entries(
 
 const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 const readings = [...new Map(facts.map((f) => [site(f.src), new URL(f.src).origin])).entries()].sort(([a], [b]) => a.localeCompare(b));
-const roasters = [...new Set(coffees.map((c) => c.roaster))];
 
 /** A long list, folded away until it's wanted. */
 const Fold = (props: ParentProps<{ label: string }>) => (
@@ -129,11 +127,14 @@ export const Colophon = () => (
     </section>
 
     <section>
-      <h3>Coffee and equipment</h3>
+      <h3>Equipment</h3>
       <p>
-        The coffees offered by name are sold by {roasters.join(', ').replace(/, ([^,]*)$/, ', and $1')}, of Eugene, Oregon, as listed in their shops in
-        December 2026. Sizes and settings of brewers, grinders, and kettles come from their makers’ and sellers’ pages. All names belong to their
-        owners, none of whom are connected with Bhinzi.
+        Sizes and settings of brewers, grinders, and kettles come from pages published by their makers and sellers. They can change, so if the maker’s
+        instructions say something else, follow those.
+      </p>
+      <p>
+        Product and company names may be trademarks or registered trademarks of their owners. Bhinzi uses them only to identify the products, and isn’t
+        affiliated with, sponsored by, or endorsed by any of those owners.
       </p>
     </section>
 
