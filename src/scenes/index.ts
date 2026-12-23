@@ -3,6 +3,7 @@ import type { SceneId } from '../origin';
 import type { Scene } from './scene';
 
 const LOAD: Record<SceneId, () => Promise<{ default: Scene }>> = {
+  farm: () => import('./farm'),
   savanna: () => import('./savanna'),
   congo: () => import('./congo'),
   highlands: () => import('./highlands'),

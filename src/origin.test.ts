@@ -9,13 +9,13 @@ test('a scene comes from the origin that was written, however it was written', (
   ]);
 });
 
-test('nothing, nowhere known, or several countries means the savanna', () => {
-  expect(['', '   ', 'Somewhere nice', 'Goat in the Headlights', 'Ethiopia, Colombia', 'India, Brazil, Ethiopia'].map(sceneFor)).toEqual(Array(6).fill('savanna'));
+test('nothing, nowhere known, or several countries means a farm that could be anywhere', () => {
+  expect(['', '   ', 'Somewhere nice', 'Goat in the Headlights', 'Ethiopia, Colombia', 'India, Brazil, Ethiopia'].map(sceneFor)).toEqual(Array(6).fill('farm'));
 });
 
 test('a word inside another word is not a place', () => {
-  expect(sceneFor('Javanese style')).toBe('savanna');
-  expect(sceneFor('Peruse')).toBe('savanna');
+  expect(sceneFor('Javanese style')).toBe('farm');
+  expect(sceneFor('Peruse')).toBe('farm');
 });
 
 const all = (scene: string, ...origins: string[]) => {
@@ -33,7 +33,7 @@ test('regions and localities are enough on their own', () => {
   all('indonesia', 'Gayo', 'Mandheling', 'Sumatra Lintong', 'West Java');
   all('newguinea', 'Eastern Highlands', 'PNG', 'Wahgi Valley', 'Australia');
   all('arabia', 'Haraaz', "Sana'a", 'Mocha', 'Yemen');
-  all('madagascar', 'Madagascar', 'Réunion');
+  all('madagascar', 'Madagascar', 'Comoros');
 });
 
 test('one country can look like more than one place', () => {
@@ -47,15 +47,15 @@ test('one country can look like more than one place', () => {
 test('a name several countries share is settled by the rest, and a country inside a longer name is not that country', () => {
   all('cloudforest', 'Santa Bárbara, Honduras', 'Santa Barbara, Marcala', 'Flores, Guatemala', 'La Libertad, El Salvador', 'Guatemala, Honduras', 'San Marcos');
   all('andes', 'Santa Bárbara, Antioquia', 'La Libertad, Peru', 'La Unión, Nariño');
-  all('hawaii', 'Santa Barbara, California');
+  all('farm', 'Santa Barbara, California', 'Fiji', 'Canary Islands');
   all('caribbean', 'Dominican Republic', 'Dominica', 'Trinidad de Cuba');
   all('newguinea', 'Papua New Guinea');
-  all('savanna', 'Santa Bárbara', 'La Paz');
+  all('farm', 'Santa Bárbara', 'La Paz');
 });
 
 test('every country has a scene, and every scene has things to read', () => {
   const scenes = new Set(COUNTRIES.map(sceneFor));
-  expect(scenes.size).toBe(14);
+  expect(scenes.size).toBe(15);
   for (const s of scenes) expect(facts.filter((f) => f.in.includes(s)).length, s).toBeGreaterThanOrEqual(20);
   for (const f of facts) expect(f.text.length, f.text).toBeLessThanOrEqual(110);
 });

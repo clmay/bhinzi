@@ -215,3 +215,43 @@ export function volcano(x: number, y: number, h: number): string {
     `M${f(x - h * 0.05)} ${f(y - h * 1.05)}c${f(-h * 0.07)} ${f(-h * 0.1)} ${f(h * 0.05)} ${f(-h * 0.14)} ${f(h * 0.02)} ${f(-h * 0.24)}c${f(h * 0.02)} ${f(-h * 0.09)} ${f(h * 0.15)} ${f(-h * 0.13)} ${f(h * 0.24)} ${f(-h * 0.1)}c${f(-h * 0.08)} ${f(h * 0.05)} ${f(-h * 0.1)} ${f(h * 0.09)} ${f(-h * 0.1)} ${f(h * 0.15)}c${f(-h * 0.01)} ${f(h * 0.08)} ${f(-h * 0.11)} ${f(h * 0.1)} ${f(-h * 0.1)} ${f(h * 0.19)}Z`
   );
 }
+
+/** A coffee bush: a few stems, and drooping branches with paired leaves and cherries along them. */
+export function coffee(x: number, y: number, h: number, seed: number): Tree {
+  const r = dice(seed * 7919);
+  r();
+  const limbs: Tree['limbs'] = [];
+  let crown = '';
+  const leaf = (cx: number, cy: number, dx: number, dy: number) => {
+    const [px, py] = [-dy * 0.3, dx * 0.3];
+    crown += `M${f(cx)} ${f(cy)}Q${f(cx + dx * 0.45 + px)} ${f(cy + dy * 0.45 + py)} ${f(cx + dx)} ${f(cy + dy)}Q${f(cx + dx * 0.45 - px)} ${f(cy + dy * 0.45 - py)} ${f(cx)} ${f(cy)}Z`;
+  };
+  const dot = (cx: number, cy: number, s: number) => {
+    crown += `M${f(cx - s)} ${f(cy)}a${f(s)} ${f(s)} 0 1 0 ${f(s * 2)} 0a${f(s)} ${f(s)} 0 1 0 ${f(-s * 2)} 0Z`;
+  };
+  for (const lean of [-0.16, 0.02, 0.18]) {
+    const top = [x + lean * h, y - h * (0.93 - Math.abs(lean) * 0.7)];
+    limbs.push({ d: `M${f(x + lean * h * 0.15)} ${f(y)}Q${f(x + lean * h * 0.3)} ${f(y - h * 0.5)} ${f(top[0])} ${f(top[1])}`, w: f(h * 0.022) });
+    leaf(top[0], top[1], h * 0.05, -h * 0.13);
+    leaf(top[0], top[1], -h * 0.05, -h * 0.13);
+  }
+  for (let i = 0; i < 7; i++) {
+    const up = 0.2 + i * 0.105;
+    // Widest a third of the way up.
+    const reach = h * (0.47 - Math.abs(up - 0.38) * 0.5);
+    for (const side of [-1, 1]) {
+      const len = reach * (0.85 + r() * 0.3);
+      const at = (k: number): [number, number] => [x + side * len * k, y - h * up - h * 0.09 * Math.sin(k * 2.2) + h * 0.07 * k * k];
+      const [mid, end] = [at(0.5), at(1)];
+      limbs.push({ d: `M${f(x)} ${f(y - h * up)}Q${f(mid[0])} ${f(mid[1] - h * 0.02)} ${f(end[0])} ${f(end[1])}`, w: f(h * 0.011) });
+      for (let k = 0.25; k <= 1.01; k += 0.25) {
+        const [bx, by] = at(k);
+        const l = h * (0.12 + r() * 0.04);
+        leaf(bx, by, side * l * 0.75, -l * 0.6);
+        leaf(bx, by, side * l * 0.6, l * 0.75);
+        dot(bx - side * h * 0.02, by + h * 0.022, h * 0.015);
+      }
+    }
+  }
+  return { limbs, crown };
+}

@@ -1,5 +1,5 @@
 // Where coffee grows: every producing country we could find, the names its regions and districts go by on a bag,
-// and the scene that suits it. Spelling variants sit side by side; accents, case, and apostrophes don't matter.
+// and the scene that suits it: the farm, where none of the others really would. Spelling variants sit side by side; accents, case, and apostrophes don't matter.
 // A name that several countries share is listed under each: src/origin.ts sorts out which one is meant.
 import type { SceneId } from './origin';
 
@@ -82,19 +82,19 @@ export const PLACES: Country[] = [
   { name: 'Togo', scene: 'congo', aka: 'Togolese', regions: 'Kloto, Kpalimé, Plateaux Region, Danyi, Litimé, Badou, Atakpamé, Akébou, Wawa' },
   { name: 'Benin', scene: 'congo', aka: 'Bénin, Dahomey', regions: 'Allada, Niaouli' },
   { name: 'Nigeria', scene: 'congo', aka: 'Nigerian', regions: 'Mambilla, Mambila, Taraba, Kogi, Kabba, Ekiti, Ondo, Cross River, Jos Plateau, Plateau State, Bauchi, Akwa Ibom, Abia, Obudu, Gembu' },
-  { name: 'Cape Verde', scene: 'savanna', aka: 'Cabo Verde', regions: 'Fogo, Mosteiros, Santo Antão, Santiago Cape Verde' },
+  { name: 'Cape Verde', scene: 'farm', aka: 'Cabo Verde', regions: 'Fogo, Mosteiros, Santo Antão, Santiago Cape Verde' },
   { name: 'Senegal', scene: 'savanna' },
 
   // Atlantic and Indian Ocean islands
-  { name: 'Saint Helena', scene: 'savanna', aka: 'St Helena, St. Helena', regions: 'Bamboo Hedge' },
-  { name: 'Spain', scene: 'savanna', aka: 'Canary Islands, Islas Canarias', regions: 'Gran Canaria, Agaete' },
-  { name: 'Portugal', scene: 'savanna', aka: 'Azores, Açores', regions: 'São Jorge Azores, Fajã dos Vimes' },
+  { name: 'Saint Helena', scene: 'farm', aka: 'St Helena, St. Helena', regions: 'Bamboo Hedge' },
+  { name: 'Spain', scene: 'farm', aka: 'Canary Islands, Islas Canarias', regions: 'Gran Canaria, Agaete' },
+  { name: 'Portugal', scene: 'farm', aka: 'Azores, Açores', regions: 'São Jorge Azores, Fajã dos Vimes' },
   { name: 'Madagascar', scene: 'madagascar', aka: 'Malagasy', regions: 'Itasy, Vakinankaratra, Antsirabe, Ambositra, Amoron i Mania, Alaotra-Mangoro, Alaotra, Fianarantsoa, Haute Matsiatra, Vatovavy, Fitovinany, Manakara, Mananjary, Farafangana, Sava Region, Sambava, Antalaha, Ambanja, Sambirano, Nosy Be, Ankaizina, Bealanana, Toamasina, Tamatave, Antananarivo' },
-  { name: 'Réunion', scene: 'madagascar', aka: 'La Réunion, Île de la Réunion, Ile Bourbon', regions: 'Bourbon Pointu, Cilaos, Grand Coude' },
-  { name: 'Mauritius', scene: 'madagascar', aka: 'Île Maurice', regions: 'Chamarel' },
+  { name: 'Réunion', scene: 'farm', aka: 'La Réunion, Île de la Réunion, Ile Bourbon', regions: 'Bourbon Pointu, Cilaos, Grand Coude' },
+  { name: 'Mauritius', scene: 'farm', aka: 'Île Maurice', regions: 'Chamarel' },
   { name: 'Comoros', scene: 'madagascar', aka: 'Comores', regions: 'Anjouan, Grande Comore, Mohéli' },
   { name: 'Mayotte', scene: 'madagascar' },
-  { name: 'Seychelles', scene: 'madagascar', regions: 'Mahé' },
+  { name: 'Seychelles', scene: 'farm', regions: 'Mahé' },
 
   // Arabia
   {
@@ -119,8 +119,8 @@ export const PLACES: Country[] = [
     regions: `Yunnan, Yunan, Pu'er, Puer, Pu'erh, Simao, Baoshan, Lujiangba, Lujiang, Dehong, Mangshi, Lincang, Menglian, Lancang, Jinghong, Xishuangbanna, Banna, Ning'er, Mojiang, Lijiang, Dali, Binchuan, Zhukula, Nujiang, Wenshan, Honghe, Hainan, Fushan, Wanning, Xinglong, Chengmai, Baisha, Qiongzhong, Fujian, Guangxi, Guangdong, Sichuan, Panzhihua, Tibet, Medog`,
   },
   { name: 'Taiwan', scene: 'asia', aka: 'Taiwanese, Formosa', regions: 'Alishan, Ali Shan, Gukeng, Yunlin, Huashan, Chiayi, Nantou, Guoxing, Tainan, Dongshan, Pingtung, Taitung, Hualien, Taichung, Kaohsiung, Changhua, Miaoli, New Taipei' },
-  { name: 'Japan', scene: 'asia', aka: 'Japanese', regions: 'Okinawa, Ogasawara, Bonin Islands, Tokunoshima, Amami, Kagoshima, Yakushima, Okinoerabu, Ishigaki' },
-  { name: 'South Korea', scene: 'asia', aka: 'Korea', regions: 'Goheung, Jeju, Gangneung' },
+  { name: 'Japan', scene: 'farm', aka: 'Japanese', regions: 'Okinawa, Ogasawara, Bonin Islands, Tokunoshima, Amami, Kagoshima, Yakushima, Okinoerabu, Ishigaki' },
+  { name: 'South Korea', scene: 'farm', aka: 'Korea', regions: 'Goheung, Jeju, Gangneung' },
   {
     name: 'Vietnam', scene: 'asia', aka: 'Viet Nam, Việt Nam, Vietnamese',
     regions: `Đắk Lắk, Dak Lak, Daklak, Đắc Lắc, Buôn Ma Thuột, Buon Me Thuot, Buon Ma Thuot, Krông Năng, Krông Pắc, Lâm Đồng, Lam Dong, Đà Lạt, Dalat, Da Lat, Cầu Đất, Cau Dat, Lạc Dương, Lang Biang, Langbiang, Bảo Lộc, Di Linh, Đức Trọng, Đơn Dương, Gia Lai, Pleiku, Chư Prông, Kon Tum, Kontum, Măng Đen, Đắk Hà, Đắk Nông, Dak Nong, Central Highlands Vietnam, Tây Nguyên, Sơn La, Son La, Mường Ảng, Điện Biên, Dien Bien, Quảng Trị, Quang Tri, Khe Sanh, Hướng Hóa, Huong Hoa, Nghệ An, Nghe An, Thanh Hóa, Yên Bái, Lai Châu, Hòa Bình, Đồng Nai, Bình Phước, Bà Rịa, Vũng Tàu, A Lưới, Quảng Nam`,
@@ -155,20 +155,20 @@ export const PLACES: Country[] = [
     regions: `Eastern Highlands, Western Highlands, Southern Highlands, Goroka, Kainantu, Okapa, Purosa, Arokara, Aiyura, Lufa, Unggai, Henganofi, Asaro, Bena Bena, Mount Hagen, Mt Hagen, Hagen, Waghi, Wahgi, Wahgi Valley, Waghi Valley, Baisu, Jiwaka, Banz, Minj, Kindeng, Kunjin, Sigri, Kimel, Ulya, Bunum Wo, Chimbu, Simbu, Kundiawa, Kerowagi, Enga, Wapenamanda, Morobe, Lae, Wau Valley, Bulolo, Madang, East Sepik, Maprik, Sepik, Oro Province, Milne Bay, New Britain, New Ireland, Bougainville, Tairora, Timuza, Nebilyer, Kuta Papua, Tambul, Marawaka, Obura, Wonenara, Elimbari, Keto Tapasi, Carpenter Estate`,
   },
   { name: 'Australia', scene: 'newguinea', aka: 'Australian', regions: 'Queensland, Atherton, Atherton Tablelands, Mareeba, Cairns, Byron Bay, Northern Rivers, New South Wales, NSW, Nimbin, Sunshine Coast, Norfolk Island, Christmas Island, Lismore, Lennox Head' },
-  { name: 'New Caledonia', scene: 'newguinea', aka: 'Nouvelle-Calédonie', regions: 'Leroy, Laurina New Caledonia, Sarraméa, Nouméa' },
-  { name: 'Solomon Islands', scene: 'newguinea', regions: 'Guadalcanal, Malaita, Makira' },
-  { name: 'Vanuatu', scene: 'newguinea', regions: 'Tanna' },
+  { name: 'New Caledonia', scene: 'farm', aka: 'Nouvelle-Calédonie', regions: 'Leroy, Laurina New Caledonia, Sarraméa, Nouméa' },
+  { name: 'Solomon Islands', scene: 'farm', regions: 'Guadalcanal, Malaita, Makira' },
+  { name: 'Vanuatu', scene: 'farm', regions: 'Tanna' },
   {
     name: 'Hawaii', scene: 'hawaii', aka: 'Hawaiʻi, Hawaiian, Hawaiian Islands, Big Island',
     regions: `Kona, North Kona, South Kona, Kona Coast, Kaʻū, Ka'u, Puna, Hāmākua, Hilo, Kohala, Hualālai, Mauna Loa, Mauna Kea, Kealakekua, Captain Cook, Holualoa, Hōnaunau, Kainaliu, Keauhou, Hōlualoa, Pāhala, Nāʻālehu, Kaʻū Coffee, Volcano Village, Maui, Kula, Hāna, Kāʻanapali, Kaanapali, Kīpahulu, Haleakalā, Haiku Maui, Kauaʻi, Kauai, Kalāheo, ʻEleʻele, Oʻahu, Oahu, Waialua, Wahiawā, North Shore, Molokaʻi, Molokai, Kualapuʻu, Lānaʻi`,
   },
-  { name: 'Guam', scene: 'hawaii', aka: 'Mariana Islands, Northern Mariana Islands', regions: 'Saipan' },
-  { name: 'Fiji', scene: 'hawaii', aka: 'Fijian', regions: 'Viti Levu, Vanua Levu, Sigatoka, Taveuni' },
-  { name: 'Samoa', scene: 'hawaii', aka: 'American Samoa, Samoan', regions: "Savai'i, Upolu" },
-  { name: 'Tonga', scene: 'hawaii', aka: 'Tongan', regions: "Tongatapu, Vava'u, 'Eua" },
-  { name: 'French Polynesia', scene: 'hawaii', aka: 'Tahiti, Polynésie française', regions: 'Raiatea, Huahine, Tahaa, Marquesas, Austral Islands' },
-  { name: 'Cook Islands', scene: 'hawaii', regions: 'Atiu, Rarotonga' },
-  { name: 'California', scene: 'hawaii', aka: 'Californian', regions: 'Goleta, Santa Barbara, Ventura, San Diego, Temecula, Frinj, Good Land Organics' },
+  { name: 'Guam', scene: 'farm', aka: 'Mariana Islands, Northern Mariana Islands', regions: 'Saipan' },
+  { name: 'Fiji', scene: 'farm', aka: 'Fijian', regions: 'Viti Levu, Vanua Levu, Sigatoka, Taveuni' },
+  { name: 'Samoa', scene: 'farm', aka: 'American Samoa, Samoan', regions: "Savai'i, Upolu" },
+  { name: 'Tonga', scene: 'farm', aka: 'Tongan', regions: "Tongatapu, Vava'u, 'Eua" },
+  { name: 'French Polynesia', scene: 'farm', aka: 'Tahiti, Polynésie française', regions: 'Raiatea, Huahine, Tahaa, Marquesas, Austral Islands' },
+  { name: 'Cook Islands', scene: 'farm', regions: 'Atiu, Rarotonga' },
+  { name: 'California', scene: 'farm', aka: 'Californian', regions: 'Goleta, Santa Barbara, Ventura, San Diego, Temecula, Frinj, Good Land Organics' },
 
   // Mexico and Central America
   {

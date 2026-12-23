@@ -20,6 +20,7 @@ export function factsFor(facts: Fact[], scene: SceneId, seed: number): string[] 
 }
 
 export type SceneId =
+  | 'farm'
   | 'savanna' | 'congo' | 'highlands' | 'arabia' | 'madagascar'
   | 'cloudforest' | 'caribbean' | 'andes' | 'cerrado'
   | 'indonesia' | 'wallacea' | 'asia' | 'newguinea' | 'hawaii';
@@ -60,7 +61,7 @@ const NAMES = (() => {
 
 /**
  * The scene for an origin. Names shared by several countries (Santa Bárbara, La Libertad) are settled by the rest of
- * what's written. Nothing written, somewhere unknown, or places that don't look alike: the savanna.
+ * what's written. Nothing written, somewhere unknown, or places that don't look alike: a coffee farm that could be anywhere.
  */
 export function sceneFor(origin: string): SceneId {
   let text = fold(origin);
@@ -84,5 +85,5 @@ export function sceneFor(origin: string): SceneId {
     const regions = here.filter((m) => !m.whole);
     for (const m of regions.length ? regions : here) scenes.add(m.scene);
   }
-  return scenes.size === 1 ? [...scenes][0] : 'savanna';
+  return scenes.size === 1 ? [...scenes][0] : 'farm';
 }
