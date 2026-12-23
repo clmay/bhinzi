@@ -159,15 +159,20 @@ export const restore = (id: string) => patch(id, { deletedAt: null });
 /** Run changes and hand back a way to undo them all. */
 export function undoable(fn: () => void): () => void {
   const outer = before;
-  const mine = (before = new Map());
+  const mine: Map<string, Rec | null> = (before = new Map());
   try {
     fn();
   } finally {
     before = outer;
   }
+  // Settings hold unrelated choices: take back only the ones this changed.
+  const was = mine.get('settings') as Settings | null | undefined;
+  const is = raw.get('settings') as Settings | undefined;
+  const changed = was && is ? (Object.keys(was) as (keyof Settings)[]).filter((k) => k !== 'updatedAt' && JSON.stringify(was[k]) !== JSON.stringify(is[k])) : [];
   return () => {
     for (const [id, was] of mine) {
-      if (was) put(was);
+      if (id === 'settings' && was) patchSettings(Object.fromEntries(changed.map((k) => [k, (was as Settings)[k]])));
+      else if (was) put(was);
       else drop(id);
     }
   };
@@ -201,9 +206,12 @@ const wait = <T>(r: IDBRequest<T>) =>
   });
 
 export async function openDisk(name = 'bhinzi2'): Promise<Disk> {
-  const open = indexedDB.open(name, 1);
-  open.onupgradeneeded = () => open.result.createObjectStore('records', { keyPath: 'id' });
-  const db = await wait(open);
+  const connect = () => {
+    const open = indexedDB.open(name, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('records', { keyPath: 'id' });
+    return wait(open);
+  };
+  let db = await connect();
   navigator.storage?.persist?.().catch(() => {});
   // IndexedDB commits a moment later, so a write made just before the app closes could be lost.
   // Each is noted in localStorage first, crossed off once committed, and replayed at the next start.
@@ -216,13 +224,26 @@ export async function openDisk(name = 'bhinzi2'): Promise<Disk> {
     } catch {
       /* full or blocked: IndexedDB alone still works */
     }
-    const t = db.transaction('records', 'readwrite');
-    if (rec) t.objectStore('records').put(rec);
-    else t.objectStore('records').delete(id);
-    t.oncomplete = () => {
-      if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+    const commit = () => {
+      const t = db.transaction('records', 'readwrite');
+      if (rec) t.objectStore('records').put(rec);
+      else t.objectStore('records').delete(id);
+      t.oncomplete = () => {
+        if (localStorage.getItem(key) === value) localStorage.removeItem(key);
+      };
+      t.onabort = () => console.error('Could not save', t.error);
     };
-    t.onabort = () => console.error('Could not save', t.error);
+    try {
+      commit();
+    } catch {
+      // Phones can drop the connection while the app is in the background. The note above is safe meanwhile.
+      connect()
+        .then((again) => {
+          db = again;
+          commit();
+        })
+        .catch((e) => console.error('Could not save', e));
+    }
   };
   return {
     async load() {

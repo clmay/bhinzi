@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { bags, eraseAll, patch, put, remove, undoable } from './db';
+import { bags, eraseAll, patch, patchSettings, put, remove, settings, undoable } from './db';
 import { bag } from './fixtures';
 import type { Bag } from './model';
 
@@ -18,4 +18,12 @@ test('undo takes back everything a change touched', () => {
   expect(bags().map((x) => x.name)).toEqual(['Aviv']);
   undoable(() => remove(b.id))();
   expect(bags()).toHaveLength(1);
+});
+
+test('undo leaves settings changed since alone', () => {
+  patchSettings({ temp: 'C', bagId: null });
+  const undo = undoable(() => patchSettings({ bagId: 'x' }));
+  patchSettings({ temp: 'F' });
+  undo();
+  expect(settings()).toMatchObject({ temp: 'F', bagId: null });
 });
