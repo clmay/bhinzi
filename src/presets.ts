@@ -229,7 +229,6 @@ export function recipeFor(g: Gear, t: Technique, grinderId: string | null): NewR
     grinderId,
     grindWord: t.grindWord,
     steps: scaleSteps(t.steps, water),
-    tuned: {},
     seeds: [],
   };
 }

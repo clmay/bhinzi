@@ -125,7 +125,7 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     at,
     day: b ? ageOn(b.roasted, at) : null,
     params: { ...l.params },
-    ...(r && !sameSteps(l.steps, r.steps) ? { steps: plain(l.steps) } : {}),
+    steps: plain(l.steps),
     grindWord: r?.grindWord ?? '',
     grinderId: grinder()?.id ?? null,
     fine: fineOf(grinder()),

@@ -175,14 +175,6 @@ export function openRecipe(id: string, drop?: () => void) {
   const recipe = () => find<Recipe>('recipe', id);
   const itsBrewer = () => find<Gear>('gear', recipe()?.brewerId);
   const saved = editing<Recipe>(id, () => current<Recipe>(id));
-  /** Change a number and note when, so it reaches coffees that already have numbers of their own. */
-  const tune = (change: Partial<Recipe>) => {
-    const was = current<Recipe>(id)!;
-    const tuned = { ...was.tuned };
-    for (const k of ['dose', 'temp', 'grind'] as const) if (k in change && change[k] !== was[k]) tuned[k] = Date.now();
-    if (change.steps && waterOf(change.steps) !== waterOf(was.steps)) tuned.water = Date.now();
-    patch<Recipe>(id, { ...change, tuned });
-  };
   openSheet({
     title: () => recipe()?.name || 'Recipe',
     watch: recipe,
@@ -197,6 +189,9 @@ export function openRecipe(id: string, drop?: () => void) {
       <Show when={recipe()}>
         {(r) => (
           <>
+            <Show when={cups().some((c) => c.recipeId === id)}>
+              <p class="lead">Coffees you’ve already brewed this way keep their own numbers. Changes here are for new ones.</p>
+            </Show>
             <TextField label="Name" value={r().name} onChange={(name) => patch<Recipe>(id, { name })} />
             <Field label="Brewer" hint={itsBrewer()?.holds ? `${itsBrewer()!.brewing === 'espresso' ? 'With an' : 'Holds'} ${factOf('brewer', itsBrewer()!)}` : undefined}>
               {(f) => (
@@ -222,7 +217,7 @@ export function openRecipe(id: string, drop?: () => void) {
               </label>
             </Show>
             <div class="grid">
-              <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && tune({ dose: Math.min(200, n) })} />}</Field>
+              <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && patch<Recipe>(id, { dose: Math.min(200, n) })} />}</Field>
               <Field label="Water temp">
                 {(f) => (
                   <NumberInput
@@ -230,11 +225,11 @@ export function openRecipe(id: string, drop?: () => void) {
                     unit={`°${settings().temp}`}
                     digits={0}
                     value={r().temp === null ? null : settings().temp === 'F' ? toF(r().temp!) : r().temp}
-                    onChange={(n) => tune({ temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) })}
+                    onChange={(n) => patch<Recipe>(id, { temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) })}
                   />
                 )}
               </Field>
-              <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => tune({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
+              <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => patch<Recipe>(id, { grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
               <TextField label="Filter" value={r().filter} onChange={(filter) => patch<Recipe>(id, { filter })} known={itsBrewer()?.filters.length ? itsBrewer()!.filters : ['Paper', 'Metal', 'Cloth']} />
             </div>
 
@@ -244,7 +239,7 @@ export function openRecipe(id: string, drop?: () => void) {
                 {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(', ')}
               </span>
             </div>
-            <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => tune({ steps: fn(current<Recipe>(id)!.steps) })} />
+            <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => patch<Recipe>(id, { steps: fn(current<Recipe>(id)!.steps) })} />
             <div class="actions">
               <button type="button" class="btn" onClick={() => { const from = current<Recipe>(id)!; closeSheet(() => openRecipe(addRecipe({ ...from, seeds: [] }))); }}>
                 <Icon name="plus" size={20} /> Duplicate

@@ -2,7 +2,7 @@
 import { Show } from 'solid-js';
 import { plain, settings } from '../db';
 import { Icon } from '../icons';
-import { grams, grindText, heatsItself, lengthOf, onDial, ratio, toC, toF, waterOf } from '../model';
+import { grams, grindText, heatsItself, lengthOf, onDial, ratio, sameSteps, toC, toF, waterOf } from '../model';
 import { openSheet } from '../nav';
 import { bag, brewer, grinder, params, recipe, steps, tweak, tweaked, untweak } from '../next';
 import { Field, NumberInput } from '../ui';
@@ -17,6 +17,17 @@ export function openDialIn(at: Spot) {
   if (!params() || !recipe()) return;
   const p = () => params()!;
   const fahrenheit = () => settings().temp === 'F';
+  /** A grind in the recipe only counts on the grinder it's for. Without one, the coffee's own stays. */
+  const grindOf = () => (recipe()!.grind !== null && recipe()!.grinderId === (grinder()?.id ?? null) ? { grind: recipe()!.grind, nudge: 0 } : {});
+  const likeRecipe = () => {
+    const r = recipe()!;
+    const { grind = p().grind } = grindOf();
+    return p().dose === r.dose && p().temp === r.temp && p().grind === grind && sameSteps(steps(), r.steps);
+  };
+  const asRecipe = () => {
+    const r = plain(recipe()!);
+    tweak({ dose: r.dose, temp: r.temp, water: waterOf(r.steps), ...grindOf() }, r.steps);
+  };
   openSheet({
     title: 'Dial in',
     watch: () => [params(), steps()],
@@ -68,6 +79,11 @@ export function openDialIn(at: Spot) {
             tweak({ water: waterOf(its) }, its);
           }}
         />
+        <Show when={!likeRecipe()}>
+          <button type="button" class="btn" onClick={asRecipe}>
+            <Icon name="swap" size={20} /> Use the recipe’s numbers
+          </button>
+        </Show>
         <Show when={tweaked()}>
           <button type="button" class="btn" onClick={untweak}>
             <Icon name="undo" size={20} /> Undo these changes

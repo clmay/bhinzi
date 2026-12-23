@@ -66,13 +66,13 @@ export function clean(r: Raw): Rec | null {
         grinderId: okId(r.grinderId) ? r.grinderId : null,
         grindWord: str(r.grindWord, 80),
         steps,
-        tuned: { dose: num(r.tuned?.dose) ?? 0, water: num(r.tuned?.water) ?? 0, temp: num(r.tuned?.temp) ?? 0, grind: num(r.tuned?.grind) ?? 0 },
         seeds: (Array.isArray(r.seeds) ? r.seeds : []).map(
           (s: Raw): Seed => ({
             coffee: str(s?.coffee, 400),
             phase: ['Resting', 'Peak', 'Fading', 'Stale'].includes(s?.phase) ? s.phase : null,
             at: num(s?.at) ?? 0,
             params: params(s?.params),
+            ...(Array.isArray(s?.steps) && s.steps.length ? { steps: s.steps.map(step) } : {}),
           }),
         ),
       };

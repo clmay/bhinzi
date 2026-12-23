@@ -83,6 +83,7 @@ export interface Seed {
   phase: Phase | null;
   at: number;
   params: Params;
+  steps?: Step[];
 }
 
 
@@ -100,8 +101,6 @@ export interface Recipe extends Base {
   grinderId: string | null;
   grindWord: string;
   steps: Step[];
-  /** When each number was last changed here. A change made after a coffee's last cup applies to its next one. */
-  tuned: Partial<Record<'dose' | 'water' | 'temp' | 'grind', number>>;
   seeds: Seed[];
 }
 
@@ -122,7 +121,7 @@ export interface Cup extends Base {
   /** Days since roast when brewed. */
   day: number | null;
   params: Params;
-  /** The pours and times it was brewed with, where they weren't the recipe's. The next cup of this coffee has them too. */
+  /** The pours and times it was brewed with. The next cup of this coffee has them too, whatever becomes of the recipe. */
   steps?: Step[];
   grindWord: string;
   grinderId: string | null;
@@ -478,50 +477,43 @@ export interface Start {
   older: boolean;
   /** The cup was ground on another grinder, so its setting doesn't count here. */
   moved: boolean;
-  /** The recipe has changed since, and its new numbers are in these. */
-  retuned: boolean;
 }
 
-/** The numbers to begin the next cup from. */
+/** The numbers to begin the next cup from. The recipe only starts a coffee off: once it has been brewed, its own cups decide. */
 export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number, grinder: Gear | null = null, brewing: Brewing = 'other'): Start {
   const mill = grinder?.id ?? null;
   /** A setting only means something on the grinder it was made with. */
   const dial = (p: Params, on: string | null): Params => (p.grind === null ? p : on === mill ? { ...p, grind: onDial(grinder, p.grind) } : { ...p, grind: null, nudge: 0 });
   /** Where this grinder would start, never having made this coffee. */
-  const usual = () =>
-    (recipe.grinderId === mill ? recipe.grind : null) ??
+  const usual = (byRecipe: boolean) =>
+    (byRecipe && recipe.grinderId === mill ? recipe.grind : null) ??
     cups.find((c) => !c.tossed && informs(c, recipe) && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
     startOn(grinder, brewing, recipe.grindWord) ??
     null;
-  const settled = (p: Params): Params => (p.grind === null && !p.nudge ? { ...p, grind: usual() } : p);
+  const settled = (p: Params, byRecipe = true): Params => (p.grind === null && !p.nudge ? { ...p, grind: usual(byRecipe) } : p);
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
   const mine = cups.filter((c) => !c.tossed && informs(c, recipe)).sort((a, b) => b.at - a.at);
-  const known: { phase: Phase | null; at: number; params: Params; cup?: Cup }[] = [
-    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: dial(nextParams(cup), cup.grinderId), cup })),
+  const known: { phase: Phase | null; at: number; params: Params; steps?: Step[]; cup?: Cup }[] = [
+    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: dial(nextParams(cup), cup.grinderId), steps: cup.steps, cup })),
     ...recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).map((s) => ({ ...s, params: dial(s.params, recipe.grinderId) })),
   ].sort((a, b) => b.at - a.at);
   const best = known.find((s) => s.phase === phase) ?? known[0];
   if (!best) {
-    return { params: settled({ ...baseParams(recipe), grind: null }), seeded: false, older: false, moved: false, retuned: false };
+    return { params: settled({ ...baseParams(recipe), grind: null }), seeded: false, older: false, moved: false };
   }
-  const newer = (k: keyof Recipe['tuned']) => (recipe.tuned[k] ?? 0) > best.at;
   let params = { ...best.params };
-  if (newer('water')) params = brewing === 'espresso' ? { ...params, water: waterOf(recipe.steps) } : resize(params, waterOf(recipe.steps));
-  if (newer('dose')) params.dose = recipe.dose;
-  if (newer('temp')) params.temp = recipe.temp;
-  if (newer('grind') && recipe.grinderId === mill) Object.assign(params, { grind: recipe.grind, nudge: 0 });
   // This coffee's own setting on this grinder, even from before a spell on another one.
   if (params.grind === null && !params.nudge) params = { ...params, grind: known.find((k) => k.params.grind !== null)?.params.grind ?? null };
-  params = settled(params);
+  // Brewed by the recipe's word on this very grinder: a number put in the recipe since isn't this coffee's.
+  params = settled(params, best.cup?.grinderId !== mill);
   return {
     params,
-    // Pours belong to the recipe they were changed from, until its water is changed.
-    steps: best.cup?.recipeId === recipe.id && !newer('water') ? best.cup.steps : undefined,
+    // Pours belong to the recipe they were brewed with; another for the same brewer has its own.
+    steps: !best.cup || best.cup.recipeId === recipe.id ? best.steps : undefined,
     cup: best.cup,
     seeded: !best.cup,
     older: best !== known[0],
     moved: !!best.cup && best.cup.params.grind !== null && best.cup.grinderId !== mill,
-    retuned: newer('water') || newer('dose') || newer('temp') || newer('grind'),
   };
 }
 

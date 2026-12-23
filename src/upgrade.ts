@@ -1,5 +1,5 @@
 // Tags weren't always lower case. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import { type Brewing, isInverted, tagged } from './model';
+import { type Brewing, isInverted, scaleSteps, tagged } from './model';
 
 type Raw = Record<string, any>;
 
@@ -65,5 +65,17 @@ export function upgrade(rows: Raw[]): Raw[] {
       ...(c.brewerId === undefined ? { brewerId: g?.id ?? null, method: g?.name ?? recipe ?? '', ...(r && isInverted({ name: String(r.name), inverted: r.inverted }) ? { inverted: true } : {}) } : {}),
     });
   }
-  return [...made.values(), ...out];
+  // Cups and dial-ins used to take their pours from the recipe as it stood. They get their own copy, so editing it can't reach them.
+  const all = new Map([...latest, ...out.map((r) => [r.id, r] as const)]);
+  const poursOf = (r: Raw | undefined, water: unknown) =>
+    Array.isArray(r?.steps) && r.steps.length && typeof water === 'number' && water > 0 ? { steps: scaleSteps(r.steps, water) } : null;
+  const own = new Map(out.map((r) => [r.id, r]));
+  for (const r of all.values()) {
+    if (r?.type === 'cup' && !r.steps) {
+      const its = poursOf(all.get(r.recipeId), r.params?.water);
+      if (its) own.set(r.id, { ...r, ...its });
+    } else if (r?.type === 'recipe' && Array.isArray(r.seeds) && r.seeds.some((s: Raw) => s && !s.steps && poursOf(r, s.params?.water)))
+      own.set(r.id, { ...r, seeds: r.seeds.map((s: Raw) => (s && !s.steps ? { ...s, ...poursOf(r, s.params?.water) } : s)) });
+  }
+  return [...made.values(), ...own.values()];
 }

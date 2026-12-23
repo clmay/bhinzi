@@ -131,7 +131,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                           const [brewerId, way] = e.currentTarget.value.split('|');
                           const g = current<Gear>(brewerId);
                           const shot = g?.brewing === 'espresso';
-                          edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: way ? true : undefined, recipeId: '', espresso: shot || undefined, aim: shot ? 28 : undefined });
+                          edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: way ? true : undefined, recipeId: '', steps: undefined, espresso: shot || undefined, aim: shot ? 28 : undefined });
                         }}
                       >
                         <option value="">Not set</option>

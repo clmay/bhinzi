@@ -115,3 +115,14 @@ test('cups that named a recipe name its brewer instead', () => {
   expect(upgrade([g, r, now])).toEqual([]);
   expect(upgrade([{ ...c, recipeId: 'gone' }])[0]).toMatchObject({ brewerId: null, method: 'Morning' });
 });
+
+test('older cups and dial-ins get their own copy of the pours, once', () => {
+  const r = { ...recipe(), seeds: [{ coffee: '|x', phase: null, at: 1, params: { dose: 17, water: 280, temp: 90, grind: 9, nudge: 0 } }] };
+  const c = cup(bag(), r, 1);
+  const now = upgrade([r, c]);
+  expect(now.find((x) => x.id === c.id)?.steps).toEqual(r.steps);
+  expect(now.find((x) => x.id === r.id)?.seeds[0].steps).toEqual(r.steps);
+  expect(upgrade(now)).toEqual([]);
+  // And they survive a backup.
+  expect(clean(now.find((x) => x.id === c.id)!)).toMatchObject({ steps: r.steps });
+});

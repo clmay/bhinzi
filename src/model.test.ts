@@ -137,15 +137,15 @@ test('a new coffee starts from the number last used with the recipe, on the same
   expect(startFor(bag(), r, [other], noon('2026-12-12'))).toMatchObject({ params: { grind: 21 } });
 });
 
-test('changing one number of a recipe leaves the others dialled in', () => {
+test('editing a recipe reaches new coffees, never one already brewed', () => {
   const r = recipe();
-  const b = bag();
-  const made = cup(b, r, noon('2026-12-10'), { params: { dose: 18, water: 280, temp: 95, grind: 9, nudge: 0 } });
-  const later = noon('2026-12-11');
-  const from = (x: Partial<Recipe>) => startFor(b, { ...r, ...x }, [made], noon('2026-12-12'));
-  expect(from({ temp: 88, tuned: { temp: later } })).toMatchObject({ params: { dose: 18, temp: 88, grind: 9 }, retuned: true });
-  expect(from({ steps: scaleSteps(r.steps, 560), tuned: { water: later } }).params).toMatchObject({ dose: 36, water: 560 });
-  expect(from({ tuned: { temp: 1 } }).retuned).toBe(false);
+  const made = cup(bag(), r, noon('2026-12-10'), { steps: r.steps, params: { dose: 18, water: 280, temp: 95, grind: 9, nudge: 0 } });
+  const edited = { ...r, dose: 30, temp: 80, grind: 20, steps: repour(r.steps, 0, 90) };
+  const from = (b: ReturnType<typeof bag>, cups = [made]) => startFor(b, edited, cups, noon('2026-12-12'));
+  expect(from(bag())).toMatchObject({ params: made.params, steps: r.steps });
+  expect(from(bag({ name: 'Other' }))).toMatchObject({ params: { dose: 30, water: 330, temp: 80, grind: 20 } });
+  // Brewed by the recipe's word: a number added to the recipe later isn't this coffee's.
+  expect(from(bag(), [{ ...made, params: { ...made.params, grind: null } }]).params.grind).toBeNull();
 });
 
 test('says when the numbers come from an older cup', () => {
@@ -354,11 +354,9 @@ test("a coffee's own pours come back with its next cup, and reach no other coffe
   const r = recipe();
   const steps = repour(r.steps, 1, 90);
   const made = cup(bag(), r, noon('2026-12-10'), { steps, params: { ...baseParams(r), water: 250 } });
-  const from = (b: ReturnType<typeof bag>, x: Partial<Recipe> = {}) => startFor(b, { ...r, ...x }, [made], noon('2026-12-12'));
+  const from = (b: ReturnType<typeof bag>) => startFor(b, r, [made], noon('2026-12-12'));
   expect(from(bag())).toMatchObject({ steps, params: { water: 250, dose: r.dose } });
   expect(from(bag({ name: 'Other' })).steps).toBeUndefined();
-  // New water in the recipe is new for every coffee.
-  expect(from(bag(), { tuned: { water: noon('2026-12-11') } })).toMatchObject({ steps: undefined, params: { water: 280 } });
   // Another recipe for the same brewer has steps of its own.
   expect(startFor(bag(), recipe(), [{ ...made, recipeId: '' }], noon('2026-12-12')).steps).toBeUndefined();
 });

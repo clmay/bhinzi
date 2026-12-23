@@ -197,7 +197,6 @@ function Because() {
     if (s.seeded) return 'From your dial-in for these beans';
     if (!s.cup) return bag() ? 'First cup with these beans, so from the recipe' : 'From the recipe';
     if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the recipe’s grind';
-    if (s.retuned) return 'Your last cup, with the new numbers from the recipe';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
     const change = wanted && changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine);
     if (s.older) return `Like your cup on ${new Date(s.cup.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, when the beans were this fresh`;
