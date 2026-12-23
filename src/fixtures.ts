@@ -10,7 +10,7 @@ export const encore = (x: Partial<Gear> = {}) => gear({ kind: 'grinder', name: '
 export const inverted = recipeFor(gear(), TECHNIQUES.find((t) => t.how === 'Inverted')!, null);
 export const recipe = (x: Partial<Recipe> = {}): Recipe => ({ ...inverted, ...fresh(), grind: 12, ...x });
 export const bag = (x: Partial<Bag> = {}): Bag => ({
-  ...fresh(), type: 'bag', name: 'Aviv', roaster: 'Equiano', roasted: '2026-12-01', size: 340, gone: 0, roast: '', process: '', notes: [], link: '', hue: 'sunrise', finishedAt: null, ...x,
+  ...fresh(), type: 'bag', name: 'Aviv', roaster: 'Equiano', origin: '', roasted: '2026-12-01', size: 340, gone: 0, roast: '', process: '', notes: [], link: '', hue: 'sunrise', finishedAt: null, ...x,
 });
 export const noon = (d: string) => new Date(`${d}T12:00:00`).getTime();
 export const cup = (b: Bag | null, r: Recipe, at: number, x: Partial<Cup> = {}): Cup => ({

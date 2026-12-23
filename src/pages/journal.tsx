@@ -16,7 +16,7 @@ const title = (c: Cup) => c.coffee || 'Coffee';
 /** "Equiano Coffee · peach, cinnamon · wet hulled · medium roast" */
 const about = (c: Cup) => {
   const b = bagOf(c);
-  return [c.roaster, b?.notes.join(', '), b?.process.toLowerCase(), b?.roast && `${b.roast} roast`].filter(Boolean).join(' · ');
+  return [c.roaster, b?.origin, b?.notes.join(', '), b?.process.toLowerCase(), b?.roast && `${b.roast} roast`].filter(Boolean).join(' · ');
 };
 
 /** Every brewer, and an AeroPress both ways up. */
@@ -265,8 +265,8 @@ export function JournalPage() {
                             </Show>
                           </Show>
                         </span>
-                        <Show when={c.roaster || bagOf(c)?.notes.length}>
-                          <small>{[c.roaster, bagOf(c)?.notes.join(', ')].filter(Boolean).join(' · ')}</small>
+                        <Show when={c.roaster || bagOf(c)?.origin || bagOf(c)?.notes.length}>
+                          <small>{[c.roaster, bagOf(c)?.origin, bagOf(c)?.notes.join(', ')].filter(Boolean).join(' · ')}</small>
                         </Show>
                         <small>{[timeOfDay(c.at), methodOf(c), c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
                       </span>

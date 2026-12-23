@@ -31,7 +31,8 @@ export function upgrade(rows: Raw[]): Raw[] {
   const made = new Map<string, Raw>();
   for (const r of rows) {
     if (!r || typeof r !== 'object') continue;
-    if (r.type === 'bag' && Array.isArray(r.notes) && String(tagged(r.notes)) !== String(r.notes)) out.push({ ...r, notes: tagged(r.notes) });
+    if (r.type === 'bag' && r.origin === undefined) out.push({ ...r, origin: '', notes: Array.isArray(r.notes) ? tagged(r.notes) : [] });
+    else if (r.type === 'bag' && Array.isArray(r.notes) && String(tagged(r.notes)) !== String(r.notes)) out.push({ ...r, notes: tagged(r.notes) });
     else if (r.type === 'recipe' && r.brewerId === undefined) {
       const { holds, ...rest } = r;
       let brewerId: string | null = null;

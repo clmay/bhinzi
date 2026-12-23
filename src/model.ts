@@ -40,6 +40,8 @@ export interface Bag extends Base {
   type: 'bag';
   name: string;
   roaster: string;
+  /** Where it grew, in the owner's words. Never worked out from the name. */
+  origin: string;
   roasted: string; // 'YYYY-MM-DD' or ''
   size: number | null; // grams, as bought
   /** Grams gone without a cup logged here; set by correcting what's left. */
@@ -145,6 +147,8 @@ export interface Settings extends Base {
   temp: 'C' | 'F';
   bagUnit: 'g' | 'oz';
   sound: boolean;
+  /** Something to read while a step runs. */
+  facts: boolean;
   bagId: string | null;
   recipeId: string | null;
   grinderId: string | null;

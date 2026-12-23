@@ -3,6 +3,7 @@ import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { type Coffee, coffeeList, searchCoffees } from '../catalog';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
+import { COUNTRIES } from '../origin';
 import {
   type Bag, type Cup, cupOf, grams, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
 } from '../model';
@@ -93,6 +94,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         )}
       </Show>
       <TextField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} known={known((b) => b.roaster)} />
+      <TextField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} known={[...new Set([...known((b) => b.origin), ...COUNTRIES])]} placeholder="Where it grew" />
       <Field label="Roasted on">
         {(id) => (
           <input id={id} type="date" max={isoDay(now())} value={props.bag.roasted} class={{ unset: !props.bag.roasted }} onChange={(e) => {
@@ -134,12 +136,12 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
 
 /** What carries over to the next bag of a coffee. */
 const again = (b: Bag): Partial<Bag> => ({
-  name: b.name, roaster: b.roaster, size: b.size, roast: b.roast, process: b.process, notes: [...b.notes], link: b.link, hue: b.hue,
+  name: b.name, roaster: b.roaster, origin: b.origin, size: b.size, roast: b.roast, process: b.process, notes: [...b.notes], link: b.link, hue: b.hue,
 });
 
 export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
   const [draft, setDraft] = createSignal<Draft>({
-    type: 'bag', name: '', roaster: '', roasted: '', size: null, gone: 0, roast: '', process: '', notes: [], link: '', hue: nextHue(bags()), finishedAt: null,
+    type: 'bag', name: '', roaster: '', origin: '', roasted: '', size: null, gone: 0, roast: '', process: '', notes: [], link: '', hue: nextHue(bags()), finishedAt: null,
     ...from,
   });
   let added = false;
@@ -437,7 +439,7 @@ export function BeansPage() {
           <For each={open()}>
             {(b) => (
               <button type="button" class="card bag" data-hue={b.hue} onClick={() => openBag(b.id)}>
-                <span class="roaster">{b.roaster || ' '}</span>
+                <span class="roaster">{[b.roaster, b.origin].filter(Boolean).join(' · ') || ' '}</span>
                 <strong>{b.name}</strong>
                 <Show when={b.notes.length}>
                   <span class="notes">{b.notes.join(', ')}</span>

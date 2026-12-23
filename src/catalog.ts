@@ -118,7 +118,7 @@ export function search(all: Model[], query: string, brewing?: Brewing): Match[] 
 // ---------- Coffees ----------
 
 /** Coffees some roasters sell, as listed in their own shops on 22 December 2026. */
-export type Coffee = Pick<Bag, 'name' | 'roaster' | 'notes' | 'process' | 'roast' | 'link'>;
+export type Coffee = Pick<Bag, 'name' | 'roaster' | 'origin' | 'notes' | 'process' | 'roast' | 'link'>;
 let coffees: Promise<Coffee[]> | undefined;
 export const coffeeList = (): Promise<Coffee[]> =>
   (coffees ??= import('./data/coffees.json').then(
@@ -133,7 +133,7 @@ export function searchCoffees(all: Coffee[], query: string): Coffee[] {
   const words = fold(query).split(' ').filter(Boolean);
   if (words.join('').length < 2) return [];
   return all
-    .map((c) => ({ c, hits: words.map((w) => fits(w, fold(`${c.name} ${c.roaster}`).split(' '))) }))
+    .map((c) => ({ c, hits: words.map((w) => fits(w, fold(`${c.name} ${c.roaster} ${c.origin}`).split(' '))) }))
     .filter((x) => x.hits.every(Boolean))
     .sort((a, b) => b.hits.reduce((n, h) => n + h, 0) - a.hits.reduce((n, h) => n + h, 0))
     .map((x) => x.c);
