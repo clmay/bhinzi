@@ -1,5 +1,5 @@
 // Who and what this is made with.
-import { For } from 'solid-js';
+import { For, type ParentProps } from 'solid-js';
 import facts from '../data/facts.json';
 import packages from '../data/packages.json';
 import silhouettes from '../data/silhouettes.json';
@@ -34,6 +34,16 @@ const site = (url: string) => new URL(url).hostname.replace(/^www\./, '');
 const readings = [...new Map(facts.map((f) => [site(f.src), new URL(f.src).origin])).entries()].sort(([a], [b]) => a.localeCompare(b));
 const roasters = [...new Set(coffees.map((c) => c.roaster))];
 
+/** A long list, folded away until it's wanted. */
+const Fold = (props: ParentProps<{ label: string }>) => (
+  <details>
+    <summary>
+      {props.label} <Icon name="down" size={18} />
+    </summary>
+    {props.children}
+  </details>
+);
+
 const Packages = (props: { list: Package[] }) => (
   <ul class="credits">
     <For each={props.list}>
@@ -66,27 +76,29 @@ export const Colophon = () => (
       <h3>Animals</h3>
       <p>
         All {silhouettes.length} silhouettes come from <Out href="https://www.phylopic.org">PhyloPic</Out>, where artists and scientists give them to
-        everyone. These are in the public domain, or were put there by the people who drew them:
+        everyone. These are in the public domain, or were put there by the people who drew them.
       </p>
-      <ul class="credits">
-        <For each={artists}>
-          {([by, drawn]) => (
-            <li>
-              <span>{by}</span>
-              <small>
-                <For each={drawn}>
-                  {(s, i) => (
-                    <>
-                      {i() ? ', ' : ''}
-                      <Out href={`https://www.phylopic.org/images/${s.id}`}>{s.species}</Out>
-                    </>
-                  )}
-                </For>
-              </small>
-            </li>
-          )}
-        </For>
-      </ul>
+      <Fold label={plural(artists.length, 'artist')}>
+        <ul class="credits">
+          <For each={artists}>
+            {([by, drawn]) => (
+              <li>
+                <span>{by}</span>
+                <small>
+                  <For each={drawn}>
+                    {(s, i) => (
+                      <>
+                        {i() ? ', ' : ''}
+                        <Out href={`https://www.phylopic.org/images/${s.id}`}>{s.species}</Out>
+                      </>
+                    )}
+                  </For>
+                </small>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Fold>
     </section>
 
     <section>
@@ -99,18 +111,18 @@ export const Colophon = () => (
 
     <section>
       <h3>Things to read while you wait</h3>
-      <p>The animal facts were checked against these:</p>
-      <p>
-        <For each={readings}>
-          {([name, url], i) => (
-            <>
-              {i() ? ', ' : ''}
-              <Out href={url}>{name}</Out>
-            </>
-          )}
-        </For>
-        .
-      </p>
+      <p>The animal facts were checked against published sources.</p>
+      <Fold label={plural(readings.length, 'source')}>
+        <ul class="credits">
+          <For each={readings}>
+            {([name, url]) => (
+              <li>
+                <Out href={url}>{name}</Out>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Fold>
     </section>
 
     <section>
@@ -136,7 +148,9 @@ export const Colophon = () => (
         </a>
         .
       </p>
-      <Packages list={shipped} />
+      <Fold label={plural(shipped.length, 'package')}>
+        <Packages list={shipped} />
+      </Fold>
     </section>
 
     <section>
@@ -146,12 +160,9 @@ export const Colophon = () => (
         <Out href="https://vitest.dev">Vitest</Out> and <Out href="https://playwright.dev">Playwright</Out>, and written with the help of{' '}
         <Out href="https://claude.com/claude-code">Claude Code</Out>.
       </p>
-      <details>
-        <summary>
-          {plural(tools.length, 'package')} that made it possible <Icon name="down" size={18} />
-        </summary>
+      <Fold label={plural(tools.length, 'package')}>
         <Packages list={tools} />
-      </details>
+      </Fold>
     </section>
   </div>
 );
