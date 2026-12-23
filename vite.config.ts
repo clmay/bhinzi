@@ -11,11 +11,12 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
-        name: 'Bhinzi',
-        short_name: 'Bhinzi',
+        // Told apart on a home screen that has more than one prototype.
+        name: 'Bhinzi (prototype 2)',
+        short_name: 'Bhinzi 2',
         description: 'Brew better coffee, one cup at a time.',
         display: 'standalone',
-        id: 'bhinzi',
+        id: process.env.BASE_PATH || '/',
         categories: ['food', 'lifestyle'],
         theme_color: '#2c1a10',
         background_color: '#2c1a10',

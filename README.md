@@ -23,4 +23,4 @@ npm run build
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 
-Pushing `prototype-2` builds and publishes it to GitHub Pages, in place of whatever is there.
+Pushing `prototype-2` publishes it at https://www.clm.dev/bhinzi/prototype-2/, beside the other prototypes.
