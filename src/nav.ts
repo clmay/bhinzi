@@ -17,6 +17,8 @@ export interface SheetSpec {
   watch?: () => unknown;
   /** `back`: by the Back button, rather than one on the sheet. */
   onClose?: (back: boolean) => void;
+  /** An address of its own, that can be linked to. */
+  address?: string;
   /** Keeps its height while its contents change, as a search does. */
   tall?: boolean;
 }
@@ -27,7 +29,11 @@ export interface OpenSheet extends SheetSpec {
   from: Element | null;
 }
 
-const fromHash = (): Tab => TABS.find((t) => location.hash === `#/${t}`) ?? 'brew';
+/** The one sheet with an address, for sharing. */
+export const COLOPHON = '#/colophon';
+/** A sheet's address says nothing about the tab under it: that stays as it is. */
+const fromHash = (now: Tab = 'brew'): Tab => (location.hash === COLOPHON ? now : (TABS.find((t) => location.hash === `#/${t}`) ?? 'brew'));
+const urlOf = (t: Tab) => (t === 'brew' ? location.pathname + location.search : `#/${t}`);
 const [tab, setTab] = createSignal<Tab>(typeof location === 'undefined' ? 'brew' : fromHash());
 const [sheets, setSheets] = createSignal<OpenSheet[]>([]);
 export { sheets, tab };
@@ -44,7 +50,7 @@ const depth = () => (history.state?.d as number | undefined) ?? 0;
 
 export function go(to: Tab) {
   if (to === tab()) return window.scrollTo({ top: 0, behavior: 'smooth' });
-  history.pushState({ d: 0 }, '', to === 'brew' ? location.pathname + location.search : `#/${to}`);
+  history.pushState({ d: 0 }, '', urlOf(to));
   flush(() => setTab(to));
   window.scrollTo(0, 0);
 }
@@ -53,7 +59,7 @@ export function openSheet(spec: SheetSpec) {
   const [leaving, setLeaving] = createSignal(false);
   const sheet = { ...spec, id: ++ids, leaving, from: document.activeElement, leave: () => setLeaving(true) };
   stack = [...stack, sheet];
-  history.pushState({ d: stack.length }, '');
+  history.pushState({ d: stack.length }, '', spec.address);
   setSheets((s) => [...s, sheet]);
 }
 
@@ -86,9 +92,12 @@ function trim(to: number, back = false) {
   for (const s of closed) s.onClose?.(back);
 }
 
-export function startNav() {
-  // Sheets don't survive a reload.
-  if (depth()) history.replaceState({ d: 0 }, '');
+/** `openLinked` opens the Colophon. Returns whether the app was opened by a link to it, which the caller follows once it can. */
+export function startNav(openLinked: () => void): boolean {
+  const linked = location.hash === COLOPHON;
+  // Sheets don't survive a reload. A linked one goes over the first tab, so closing it leads into the app.
+  if (linked) history.replaceState({ d: 0 }, '', urlOf('brew'));
+  else if (depth()) history.replaceState({ d: 0 }, '');
   window.addEventListener('popstate', () => {
     if (guard && !going && !stack.length) {
       history.pushState({ d: 0, live: true }, '');
@@ -96,14 +105,18 @@ export function startNav() {
     }
     const back = !going;
     going = false;
+    /** Typed into the address bar, or a link followed, while the app was open. */
+    const link = back && !history.state && location.hash === COLOPHON;
     // Forward (or a reload) can land on an entry for a sheet that's no longer there.
-    if (depth() > stack.length) history.replaceState({ ...history.state, d: stack.length }, '');
+    if (link || depth() > stack.length) history.replaceState({ ...history.state, d: link ? 0 : stack.length }, '', location.hash === COLOPHON ? urlOf(tab()) : undefined);
     trim(depth(), back);
-    setTab(fromHash());
+    setTab(fromHash(tab()));
+    if (link) return openLinked();
     const then = after;
     after = undefined;
     then?.();
   });
+  return linked;
 }
 
 /** Stop guarding without going anywhere: the brew ended somewhere else, such as in another tab. */

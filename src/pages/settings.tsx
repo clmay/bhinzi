@@ -3,7 +3,7 @@ import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
 import { dayName, grams, lengthOf, OZ, plural, type Rec, timeOfDay, waterOf } from '../model';
-import { go, openSheet, tab } from '../nav';
+import { COLOPHON, go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
 import { loadSample } from '../sample';
@@ -84,8 +84,8 @@ function openTrash() {
 const per = () => (settings().bagUnit === 'oz' ? OZ : 1);
 
 /** Fetched when someone looks: the list of thanks is long. */
-const openColophon = () =>
-  openSheet({ title: 'Colophon', view: () => <Loading fallback={<p class="lead">One moment.</p>}><Colophon /></Loading> });
+export const openColophon = () =>
+  openSheet({ title: 'Colophon', address: COLOPHON, view: () => <Loading fallback={<p class="lead">One moment.</p>}><Colophon /></Loading> });
 
 export function SettingsPage() {
   return (
