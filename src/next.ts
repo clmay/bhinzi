@@ -1,10 +1,13 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping, and finishing it.
 import { createMemo, createRoot } from 'solid-js';
-import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor, isInverted } from './model';
+import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
+
+/** Which coffee, brewed which way. */
+const keyOf = (bagId: string | null | undefined, recipeId: string | undefined) => `${bagId ?? ''}|${recipeId ?? ''}`;
 
 export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, left, problems, tweaked } = createRoot(() => {
   const openBags = createMemo(() => bags().filter((b) => !b.finishedAt));
@@ -27,11 +30,11 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
     const r = recipe();
     return r && startFor(bag(), r, cups(), now(), grinder(), brewer()?.brewing);
   });
-  const key = () => `${bag()?.id}|${recipe()?.id}`;
+  const dial = () => settings().dials[keyOf(bag()?.id, recipe()?.id)] as Dial | undefined;
   const tweaks = (): Partial<Params> => {
-    const t = settings().tweaks;
-    if (t?.key !== key()) return {};
-    if (!('grinderId' in t) || t.grinderId === (grinder()?.id ?? null)) return t.params;
+    const t = dial();
+    if (!t) return {};
+    if (t.grinderId === (grinder()?.id ?? null)) return t.params;
     // Changed on another grinder: its setting means nothing on this one.
     const { grind: _, nudge: __, ...rest } = t.params;
     return rest;
@@ -40,24 +43,31 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
     const s = start();
     return s && { ...s.params, ...tweaks() };
   });
+  /** This coffee's own pours if it has any, or the recipe's. */
+  const steps = createMemo(() => (recipe() && params() ? scaleSteps(dial()?.steps ?? start()?.steps ?? recipe()!.steps, params()!.water) : []));
   const tweaked = createMemo(() => {
     const s = start();
-    return !!s && (Object.entries(tweaks()) as [keyof Params, number][]).some(([k, v]) => s.params[k] !== v);
+    if (!s || !recipe()) return false;
+    if (!sameSteps(steps(), scaleSteps(s.steps ?? recipe()!.steps, s.params.water))) return true;
+    return (Object.entries(tweaks()) as [keyof Params, number][]).some(([k, v]) => s.params[k] !== v);
   });
-  const steps = createMemo(() => (recipe() && params() ? scaleSteps(recipe()!.steps, params()!.water) : []));
   const left = createMemo(() => (bag() ? leftIn(bag()!, cups()) : null));
-  const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: recipe()!.steps, brewer: brewer(), kettle: kettle(), left: left() }) : []));
+  const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: steps(), brewer: brewer(), kettle: kettle(), left: left() }) : []));
   return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, left, problems, tweaked };
 });
 
-export function tweak(change: Partial<Params>) {
-  const key = `${bag()?.id}|${recipe()?.id}`;
-  const old = settings().tweaks;
+/** Change the next cup of this coffee, and the ones that follow from it. `pours` go with the water they add up to. */
+export function tweak(change: Partial<Params>, pours?: Step[]) {
+  const key = keyOf(bag()?.id, recipe()?.id);
+  const dials = plain(settings().dials);
+  const old = dials[key] as Dial | undefined;
   const mill = grinder()?.id ?? null;
-  const { grind, nudge, ...rest } = old?.key === key ? old.params : ({} as Partial<Params>);
+  const { grind, nudge, ...rest } = old?.params ?? ({} as Partial<Params>);
   const kept = old?.grinderId === mill ? { ...(grind === undefined ? {} : { grind }), ...(nudge === undefined ? {} : { nudge }) } : {};
-  patchSettings({ tweaks: { key, grinderId: mill, params: { ...rest, ...kept, ...change } } });
+  const its = pours ?? old?.steps;
+  patchSettings({ dials: { ...dials, [key]: { grinderId: mill, params: { ...rest, ...kept, ...change }, ...(its ? { steps: plain(its) } : {}) } } });
 }
+
 /** A recipe to make this cup again with: the one it came from, or another for the same method. */
 export function recipeFor(c: Cup): Recipe | undefined {
   const same = recipes().filter((r) => !!c.brewerId && r.brewerId === c.brewerId);
@@ -70,7 +80,7 @@ export function makeAgain(cup: Cup) {
   if (!r) return;
   patchSettings({ recipeId: r.id });
   const { grind, nudge, ...rest } = cup.params;
-  tweak(cup.grinderId === (grinder()?.id ?? null) ? { ...rest, grind, nudge } : rest);
+  tweak(cup.grinderId === (grinder()?.id ?? null) ? { ...rest, grind, nudge } : rest, cup.steps ?? scaleSteps(r.steps, rest.water));
 }
 
 /** Off the shelf, and on to the next one. */
@@ -88,7 +98,10 @@ export function finishBag(id: string) {
   toast(`${name} finished`, undo);
 }
 
-export const untweak = () => patchSettings({ tweaks: null });
+/** What's still to be brewed for other coffees stays. */
+const dialsWithout = (key: string) => Object.fromEntries(Object.entries(plain(settings().dials)).filter(([k]) => k !== key));
+
+export const untweak = () => patchSettings({ dials: dialsWithout(keyOf(bag()?.id, recipe()?.id)) });
 
 /** Picking a bag also picks the recipe last used for that coffee. */
 export function pickBag(b: Bag | null) {
@@ -97,7 +110,7 @@ export function pickBag(b: Bag | null) {
   patchSettings({ bagId: b?.id ?? 'none', ...(last || seeded ? { recipeId: last || seeded } : {}) });
 }
 
-function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' | 'params'>, at: number): Cup {
+function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' | 'params' | 'steps'>, at: number): Cup {
   return {
     ...fresh(),
     type: 'cup',
@@ -112,11 +125,12 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     at,
     day: b ? ageOn(b.roasted, at) : null,
     params: { ...l.params },
+    ...(r && !sameSteps(l.steps, r.steps) ? { steps: plain(l.steps) } : {}),
     grindWord: r?.grindWord ?? '',
     grinderId: grinder()?.id ?? null,
     fine: fineOf(grinder()),
     secs: null,
-    ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'espresso' ? { espresso: true, aim: r.steps.at(-1)?.secs ?? null } : {}),
+    ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'espresso' ? { espresso: true, aim: l.steps.at(-1)?.secs ?? null } : {}),
     tossed: false,
     rating: 0,
     taste: null,
@@ -139,7 +153,7 @@ export function startBrew() {
       bagId: bag()?.id ?? null,
       recipeId: r.id,
       params: { ...p },
-      steps: scaleSteps(r.steps, p.water),
+      steps: plain(steps()),
       startAt: null,
       took: {},
     },
@@ -163,7 +177,7 @@ export function finishBrew(l: Live): string {
   cancelChimes();
   askToKeep();
   put({ ...newCup(b, r, l, l.startAt ?? Date.now()), id: l.cupId, secs: l.startAt === null ? null : brewSeconds(l, Date.now()) });
-  patchSettings({ live: null, tweaks: null, bagId: usual(b), recipeId: l.recipeId });
+  patchSettings({ live: null, dials: dialsWithout(keyOf(l.bagId, l.recipeId)), bagId: usual(b), recipeId: l.recipeId });
   return l.cupId;
 }
 
@@ -181,10 +195,10 @@ export function logCup(): { id: string; undo: () => void } | undefined {
   const r = recipe();
   const p = params();
   if (!r || !p) return;
-  const cup = newCup(bag(), r, { recipeId: r.id, params: p }, Date.now());
+  const cup = newCup(bag(), r, { recipeId: r.id, params: p, steps: steps() }, Date.now());
   const undo = undoable(() => {
     put(cup);
-    patchSettings({ tweaks: null, bagId: usual(bag()), recipeId: r.id });
+    patchSettings({ dials: dialsWithout(keyOf(bag()?.id, r.id)), bagId: usual(bag()), recipeId: r.id });
   });
   return { id: cup.id, undo };
 }

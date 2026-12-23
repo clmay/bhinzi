@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
   ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
-  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, startOn, suggestion, tagged, timeUp, waterOf,
+  parseClock, parseNumber, phaseOf, poured, repour, resize, sameSteps, scaleSteps, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
@@ -337,4 +337,28 @@ test('filter recipes agree on strength and heat', () => {
     expect(ratio, t.how).toBeLessThanOrEqual(17);
     if (t.temp !== null) expect(t.temp, t.how).toBe(t.brewing === 'aeropress' ? 92 : 95);
   }
+});
+
+test('pouring less in one step leaves every other pour alone', () => {
+  const to = (all: typeof inverted.steps) => all.map((s) => s.to);
+  expect(to(inverted.steps)).toEqual([40, 160, null, 280]);
+  expect(to(repour(inverted.steps, 1, 90))).toEqual([40, 130, null, 250]);
+  expect(to(repour(inverted.steps, 3, 90))).toEqual([40, 160, null, 250]);
+  const less = repour(inverted.steps, 0, null);
+  expect(to(less)).toEqual([null, 120, null, 240]);
+  expect([0, 1, 2, 3].map((i) => poured(less, i))).toEqual([null, 120, null, 120]);
+  expect(sameSteps(repour(less, 0, 40), inverted.steps)).toBe(true);
+});
+
+test("a coffee's own pours come back with its next cup, and reach no other coffee", () => {
+  const r = recipe();
+  const steps = repour(r.steps, 1, 90);
+  const made = cup(bag(), r, noon('2026-12-10'), { steps, params: { ...baseParams(r), water: 250 } });
+  const from = (b: ReturnType<typeof bag>, x: Partial<Recipe> = {}) => startFor(b, { ...r, ...x }, [made], noon('2026-12-12'));
+  expect(from(bag())).toMatchObject({ steps, params: { water: 250, dose: r.dose } });
+  expect(from(bag({ name: 'Other' })).steps).toBeUndefined();
+  // New water in the recipe is new for every coffee.
+  expect(from(bag(), { tuned: { water: noon('2026-12-11') } })).toMatchObject({ steps: undefined, params: { water: 280 } });
+  // Another recipe for the same brewer has steps of its own.
+  expect(startFor(bag(), recipe(), [{ ...made, recipeId: '' }], noon('2026-12-12')).steps).toBeUndefined();
 });

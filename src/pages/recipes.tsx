@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
 import { cups, current, find, fresh, gear, patch, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { clock, type Gear, grams, isInverted, lengthOf, onDial, parseClock, type Recipe, type Step, toC, toF, waterOf } from '../model';
+import { type Brewing, clock, type Gear, grams, isInverted, lengthOf, onDial, parseClock, poured, type Recipe, repour, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
@@ -122,6 +122,54 @@ function openTechniques(g: Gear, then: (id: string) => void) {
   });
 }
 
+/** Every step with its pour, what the scale reads after it, and its time. Used for a recipe and for a coffee's dial-in. */
+export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn: (all: Step[]) => Step[]) => void }) {
+  const set = (i: number, change: Partial<Step>) => props.change((all) => all.map((s, k) => (k === i ? { ...s, ...change } : s)));
+  /** Machines and pots take their water in one go. */
+  const pours = () => !['espresso', 'drip', 'moka'].includes(props.brewing ?? 'other');
+  /** A scale only counts up. */
+  const falls = (i: number) => (poured(props.steps, i) ?? 0) < 0;
+  return (
+    <>
+      <ol class="steps">
+        <For each={props.steps} keyed={false}>
+          {(s, i) => (
+            <li class="card">
+              <div class="step-head">
+                <input type="text" aria-label={`Step ${i + 1} name`} value={s().name} placeholder={`Step ${i + 1}`} autocomplete="off" onInput={(e) => set(i, { name: e.currentTarget.value })} />
+                <IconButton icon="up" label="Move up" disabled={i === 0} onClick={() => props.change((all) => all.map((x, k) => (k === i - 1 ? all[i] : k === i ? all[i - 1] : x)))} />
+                <IconButton icon="trash" label="Remove step" disabled={props.steps.length === 1} onClick={() => props.change((all) => all.filter((_, k) => k !== i))} />
+              </div>
+              <div class={['grid', { three: pours() }]}>
+                <Show when={pours()}>
+                  <Field label="Pour">{(f) => <NumberInput id={f} unit="g" placeholder="None" value={falls(i) ? null : poured(props.steps, i)} onChange={(n) => props.change((all) => repour(all, i, n))} />}</Field>
+                </Show>
+                <Field label={props.brewing === 'espresso' ? 'Out' : 'Scale reads'}>{(f) => <NumberInput id={f} unit="g" placeholder={pours() ? '–' : 'No water'} value={s().to} onChange={(to) => set(i, { to: to || null })} />}</Field>
+                <Field label="Time">
+                  {(f) => <NumberInput id={f} placeholder={pours() ? 'Open' : 'Until I tap'} parse={parseClock} format={clock} value={s().secs} onChange={(secs) => set(i, { secs: secs || null })} />}
+                </Field>
+              </div>
+              <Show when={falls(i)}>
+                <p class="warn">An earlier step already reads more than this.</p>
+              </Show>
+              <input type="text" class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => set(i, { note: e.currentTarget.value })} />
+              <Show when={s().cup || (i > 0 && s().to !== null && props.steps.slice(i + 1).every((x) => x.to === null))}>
+                <label class="check">
+                  <input type="checkbox" class="switch" checked={s().cup} onChange={(e) => set(i, { cup: e.currentTarget.checked })} />
+                  Straight into the cup, after brewing
+                </label>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ol>
+      <button type="button" class="btn" onClick={() => props.change((all) => [...all, { name: '', to: null, secs: 30, note: '', cup: false }])}>
+        <Icon name="plus" size={20} /> Add a step
+      </button>
+    </>
+  );
+}
+
 /** `drop`: this recipe is new, and this takes it away again. */
 export function openRecipe(id: string, drop?: () => void) {
   const recipe = () => find<Recipe>('recipe', id);
@@ -135,16 +183,6 @@ export function openRecipe(id: string, drop?: () => void) {
     if (change.steps && waterOf(change.steps) !== waterOf(was.steps)) tuned.water = Date.now();
     patch<Recipe>(id, { ...change, tuned });
   };
-  const steps = (fn: (s: Step[]) => void) => {
-    const s = current<Recipe>(id)!.steps;
-    fn(s);
-    return s;
-  };
-  const setStep = (i: number, change: Partial<Step>) => {
-    tune({ steps: steps((s) => void Object.assign(s[i], change)) });
-  };
-  /** A scale only counts up. */
-  const falls = (all: Step[], i: number) => all[i].to !== null && all.slice(0, i).some((s) => s.to !== null && s.to > all[i].to!);
   openSheet({
     title: () => recipe()?.name || 'Recipe',
     watch: recipe,
@@ -206,38 +244,7 @@ export function openRecipe(id: string, drop?: () => void) {
                 {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(', ')}
               </span>
             </div>
-            <ol class="steps">
-              <For each={r().steps} keyed={false}>
-                {(s, i) => (
-                  <li class="card">
-                    <div class="step-head">
-                      <input type="text" aria-label={`Step ${i + 1} name`} value={s().name} placeholder={`Step ${i + 1}`} autocomplete="off" onInput={(e) => setStep(i, { name: e.currentTarget.value })} />
-                      <IconButton icon="up" label="Move up" disabled={i === 0} onClick={() => tune({ steps: steps((all) => void all.splice(i - 1, 0, ...all.splice(i, 1))) })} />
-                      <IconButton icon="trash" label="Remove step" disabled={r().steps.length === 1} onClick={() => tune({ steps: steps((all) => void all.splice(i, 1)) })} />
-                    </div>
-                    <div class="grid">
-                      <Field label={itsBrewer()?.brewing === 'espresso' ? 'Out' : 'Scale reads'}>{(f) => <NumberInput id={f} unit="g" placeholder="No water" value={s().to} onChange={(to) => setStep(i, { to: to || null })} />}</Field>
-                      <Field label="Time">
-                        {(f) => <NumberInput id={f} placeholder="Until I tap" parse={parseClock} format={clock} value={s().secs} onChange={(secs) => setStep(i, { secs: secs || null })} />}
-                      </Field>
-                    </div>
-                    <Show when={falls(r().steps, i)}>
-                      <p class="warn">An earlier step already reads more than this.</p>
-                    </Show>
-                    <input type="text" class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => setStep(i, { note: e.currentTarget.value })} />
-                    <Show when={s().cup || (i > 0 && s().to !== null && r().steps.slice(i + 1).every((x) => x.to === null))}>
-                      <label class="check">
-                        <input type="checkbox" class="switch" checked={s().cup} onChange={(e) => setStep(i, { cup: e.currentTarget.checked })} />
-                        Straight into the cup, after brewing
-                      </label>
-                    </Show>
-                  </li>
-                )}
-              </For>
-            </ol>
-            <button type="button" class="btn" onClick={() => patch<Recipe>(id, { steps: steps((all) => void all.push({ name: '', to: null, secs: 30, note: '', cup: false })) })}>
-              <Icon name="plus" size={20} /> Add a step
-            </button>
+            <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => tune({ steps: fn(current<Recipe>(id)!.steps) })} />
             <div class="actions">
               <button type="button" class="btn" onClick={() => { const from = current<Recipe>(id)!; closeSheet(() => openRecipe(addRecipe({ ...from, seeds: [] }))); }}>
                 <Icon name="plus" size={20} /> Duplicate

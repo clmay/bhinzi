@@ -188,6 +188,7 @@ export function NumberInput(props: {
   format?: (n: number) => string;
   /** What the up and down arrows add. */
   by?: number;
+  focus?: boolean;
 }) {
   const show = (n: number | null) =>
     n === null ? '' : props.format ? props.format(n) : String(Math.round(n * 10 ** (props.digits ?? 1)) / 10 ** (props.digits ?? 1));
@@ -200,6 +201,7 @@ export function NumberInput(props: {
         type="text"
         inputmode={props.parse ? 'text' : 'decimal'}
         autocomplete="off"
+        autofocus={props.focus}
         value={typed() ?? show(props.value)}
         placeholder={props.placeholder}
         onFocus={(e) => e.currentTarget.select()}

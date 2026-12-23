@@ -96,5 +96,5 @@ export function loadSample(now = Date.now()) {
   }
   for (const { s, bag, used, dose } of stock) add(s.left === undefined ? bag : { ...bag, gone: Math.max(0, s.size - used - s.left * dose) });
   made.forEach(add);
-  patchSettings({ sampled: true, before, bagId: stock[0].bag.id, recipeId: before.recipeId ?? ways[0].r.id, grinderId: mill?.id ?? before.grinderId, tweaks: null });
+  patchSettings({ sampled: true, before, bagId: stock[0].bag.id, recipeId: before.recipeId ?? ways[0].r.id, grinderId: mill?.id ?? before.grinderId });
 }

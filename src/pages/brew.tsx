@@ -4,13 +4,14 @@ import { createMemo, For, Show } from 'solid-js';
 import { cups, find, gear, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, onDial, phaseOf, PLAIN, type Problem, plural, ratio, resize, scaleSteps, stepName, suggestion, toC, toF, waterOf, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, PLAIN, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
-import { NumberInput, Beans, now, toast, Wordmark } from '../ui';
+import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, tweak, tweaked, untweak } from '../next';
+import { Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openNewBag } from './beans';
+import { openDialIn, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { openGrinders, WayIcon } from './gear';
@@ -150,81 +151,40 @@ export const addBrewer = () =>
 const p = () => params()!;
 
 const espresso = () => brewer()?.brewing === 'espresso';
-const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-const fahrenheit = () => settings().temp === 'F';
 
-/** A number on the card, there to be typed over. */
-function Amount(props: {
-  label: string;
-  value: number | null;
-  unit?: string;
-  digits?: number;
-  by: number;
-  placeholder?: string;
-  onChange: (n: number | null) => void;
-  /** Beside the label. */
-  children?: JSX.Element;
-}) {
+/** A number on the card. Tapping it opens the dial-in there. */
+function Amount(props: { label: string; value: string; unit?: string; at: Spot; children?: JSX.Element }) {
   return (
-    <label class="tile">
+    <div class="tile">
       <span class="tile-top">
         <span>{props.label}</span>
         {props.children}
       </span>
-      <NumberInput label={props.label} value={props.value} unit={props.unit} digits={props.digits} by={props.by} placeholder={props.placeholder} onChange={(n) => props.onChange(n)} />
-    </label>
+      <button type="button" class={['number', { word: !/^[\d.]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openDialIn(props.at)}>
+        {props.value}
+        <Show when={props.unit}>
+          <span class="unit">{props.unit}</span>
+        </Show>
+      </button>
+    </div>
   );
 }
 
 function Amounts() {
   return (
     <div class="tiles">
-      <Amount label="Coffee" unit="g" by={0.5} value={p().dose} onChange={(n) => n !== null && tweak({ dose: within(n, 0.5, 200) })} />
-      <Show
-        when={espresso()}
-        fallback={
-          // The coffee follows the water, so another size is just as strong. The other way round makes it stronger or weaker.
-          <Amount label="Water" unit="g" by={10} digits={0} value={p().water} onChange={(n) => {
-            if (n === null) return;
-            const water = within(Math.round(n), 20, 3000);
-            tweak({ water, dose: resize(p(), water).dose });
-          }} />
-        }
-      >
-        <Amount label="Out" unit="g" by={1} digits={0} value={p().water} onChange={(n) => n !== null && tweak({ water: within(Math.round(n), 5, 200) })} />
-      </Show>
-      <Amount
-        label="Grind"
-        by={grinder()?.step ?? 1}
-        digits={2}
-        value={p().grind}
-        placeholder={grindText({ grind: null, nudge: p().nudge }, recipe()!.grindWord)}
-        onChange={(n) => (n !== null ? tweak({ grind: onDial(grinder(), n), nudge: 0 }) : !grinder() && tweak({ grind: null }))}
-      >
+      <Amount label="Coffee" unit="g" at="dose" value={grams(p().dose).replace(' g', '')} />
+      <Amount label={espresso() ? 'Out' : 'Water'} unit="g" at="steps" value={grams(p().water).replace(' g', '')} />
+      <Amount label="Grind" at="grind" value={grindText(p(), recipe()!.grindWord)}>
         <button type="button" class="mill" aria-label={grinder() ? `On the ${grinder()!.name}. Change grinder` : 'Add your grinder'} onClick={openGrinders}>
           <span>{grinder()?.name ?? 'Add grinder'}</span>
         </button>
       </Amount>
       <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
-        <Amount
-          label="Temp"
-          unit={`°${settings().temp}`}
-          by={1}
-          digits={0}
-          placeholder="–"
-          value={p().temp === null ? null : Math.round(fahrenheit() ? toF(p().temp!) : p().temp!)}
-          onChange={(n) => n !== null && tweak({ temp: fahrenheit() ? toC(within(n, 32, 212)) : within(n, 0, 100) })}
-        />
+        <Amount label="Temp" at="temp" unit={p().temp === null ? undefined : `°${settings().temp}`} value={p().temp === null ? '–' : degrees(p().temp, settings().temp).replace(/°.*/, '')} />
       </Show>
     </div>
   );
-}
-
-/** Takes a number still being typed first. If that brings up something new to know, it's shown instead of starting. */
-function begin() {
-  const before = problems().length;
-  (document.activeElement as HTMLElement | null)?.blur();
-  if (problems().length <= before) startBrew();
 }
 
 /** Where these numbers came from, in a sentence. */
@@ -233,10 +193,7 @@ function Because() {
     const s = start();
     const r = recipe();
     if (!s || !r) return '';
-    if (tweaked()) {
-      const sized = !espresso() && p().water !== s.params.water && p().dose === resize(s.params, p().water).dose;
-      return sized ? `Coffee matched to the water, ${ratio(p())}` : `Changed for this cup, ${ratio(p())}`;
-    }
+    if (tweaked()) return `${bag() ? 'Changed for these beans' : 'Changed for this cup'}, ${ratio(p())}`;
     if (s.seeded) return 'From your dial-in for these beans';
     if (!s.cup) return bag() ? 'First cup with these beans, so from the recipe' : 'From the recipe';
     if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the recipe’s grind';
@@ -258,7 +215,6 @@ function Because() {
 
 
 export function BrewPage() {
-  const steps = createMemo(() => (recipe() && params() ? scaleSteps(recipe()!.steps, params()!.water) : []));
   const unrated = createMemo(() => {
     const last = cups()[0];
     return last && !last.tossed && !last.rating && last.taste === null && now() - last.at < 86_400_000 ? last : undefined;
@@ -342,7 +298,13 @@ export function BrewPage() {
               <div>
                 <Show when={fixFor(problems())}>
                   {(fix) => (
-                    <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
+                    <button type="button" class="pill" onClick={() => {
+                      const to = plain(fix());
+                      const its = scaleSteps(steps(), to.water);
+                      tweak(to, its);
+                      // Which pours should shrink is theirs to say.
+                      if (its.filter((x) => x.to !== null).length > 1) openDialIn('steps');
+                    }}>
                       {grams(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
                     </button>
                   )}
@@ -358,7 +320,7 @@ export function BrewPage() {
               </div>
             </div>
           </Show>
-          <button type="button" class="btn start" disabled={problems().some((x) => x.stop)} onMouseDown={(e) => e.preventDefault()} onClick={begin}>
+          <button type="button" class="btn start" disabled={problems().some((x) => x.stop)} onClick={startBrew}>
             {problems().length && !problems().some((x) => x.stop) ? 'Brew anyway' : 'Start brewing'}
           </button>
         </section>

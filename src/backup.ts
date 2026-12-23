@@ -5,7 +5,7 @@ import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, 
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
-  const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, tweaks: null, before: null } : r));
+  const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, dials: {}, before: null } : r));
   return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: 3, exportedAt: now, records }) };
 }
 
@@ -92,6 +92,7 @@ export function clean(r: Raw): Rec | null {
         at: num(r.at) ?? base.createdAt,
         day: num(r.day),
         params: params(r.params),
+        ...(Array.isArray(r.steps) && r.steps.length ? { steps: r.steps.map(step) } : {}),
         grindWord: str(r.grindWord, 80),
         grinderId: okId(r.grinderId) ? r.grinderId : null,
         fine: typeof r.fine === 'number' && Number.isFinite(r.fine) && r.fine ? r.fine : -1,
@@ -142,7 +143,7 @@ export function clean(r: Raw): Rec | null {
         lowWeight: num(r.lowWeight),
         welcomed: r.welcomed === true,
         sampled: r.sampled === true,
-        tweaks: null,
+        dials: {},
         live: null,
       } satisfies Settings;
     default:

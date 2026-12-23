@@ -122,6 +122,8 @@ export interface Cup extends Base {
   /** Days since roast when brewed. */
   day: number | null;
   params: Params;
+  /** The pours and times it was brewed with, where they weren't the recipe's. The next cup of this coffee has them too. */
+  steps?: Step[];
   grindWord: string;
   grinderId: string | null;
   /** What one step finer adds to the grind on that grinder (−1 on most). */
@@ -158,8 +160,8 @@ export interface Settings extends Base {
   lowCups: number;
   /** Grams; null until they've said how much. */
   lowWeight: number | null;
-  /** Numbers changed for the next cup but not brewed yet. */
-  tweaks: { key: string; params: Partial<Params>; grinderId?: string | null } | null;
+  /** What has been changed for a coffee's next cup but not brewed yet, by bag and recipe. */
+  dials: Record<string, Dial>;
   /** Setup is over, even if every recipe is deleted later. */
   welcomed?: boolean;
   /** The sample data has been put in once; it doesn't come back by itself. */
@@ -167,6 +169,13 @@ export interface Settings extends Base {
   /** What was in use before the sample data came. */
   before?: Pick<Settings, 'bagId' | 'recipeId' | 'grinderId' | 'kettleId'> | null;
   live: Live | null;
+}
+
+export interface Dial {
+  params: Partial<Params>;
+  steps?: Step[];
+  /** The grinder a changed grind was for. */
+  grinderId: string | null;
 }
 
 export type Rec = Bag | Recipe | Cup | Gear | Settings;
@@ -409,6 +418,22 @@ export function scaleSteps(steps: Step[], water: number): Step[] {
   });
 }
 
+/** The same pours, times, and words? */
+export const sameSteps = (a: Step[], b: Step[]) =>
+  a.length === b.length && a.every((s, i) => (['name', 'to', 'secs', 'note', 'cup'] as const).every((k) => s[k] === b[i][k]));
+
+/** What a step adds to the scale; null = no water. */
+export const poured = (steps: Step[], i: number): number | null => (steps[i].to === null ? null : tidy(steps[i].to - waterOf(steps.slice(0, i))));
+
+/** Pour more or less in one step. Every other pour stays as big as it was, so what the scale reads after it moves along. */
+export function repour(steps: Step[], i: number, amount: number | null): Step[] {
+  const by = (amount ?? 0) - (poured(steps, i) ?? 0);
+  return steps.map((s, k) => {
+    if (k === i) return { ...s, to: amount ? tidy(waterOf(steps.slice(0, i)) + amount) : null };
+    return k > i && s.to !== null ? { ...s, to: Math.max(0, tidy(s.to + by)) } : { ...s };
+  });
+}
+
 export const half = (n: number) => Math.round(n * 2) / 2;
 
 /** A bigger or smaller cup of the same strength. */
@@ -444,6 +469,8 @@ export const nextParams = (c: Cup): Params => ({ ...c.params, ...(c.adjust ? sug
 
 export interface Start {
   params: Params;
+  /** This coffee's own pours and times; undefined = the recipe's. */
+  steps?: Step[];
   /** Which cup the numbers come from; undefined = the recipe, or numbers brought in with it. */
   cup?: Cup;
   seeded: boolean;
@@ -488,6 +515,8 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   params = settled(params);
   return {
     params,
+    // Pours belong to the recipe they were changed from, until its water is changed.
+    steps: best.cup?.recipeId === recipe.id && !newer('water') ? best.cup.steps : undefined,
     cup: best.cup,
     seeded: !best.cup,
     older: best !== known[0],
