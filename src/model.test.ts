@@ -1,16 +1,16 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
+  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, isInverted, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
   parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, waterOf,
 } from './model';
-import type { Gear, Recipe } from './model';
+import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
 
 const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
 
 test('every technique is sound, and fits any brewer it is sized to', () => {
-  for (const t of TECHNIQUES)
+  for (const t of TECHNIQUES.filter((x) => x.brewing !== 'espresso'))
     for (const holds of [null, 60, 240, 1000]) {
       const g = gear({ brewing: t.brewing, holds, filters: [] });
       const r = recipeFor(g, t, null);
@@ -197,7 +197,7 @@ test('what stands in the way of a cup, and the cup that would work', () => {
 });
 
 test('a fix never leaves the problem standing', () => {
-  for (const t of TECHNIQUES)
+  for (const t of TECHNIQUES.filter((x) => x.brewing !== 'espresso'))
     for (const holds of [90, 130, 233, 410]) {
       const g = gear({ brewing: t.brewing, holds, filters: [] });
       const params = { dose: t.dose, water: waterOf(t.steps), temp: 90, grind: null, nudge: 0 };
@@ -240,4 +240,33 @@ test('a correction shows in the bag’s history when it was made, not from the s
 test('a total time is only given when it can be known', () => {
   expect(lengthOf(inverted.steps)).toBe('2:00');
   expect(lengthOf(TECHNIQUES.find((t) => t.brewing === 'moka')!.steps)).toBe('');
+});
+
+test('espresso: the basket rules the coffee, and the cup is what comes out', () => {
+  const machine = gear({ name: 'Gaggia', brewing: 'espresso', holds: 17, filters: [] });
+  const t = TECHNIQUES.find((x) => x.brewing === 'espresso')!;
+  const r = { ...recipe(), ...recipeFor(machine, t, null) };
+  expect(r).toMatchObject({ dose: 17, steps: [{ to: 34, secs: 28 }] });
+  const at = (dose: number, left: number | null = null) => problemsWith({ params: { ...baseParams(r), dose }, steps: r.steps, brewer: machine, kettle: gear({ kind: 'kettle', holds: 20 }), left });
+  expect(at(18)).toEqual([]);
+  expect(at(20)).toMatchObject([{ what: 'brewer', stop: false, fix: { dose: 17 } }]);
+  // Too little coffee for a shot can't be fixed with a smaller one.
+  expect(at(17, 12)).toMatchObject([{ what: 'beans', stop: true, fix: undefined }]);
+});
+
+test('a shot off its time asks for another grind, unless it tasted right', () => {
+  const p = { dose: 18, water: 36, temp: 93, grind: 12, nudge: 0 };
+  const shot = (x: Partial<Cup>) => cup(null, recipe(), 1, { params: p, espresso: true, aim: 28, secs: 28, ...x });
+  expect(suggestion(shot({}))).toBeNull();
+  expect(suggestion(shot({ secs: 18 }))).toEqual({ grind: 11 });
+  expect(suggestion(shot({ secs: 41 }))).toEqual({ grind: 13 });
+  expect(suggestion(shot({ secs: 18, taste: 0 }))).toBeNull();
+  expect(suggestion(shot({ body: -1 }))).toEqual({ water: 32 });
+  expect(changeText(p, { water: 32 })).toBe('Less out, 36 → 32 g');
+});
+
+test('which way up an AeroPress recipe goes', () => {
+  expect(isInverted({ name: 'AeroPress inverted' })).toBe(true);
+  expect(isInverted({ name: 'AeroPress inverted', inverted: false })).toBe(false);
+  expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true]);
 });

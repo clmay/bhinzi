@@ -11,7 +11,7 @@ export interface Base {
 }
 
 export type GearKind = 'brewer' | 'grinder' | 'kettle';
-export const BREWS = ['pourover', 'aeropress', 'french', 'release', 'moka', 'other'] as const;
+export const BREWS = ['pourover', 'aeropress', 'espresso', 'french', 'release', 'moka', 'other'] as const;
 /** How a brewer works, which decides its recipes and how strictly its size counts. */
 export type Brewing = (typeof BREWS)[number];
 
@@ -21,7 +21,7 @@ export interface Gear extends Base {
   kind: GearKind;
   name: string;
   brewing: Brewing; // brewers
-  /** Grams of water it takes. Brewers and kettles; null = not known, so nothing is checked. */
+  /** Grams of water it takes; for espresso, grams of coffee its basket takes. Null = not known, so nothing is checked. */
   holds: number | null;
   filters: string[]; // brewers
   min: number | null; // grinders: the range of its dial
@@ -87,6 +87,8 @@ export interface Recipe extends Base {
   name: string;
   filter: string;
   brewerId: string | null;
+  /** AeroPress: brewed upside down. */
+  inverted?: boolean;
   dose: number;
   temp: number | null;
   /** A setting on `grinderId`; another grinder starts from the word. */
@@ -118,6 +120,9 @@ export interface Cup extends Base {
   fine: number;
   /** Seconds the brew took; null if it was logged without the timer. */
   secs: number | null;
+  /** Espresso: `water` is what came out, and `aim` how long the shot was meant to take. */
+  espresso?: boolean;
+  aim?: number | null;
   /** The coffee was used but the brew was thrown out. */
   tossed: boolean;
   rating: number; // 0 = not rated
@@ -142,6 +147,10 @@ export interface Settings extends Base {
   lowCups: number;
   /** Numbers changed for the next cup but not brewed yet. */
   tweaks: { key: string; params: Partial<Params>; grinderId?: string | null } | null;
+  /** Setup is over, even if every recipe is deleted later. */
+  welcomed?: boolean;
+  /** The sample data has been put in once; it doesn't come back by itself. */
+  sampled?: boolean;
   /** What was in use before the sample data came. */
   before?: Pick<Settings, 'bagId' | 'recipeId' | 'grinderId' | 'kettleId'> | null;
   live: Live | null;
@@ -270,7 +279,8 @@ export interface Problem {
 export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear | null; kettle?: Gear | null; left: number | null }): Problem[] {
   const out: Problem[] = [];
   const { params: p, brewer, kettle, left } = a;
-  const water = needs(scaleSteps(a.steps, p.water));
+  const espresso = brewer?.brewing === 'espresso';
+  const water = espresso ? 0 : needs(scaleSteps(a.steps, p.water));
   /** The biggest cup that sends no more than `room` through the brewer. */
   const fit = (room: number) => {
     let total = Math.floor(whole(room) / 5) * 5;
@@ -287,9 +297,13 @@ export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear |
       what: 'beans',
       stop: true,
       text: left < 1 ? 'This bag is empty.' : `This takes ${grams(p.dose)} of coffee, and the bag has ${grams(left)}.`,
-      fix: dose >= 6 ? { dose, water: Math.round((p.water * dose) / p.dose / 5) * 5 } : undefined,
+      // Half a basket doesn't make half a shot.
+      fix: dose >= 6 && !espresso ? { dose, water: Math.round((p.water * dose) / p.dose / 5) * 5 } : undefined,
     });
   }
+  // A gram over is common practice.
+  if (espresso && brewer.holds && p.dose > brewer.holds + 1)
+    out.push({ what: 'brewer', stop: false, text: `This basket is made for ${grams(brewer.holds)}, and this is ${grams(p.dose)}.`, fix: { dose: brewer.holds, water: Math.round((p.water * brewer.holds) / p.dose) } });
   if (brewer?.holds && water > brewer.holds) {
     // Water runs out of a dripper as you pour, and a valve can be opened; the rest hold it all at once.
     const drains = ['pourover', 'release', 'other'].includes(brewer.brewing);
@@ -315,6 +329,8 @@ export function fixFor(list: Problem[]): Problem['fix'] {
 // ---------- Recipes ----------
 
 export const waterOf = (steps: Step[]) => steps.reduce((n, s) => Math.max(n, s.to ?? 0), 0);
+
+export const isInverted = (r: Pick<Recipe, 'name' | 'inverted'>) => r.inverted ?? /invert/i.test(r.name);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
@@ -358,15 +374,20 @@ export const ratio = (p: Params) => (p.dose > 0 ? `1:${Math.round((p.water / p.d
 // ---------- Dialling in ----------
 
 /** The change a review asks for. One grind step for flavour, about 6% more or less coffee for strength. */
-export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine'>): Partial<Params> | null {
+export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | 'espresso' | 'aim' | 'secs'>): Partial<Params> | null {
   const out: Partial<Params> = {};
   const p = c.params;
-  if (c.taste) {
+  // A shot that ran well off its time says so itself, unless the taste has been judged.
+  const off = c.espresso && c.aim && c.secs !== null ? c.secs - c.aim : 0;
+  const taste = c.taste ?? (Math.abs(off) > 5 ? Math.sign(off) : 0);
+  if (taste) {
     // Sour is under-extracted: finer. Bitter is over-extracted: coarser.
-    if (p.grind !== null) out.grind = Math.max(0, tidy(p.grind - c.taste * c.fine));
-    else out.nudge = p.nudge + c.taste;
+    if (p.grind !== null) out.grind = Math.max(0, tidy(p.grind - taste * c.fine));
+    else out.nudge = p.nudge + taste;
   }
-  if (c.body) out.dose = Math.max(0.5, p.dose - c.body * Math.max(0.5, half(p.dose * 0.06)));
+  // The basket decides the coffee in a shot, so strength is a matter of how much comes out.
+  if (c.body && c.espresso) out.water = p.water + c.body * Math.max(1, Math.round(p.water * 0.1));
+  else if (c.body) out.dose = Math.max(0.5, p.dose - c.body * Math.max(0.5, half(p.dose * 0.06)));
   return Object.keys(out).length ? out : null;
 }
 
@@ -409,7 +430,7 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   }
   const newer = (k: keyof Recipe['tuned']) => (recipe.tuned[k] ?? 0) > best.at;
   let params = { ...best.params };
-  if (newer('water')) params = resize(params, waterOf(recipe.steps));
+  if (newer('water')) params = brewing === 'espresso' ? { ...params, water: waterOf(recipe.steps) } : resize(params, waterOf(recipe.steps));
   if (newer('dose')) params.dose = recipe.dose;
   if (newer('temp')) params.temp = recipe.temp;
   if (newer('grind') && recipe.grinderId === mill) Object.assign(params, { grind: recipe.grind, nudge: 0 });
@@ -546,6 +567,7 @@ export function changeText(from: Params, to: Partial<Params>, fine = -1): string
   if (to.nudge !== undefined && to.nudge !== from.nudge) out.push(`grind a touch ${to.nudge < from.nudge ? 'finer' : 'coarser'}`);
   if (to.dose !== undefined && to.dose !== from.dose)
     out.push(`${to.dose > from.dose ? 'more' : 'less'} coffee, ${num(from.dose)} → ${grams(to.dose)}`);
+  if (to.water !== undefined && to.water !== from.water) out.push(`${to.water > from.water ? 'more' : 'less'} out, ${num(from.water)} → ${grams(to.water)}`);
   const text = out.join(' and ');
   return text && text[0].toUpperCase() + text.slice(1);
 }

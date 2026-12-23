@@ -2,16 +2,21 @@ import '@fontsource-variable/bricolage-grotesque/standard.css';
 import { render } from '@solidjs/web';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './app';
-import { openDisk, startDb } from './db';
+import { openDisk, recipes, settings, startDb } from './db';
 import { startNav } from './nav';
 import { startKeep } from './keep';
+import { addSample } from './pages/welcome';
+import { wanted } from './sample';
 import './styles.css';
 import { startClock, tintBrowser, toast } from './ui';
 
 startNav();
 startClock();
 startKeep();
-void startDb(openDisk);
+void startDb(openDisk).then(() => {
+  // Set up before there was a sample shelf: give them one, once.
+  if (recipes().length && !settings().live && wanted()) addSample();
+});
 const update = registerSW({ immediate: true, onNeedRefresh: () => toast('A new Bhinzi is ready', () => void update(true), 'Update') });
 
 render(() => <App />, document.getElementById('root')!);

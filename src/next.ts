@@ -106,6 +106,7 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     grinderId: grinder()?.id ?? null,
     fine: fineOf(grinder()),
     secs: null,
+    ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'espresso' ? { espresso: true, aim: r.steps.at(-1)?.secs ?? null } : {}),
     tossed: false,
     rating: 0,
     taste: null,

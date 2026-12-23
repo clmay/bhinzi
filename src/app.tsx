@@ -1,5 +1,5 @@
 import { Match, Show, Switch, For } from 'solid-js';
-import { cups, bags, dbError, dbReady, gear, recipes, settings } from './db';
+import { cups, bags, dbError, dbReady, recipes, settings } from './db';
 import { Icon, type IconName } from './icons';
 import { go, sheets, type Tab, tab } from './nav';
 import { BeansPage } from './pages/beans';
@@ -36,7 +36,7 @@ const Nav = () => (
 );
 
 export function App() {
-  const isNew = () => !recipes().length && !bags().length && !cups().length && !gear().length;
+  const isNew = () => !recipes().length && !bags().length && !cups().length && !settings().welcomed;
   return (
     <>
       <Switch

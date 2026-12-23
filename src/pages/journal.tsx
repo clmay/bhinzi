@@ -96,7 +96,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   <Field label="Coffee">
                     {(fid) => <NumberInput id={fid} unit="g" value={c().params.dose} onChange={(n) => n && edit({ params: { ...current<Cup>(id)!.params, dose: n } })} />}
                   </Field>
-                  <Field label="Water">
+                  <Field label={c().espresso ? 'Out' : 'Water'}>
                     {(fid) => <NumberInput id={fid} unit="g" value={c().params.water} onChange={(n) => n && edit({ params: { ...current<Cup>(id)!.params, water: n } })} />}
                   </Field>
                   <Field label="Grind">
@@ -160,7 +160,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                     )}
                   </Field>
                 </div>
-                <p class="hint">Coffee to water: {ratio(c().params)}</p>
+                <p class="hint">{c().espresso ? 'In to out' : 'Coffee to water'}: {ratio(c().params)}</p>
               </details>
             <Show when={!justMade}>
               <div class="actions">

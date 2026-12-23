@@ -1,5 +1,5 @@
 // The whole database: plain records, mirrored in memory for the UI, kept in IndexedDB.
-import { createStore, flush } from 'solid-js';
+import { createSignal, createStore, flush } from 'solid-js';
 import type { Bag, Cup, Gear, GearKind, Rec, Recipe, Settings } from './model';
 import { fineOf } from './model';
 import { upgrade } from './upgrade';
@@ -63,6 +63,8 @@ export async function startDb(open: () => Promise<Disk>) {
       s.recs = Object.fromEntries([...raw].map(([id, r]) => [id, plain(r)]));
       s.ready = true;
     });
+    cupList = null;
+    flush(() => setCupTick((n) => n + 1));
   } catch (e) {
     console.error(e);
     setState((s) => void (s.error = e instanceof Error ? e.message : String(e)));
@@ -87,6 +89,10 @@ function merge(to: any, from: any) {
 
 function show(id: string) {
   const r = raw.get(id);
+  if (!r || r.type === 'cup') {
+    cupList = null;
+    setCupTick((n) => n + 1);
+  }
   mirror((s) => {
     if (r && s.recs[id]) merge(s.recs[id], plain(r));
     else if (r) s.recs[id] = plain(r);
@@ -116,7 +122,13 @@ export const settings = (): Settings => {
 };
 export const bags = () => list<Bag>('bag').sort((a, b) => b.createdAt - a.createdAt);
 export const recipes = () => list<Recipe>('recipe').sort((a, b) => a.createdAt - b.createdAt);
-export const cups = () => list<Cup>('cup').sort((a, b) => b.at - a.at);
+/** Cups pile up and are mostly added up, so they're read as one list that changes, not thousands of fields that might. */
+let cupList: Cup[] | null = null;
+const [cupTick, setCupTick] = createSignal(0);
+export const cups = (): Cup[] => {
+  cupTick();
+  return (cupList ??= ([...raw.values()].filter((r) => r.type === 'cup' && r.deletedAt === null) as Cup[]).sort((a, b) => b.at - a.at));
+};
 export const gear = (kind?: GearKind) =>
   list<Gear>('gear')
     .filter((g) => !kind || g.kind === kind)

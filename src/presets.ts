@@ -14,6 +14,7 @@ export interface Technique {
   temp: number;
   grindWord: string;
   steps: Step[];
+  inverted?: boolean;
 }
 
 export const TECHNIQUES: Technique[] = [
@@ -79,17 +80,38 @@ export const TECHNIQUES: Technique[] = [
   {
     brewing: 'aeropress',
     how: 'Inverted',
+    inverted: true,
     blurb: 'Fuller, topped up in the cup',
     filter: 'Metal',
     dose: 17,
     temp: 91,
     grindWord: 'Medium-fine',
     steps: [
-      step('Bloom', 40, 30, 'Stir to wet all the coffee.'),
+      step('Bloom', 40, 30, 'Upside down, on its plunger. Stir to wet all the coffee.'),
       step('Steep', 160, 60, 'Stir once, gently. Screw the cap on.'),
       step('Press', null, 30, 'Flip onto the cup and press gently. Stop at the hiss.'),
       step('Top up', 280, null, 'Add water to the cup.', true),
     ],
+  },
+  {
+    brewing: 'espresso',
+    how: 'Classic',
+    blurb: 'Twice as much out as in',
+    filter: '',
+    dose: 18,
+    temp: 93,
+    grindWord: 'Very fine',
+    steps: [step('Shot', 36, 28, 'Start the pump and the clock together. Stop when the scale gets there.')],
+  },
+  {
+    brewing: 'espresso',
+    how: 'Long and light',
+    blurb: 'Three times out, for lighter roasts',
+    filter: '',
+    dose: 18,
+    temp: 94,
+    grindWord: 'Very fine',
+    steps: [step('Shot', 54, 30, 'Start the pump and the clock together. Stop when the scale gets there.')],
   },
   {
     brewing: 'french',
@@ -161,14 +183,17 @@ export function recipeFor(g: Gear, t: Technique, grinderId: string | null): NewR
   const total = waterOf(t.steps);
   const through = needs(t.steps);
   let water = total;
-  if (g.holds && (through > g.holds || g.brewing === 'moka')) water = Math.floor((total * g.holds) / through / 5) * 5;
+  const espresso = g.brewing === 'espresso';
+  if (espresso) water = Math.round((total * (g.holds ?? t.dose)) / t.dose);
+  else if (g.holds && (through > g.holds || g.brewing === 'moka')) water = Math.floor((total * g.holds) / through / 5) * 5;
   const sized = resize({ dose: t.dose, water: total, temp: t.temp, grind: null, nudge: 0 }, water);
   return {
     type: 'recipe',
     name: g.name,
     filter: g.filters.includes(t.filter) || !g.filters.length ? t.filter : g.filters[0],
     brewerId: g.id,
-    dose: sized.dose,
+    ...(g.brewing === 'aeropress' ? { inverted: !!t.inverted } : {}),
+    dose: espresso ? (g.holds ?? t.dose) : sized.dose,
     temp: t.temp,
     grind: null,
     grinderId,

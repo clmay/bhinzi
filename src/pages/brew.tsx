@@ -1,20 +1,20 @@
 // Home: the next cup, ready to start.
 import { createMemo, For, Show } from 'solid-js';
-import { bags, cups, gear, patchSettings, plain, recipes, settings } from '../db';
+import { cups, find, gear, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, grams, fixFor, grindText, leftIn, lengthOf, onDial, phaseOf, PLAIN, type Problem, plural,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, isInverted, leftIn, lengthOf, onDial, phaseOf, PLAIN, type Problem, plural,
   ratio, resize, scaleSteps, stepName, suggestion, toC, toF, waterOf,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
+import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
 import { NumberInput, Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openNewBag } from './beans';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
-import { openGrinders } from './gear';
-import { openNewRecipe, openRecipe } from './recipes';
+import { openGrinders, WayIcon } from './gear';
+import { openNewRecipe, openRecipe, turnOver } from './recipes';
 import { beginWith, Ways } from './welcome';
 
 /** "Day 9 · Peak · 14 cups left" */
@@ -72,7 +72,10 @@ function pickBeans() {
   });
 }
 
+/** Every recipe, and every brewer that hasn't got one yet: whatever they own can be brewed with. */
 export function pickRecipe() {
+  const bare = () => gear('brewer').filter((g) => !recipes().some((r) => r.brewerId === g.id));
+  const way = (id: string | null) => find<Gear>('gear', id)?.brewing ?? 'other';
   openSheet({
     title: 'How are you brewing?',
     done: 'Close',
@@ -82,6 +85,7 @@ export function pickRecipe() {
           {(r) => (
             <div class={['pick', { on: recipe()?.id === r.id }]}>
               <button type="button" class="pick-main" onClick={() => { patchSettings({ recipeId: r.id }); closeSheet(); }}>
+                <WayIcon brewing={way(r.brewerId)} />
                 <span class="pick-text">
                   <strong>{r.name}</strong>
                   <span class="facts">
@@ -102,13 +106,46 @@ export function pickRecipe() {
             </div>
           )}
         </For>
-        <button type="button" class="btn" onClick={() => closeSheet(() => openNewRecipe((id) => patchSettings({ recipeId: id })))}>
-          <Icon name="plus" /> New recipe
-        </button>
+        <For each={bare()}>
+          {(g) => (
+            <button type="button" class="pick" onClick={() => { beginWith(g); closeSheet(); }}>
+              <WayIcon brewing={g.brewing} />
+              <span class="pick-text">
+                <strong>{g.name}</strong>
+                <span class="facts">Not brewed with yet</span>
+              </span>
+            </button>
+          )}
+        </For>
+        <div class="pair">
+          <button type="button" class="btn" onClick={() => closeSheet(addBrewer)}>
+            <Icon name="plus" size={20} /> Brewer
+          </button>
+          <button type="button" class="btn" onClick={() => closeSheet(() => openNewRecipe((id) => patchSettings({ recipeId: id })))}>
+            <Icon name="plus" size={20} /> Recipe
+          </button>
+        </div>
       </div>
     ),
   });
 }
+
+/** Another brewer, straight into use. */
+export const addBrewer = () =>
+  openSheet({
+    title: 'Add a brewer',
+    done: 'Cancel',
+    view: () => (
+      <Ways
+        then={(g) =>
+          closeSheet(() => {
+            if (!recipes().some((r) => r.brewerId === g.id)) beginWith(g);
+            toast(`${g.name} is ready to brew with`);
+          })
+        }
+      />
+    ),
+  });
 
 function Stepper(props: { label: string; value: number | null; unit?: string; by: number; min?: number; max: number; from?: number; onChange: (n: number) => void; digits?: number }) {
   const min = () => props.min ?? 0;
@@ -137,14 +174,30 @@ const Trouble = (props: { what: Problem['what'][] }) => (
   <For each={problems().filter((x) => props.what.includes(x.what))}>{(x) => <p class="warn">{x.text}</p>}</For>
 );
 
+const espresso = () => brewer()?.brewing === 'espresso';
+
 function editDose() {
   openSheet({
     title: 'Coffee',
     view: () => (
       <>
         <Stepper label="Coffee" unit="g" by={0.5} min={0.5} max={200} value={p().dose} onChange={(dose) => tweak({ dose })} />
-        <p class="explain">More is stronger, less is weaker. The water stays at {grams(p().water)}, which makes this {ratio(p())}.</p>
-        <Trouble what={['beans']} />
+        <p class="explain">
+          {espresso() ? `As much as your basket takes. With ${grams(p().water)} out, that makes ${ratio(p())}.` : `More is stronger, less is weaker. The water stays at ${grams(p().water)}, which makes this ${ratio(p())}.`}
+        </p>
+        <Trouble what={espresso() ? ['beans', 'brewer'] : ['beans']} />
+      </>
+    ),
+  });
+}
+
+function editOut() {
+  openSheet({
+    title: 'Out',
+    view: () => (
+      <>
+        <Stepper label="Out" unit="g" by={1} min={5} max={200} digits={0} value={p().water} onChange={(water) => tweak({ water })} />
+        <p class="explain">What lands in the cup. Less is stronger and thicker, more is lighter. This makes {ratio(p())}.</p>
       </>
     ),
   });
@@ -312,28 +365,53 @@ export function BrewPage() {
           </div>
         }>
         <section class="card hero" data-hue={bag()?.hue ?? PLAIN} aria-label="Your next cup">
-          <div class="hero-top">
-            <p class="roaster">{bag()?.roaster || 'Your next cup'}</p>
-            <button type="button" class="pill" onClick={() => (openBags().length ? pickBeans() : openNewBag((b) => pickBag(b)))}>
-              <Icon name={openBags().length ? 'swap' : 'plus'} size={17} />
-              {openBags().length ? 'Beans' : 'Add beans'}
+          <Show
+            when={openBags().length}
+            fallback={
+              <div class="no-beans">
+                <button type="button" class="btn" onClick={() => openNewBag((b) => pickBag(b))}>
+                  <Icon name="plus" /> Add your beans
+                </button>
+                <p>or just brew without them</p>
+              </div>
+            }
+          >
+            <div class="hero-top">
+              <p class="roaster">{bag()?.roaster || 'Your next cup'}</p>
+              <button type="button" class="pill" onClick={pickBeans}>
+                <Icon name="swap" size={17} />
+                Beans
+              </button>
+            </div>
+            <div>
+              <h2 class={{ long: (bag()?.name.length ?? 0) > 24 }}>{bag()?.name ?? 'No beans picked'}</h2>
+              <Show when={bag()}>{(b) => <BagFacts bag={b()} dose={p().dose} />}</Show>
+            </div>
+          </Show>
+          <Weave hue={bag()?.hue ?? PLAIN} />
+          <div class="method">
+            <WayIcon brewing={brewer()?.brewing ?? 'other'} />
+            <span class="method-name">
+              {/* The switch below already says which way up. */}
+              <strong>{brewer()?.brewing === 'aeropress' ? recipe()!.name.replace(/, (inverted|upright)$/, '') : recipe()!.name}</strong>
+              <Show when={recipe()!.filter}>
+                <small>{recipe()!.filter} filter</small>
+              </Show>
+            </span>
+            <button type="button" class="pill" onClick={pickRecipe}>
+              <Icon name="swap" size={17} />
+              Method
             </button>
           </div>
-          <div>
-            <h2 class={{ long: (bag()?.name.length ?? 0) > 24 }}>{bag()?.name ?? (bags().length ? 'Something else' : 'Any coffee')}</h2>
-            <Show when={bag()}>{(b) => <BagFacts bag={b()} dose={p().dose} />}</Show>
-          </div>
-          <Weave hue={bag()?.hue ?? PLAIN} />
-          <button type="button" class="method" onClick={pickRecipe}>
-            <span>
-              <strong>{recipe()!.name}</strong>
-              <Show when={recipe()!.filter}> · {recipe()!.filter} filter</Show>
-            </span>
-            <Icon name="down" size={20} />
-          </button>
+          <Show when={brewer()?.brewing === 'aeropress'}>
+            <div class="flip" role="group" aria-label="Which way up">
+              <button type="button" aria-pressed={isInverted(recipe()!) ? 'false' : 'true'} onClick={() => turnOver(false)}>Upright</button>
+              <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
+            </div>
+          </Show>
           <div class="tiles">
             <Tile label="Coffee" value={grams(p().dose)} onClick={editDose} />
-            <Tile label="Water" value={grams(p().water)} onClick={editWater} />
+            <Tile label={espresso() ? 'Out' : 'Water'} value={grams(p().water)} onClick={() => (espresso() ? editOut() : editWater())} />
             <Tile label="Grind" value={grindText(p(), recipe()!.grindWord)} wordy={p().grind === null} onClick={editGrind} />
             <Tile label="Temp" value={degrees(p().temp, settings().temp)} onClick={editTemp} />
           </div>
@@ -344,7 +422,7 @@ export function BrewPage() {
                 <Show when={fixFor(problems())}>
                   {(fix) => (
                     <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
-                      {grams(fix().dose)} coffee, {grams(fix().water)} water
+                      {grams(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
                     </button>
                   )}
                 </Show>
@@ -371,7 +449,7 @@ export function BrewPage() {
               <button type="button" class="card nudge" onClick={() => openCup(c().id, true)}>
                 <span>
                   <strong>How was the last one?</strong>
-                  <small>Two taps, and the next is better.</small>
+                  <small>A few taps, and the next is better.</small>
                 </span>
                 <Beans value={0} size={16} />
               </button>

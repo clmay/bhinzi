@@ -10,7 +10,7 @@ import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platf
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
-const verb = (s: Step) => `${s.cup ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : 'Pour'} to`;
+const verb = (s: Step) => `${s.cup ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : /^(shot|pull)/i.test(s.name) ? 'Pull' : 'Pour'} to`;
 const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${verb(s)} ${grams(s.to)}`);
 
 export function LivePage(props: { live: Live }) {

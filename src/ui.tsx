@@ -316,7 +316,9 @@ function Frame(props: { sheet: OpenSheet }) {
           <h2 id={id} tabindex="-1" autofocus>
             {title()}
           </h2>
-          <button type="button" class="text-btn" onClick={() => closeSheet()}>
+          {/* Pressing it leaves a field being typed in alone until the tap is over. Otherwise the number is
+              taken half-way, a warning may appear, the sheet grows, and the button slips from under the finger. */}
+          <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => closeSheet()}>
             {props.sheet.done ?? 'Done'}
           </button>
         </header>

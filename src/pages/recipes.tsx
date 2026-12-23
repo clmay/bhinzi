@@ -1,11 +1,11 @@
 // Recipes: start from a ready-made one, change anything.
 import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
-import { current, find, fresh, gear, patch, put, recipes, settings, undoable } from '../db';
+import { cups, current, find, fresh, gear, patch, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { clock, type Gear, grams, lengthOf, onDial, parseClock, type Recipe, type Step, toC, toF, waterOf } from '../model';
+import { clock, type Gear, grams, isInverted, lengthOf, onDial, parseClock, type Recipe, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { deleteWithUndo, grinder } from '../next';
+import { brewer, deleteWithUndo, grinder, recipe } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
 import { Field, IconButton, NumberInput, TextField, toast } from '../ui';
 import { editing } from './beans';
@@ -44,7 +44,7 @@ export function openNewRecipe(then: (id: string) => void) {
               <span class="pick-text">
                 <strong>{g.name}</strong>
                 <Show when={g.holds}>
-                  <span class="facts">Holds {factOf('brewer', g)}</span>
+                  <span class="facts">{g.brewing === 'espresso' ? '' : 'Holds '}{factOf('brewer', g)}</span>
                 </Show>
               </span>
               <Icon name="right" />
@@ -57,6 +57,16 @@ export function openNewRecipe(then: (id: string) => void) {
       </div>
     ),
   });
+}
+
+/** The same AeroPress the other way up: its own recipe, with its own steps and its own dialled-in numbers. */
+export function turnOver(inverted: boolean) {
+  const g = brewer();
+  if (!g || !recipe() || isInverted(recipe()!) === inverted) return;
+  const lately = (id: string) => cups().find((c) => c.recipeId === id)?.at ?? 0;
+  const other = recipes().filter((r) => r.brewerId === g.id && isInverted(r) === inverted).sort((a, b) => lately(b.id) - lately(a.id))[0];
+  const t = TECHNIQUES.find((x) => x.brewing === 'aeropress' && !!x.inverted === inverted)!;
+  patchSettings({ recipeId: other?.id ?? addRecipe({ ...recipeFor(g, t, grinder()?.id ?? null), name: `${g.name}, ${inverted ? 'inverted' : 'upright'}` }) });
 }
 
 function openTechniques(g: Gear, then: (id: string) => void) {
@@ -115,7 +125,7 @@ function openTechniques(g: Gear, then: (id: string) => void) {
 /** `drop`: this recipe is new, and this takes it away again. */
 export function openRecipe(id: string, drop?: () => void) {
   const recipe = () => find<Recipe>('recipe', id);
-  const brewer = () => find<Gear>('gear', recipe()?.brewerId);
+  const itsBrewer = () => find<Gear>('gear', recipe()?.brewerId);
   const saved = editing<Recipe>(id, () => current<Recipe>(id));
   /** Change a number and note when, so it reaches coffees that already have numbers of their own. */
   const tune = (change: Partial<Recipe>) => {
@@ -149,14 +159,14 @@ export function openRecipe(id: string, drop?: () => void) {
         {(r) => (
           <>
             <TextField label="Name" value={r().name} onChange={(name) => patch<Recipe>(id, { name })} />
-            <Field label="Brewer" hint={brewer() && brewer()!.holds ? `Holds ${factOf('brewer', brewer()!)}` : undefined}>
+            <Field label="Brewer" hint={itsBrewer()?.holds ? `${itsBrewer()!.brewing === 'espresso' ? 'With an' : 'Holds'} ${factOf('brewer', itsBrewer()!)}` : undefined}>
               {(f) => (
                 <select
                   id={f}
-                  value={brewer() ? r().brewerId! : ''}
+                  value={itsBrewer() ? r().brewerId! : ''}
                   onChange={(e) => {
                     if (e.currentTarget.value !== '+') return patch<Recipe>(id, { brewerId: e.currentTarget.value || null });
-                    e.currentTarget.value = brewer() ? r().brewerId! : '';
+                    e.currentTarget.value = itsBrewer() ? r().brewerId! : '';
                     openGearSearch('brewer', (g) => patch<Recipe>(id, { brewerId: g.id }), { title: 'Which brewer?' });
                   }}
                 >
@@ -166,6 +176,12 @@ export function openRecipe(id: string, drop?: () => void) {
                 </select>
               )}
             </Field>
+            <Show when={itsBrewer()?.brewing === 'aeropress'}>
+              <label class="check wide">
+                Inverted
+                <input type="checkbox" class="switch" checked={isInverted(r())} onChange={(e) => patch<Recipe>(id, { inverted: e.currentTarget.checked })} />
+              </label>
+            </Show>
             <div class="grid">
               <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && tune({ dose: Math.min(200, n) })} />}</Field>
               <Field label="Water temp">
@@ -180,7 +196,7 @@ export function openRecipe(id: string, drop?: () => void) {
                 )}
               </Field>
               <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => tune({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
-              <TextField label="Filter" value={r().filter} onChange={(filter) => patch<Recipe>(id, { filter })} known={brewer()?.filters.length ? brewer()!.filters : ['Paper', 'Metal', 'Cloth']} />
+              <TextField label="Filter" value={r().filter} onChange={(filter) => patch<Recipe>(id, { filter })} known={itsBrewer()?.filters.length ? itsBrewer()!.filters : ['Paper', 'Metal', 'Cloth']} />
             </div>
 
             <div class="section-head">
@@ -199,7 +215,7 @@ export function openRecipe(id: string, drop?: () => void) {
                       <IconButton icon="trash" label="Remove step" disabled={r().steps.length === 1} onClick={() => tune({ steps: steps((all) => void all.splice(i, 1)) })} />
                     </div>
                     <div class="grid">
-                      <Field label="Scale reads">{(f) => <NumberInput id={f} unit="g" placeholder="No water" value={s().to} onChange={(to) => setStep(i, { to: to || null })} />}</Field>
+                      <Field label={itsBrewer()?.brewing === 'espresso' ? 'Out' : 'Scale reads'}>{(f) => <NumberInput id={f} unit="g" placeholder="No water" value={s().to} onChange={(to) => setStep(i, { to: to || null })} />}</Field>
                       <Field label="Time">
                         {(f) => <NumberInput id={f} placeholder="Until I tap" parse={parseClock} format={clock} value={s().secs} onChange={(secs) => setStep(i, { secs: secs || null })} />}
                       </Field>

@@ -6,6 +6,7 @@ type Raw = Record<string, any>;
 export const brewingOf = (name: string): Brewing => {
   const n = name.toLowerCase();
   if (/aero\s*press/.test(n)) return 'aeropress';
+  if (/espresso|portafilter/.test(n)) return 'espresso';
   if (/moka|bialetti|stovetop/.test(n)) return 'moka';
   if (/clever|switch|release/.test(n)) return 'release';
   if (/french|cafeti|plunger|chambord/.test(n)) return 'french';

@@ -8,10 +8,12 @@ import { closeSheet, openSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle } from '../next';
 import { Choice, Field, NumberInput, TextField, toast } from '../ui';
 import { editing } from './beans';
+import { addBrewer } from './brew';
 
 export const WAYS: { brewing: Brewing; label: string; like: string }[] = [
   { brewing: 'pourover', label: 'Pour-over', like: 'V60, Chemex, Kalita' },
   { brewing: 'aeropress', label: 'AeroPress', like: 'Original, Go, XL' },
+  { brewing: 'espresso', label: 'Espresso', like: 'Bambino, Gaggia, Flair' },
   { brewing: 'french', label: 'French press', like: 'Chambord, Espro' },
   { brewing: 'release', label: 'Steep and release', like: 'Clever, Hario Switch' },
   { brewing: 'moka', label: 'Moka pot', like: 'Bialetti and friends' },
@@ -21,6 +23,7 @@ export const WAYS: { brewing: Brewing; label: string; like: string }[] = [
 const DRAWN: Record<Brewing, string> = {
   pourover: 'M6 7h20l-7.500 11h-5zM12 18h8M9 21.500h14M10.500 21.500l1.500 6h8l1.500-6M11 10.500l3.500 5M21 10.500l-3.500 5',
   aeropress: 'M11.500 4.500h9M13 4.500V13M19 4.500V13M10.500 10h11v13h-11zM8.500 23h15M10.500 26h11M13 13h6M10.500 18.500h2.500M10.500 15.500h2.500',
+  espresso: 'M5 5h15v5H5zM7 10v2.500h11V10M20 7h7.500M9.500 12.500v3.500M15.500 12.500v3.500M7 19.500h11v3.500a4 4 0 0 1-4 4h-3a4 4 0 0 1-4-4zM18 21h1.500a2 2 0 0 1 0 4H17.500',
   french: 'M9 9h13v18.500H9zM22 12h3.500v9.500H22M15.500 9V4M13.500 4h4M9 17.500h13M8 9h15M11 20.500h9',
   release: 'M7 6h18l-4 13.500H11zM13 19.500v3h6v-3M10 25.500h12M8.200 10.500h15.600M16 22.500v3',
   moka: 'M11 14.500L9.500 5.500h11l2-1.500M20.500 5.500l1.500 9M11 14.500h11M11 14.500L9 27.500h15l-2-13M20.800 7.500h4.700v7M14.500 3.500h3M9.700 22h13.600',
@@ -39,7 +42,7 @@ const WORDS: Record<GearKind, { ask: string; hint: string }> = {
 };
 
 const factLine = (g: Gear) =>
-  g.kind === 'grinder' ? (g.min === null ? 'Range not set' : `Settings ${factOf('grinder', g)}`) : g.holds ? `Holds ${factOf(g.kind, g)}` : 'Size not set';
+  g.kind === 'grinder' ? (g.min === null ? 'Range not set' : `Settings ${factOf('grinder', g)}`) : g.holds ? (g.brewing === 'espresso' ? factOf('brewer', g) : `Holds ${factOf(g.kind, g)}`) : 'Size not set';
 
 /** Search the catalogue. Whatever is typed can always be used as it is. */
 export function openGearSearch(
@@ -156,8 +159,8 @@ function Numbers(props: { gear: Gear | ReturnType<typeof blankGear>; edit: Edit 
     <Show
       when={props.gear.kind === 'grinder'}
       fallback={
-        <Field label="Holds" hint={props.gear.kind === 'kettle' ? 'Its maximum fill line.' : 'As much water as it takes in one brew. 1 ml is 1 g.'}>
-          {(id) => <NumberInput id={id} unit="ml" digits={0} placeholder="Not set" value={props.gear.holds} onChange={(holds) => props.edit({ holds: holds || null })} />}
+        <Field label={props.gear.brewing === 'espresso' ? 'Basket' : 'Holds'} hint={props.gear.brewing === 'espresso' ? 'The coffee your usual basket is made for. It’s often stamped on it.' : props.gear.kind === 'kettle' ? 'Its maximum fill line.' : 'As much water as it takes in one brew. 1 ml is 1 g.'}>
+          {(id) => <NumberInput id={id} unit={props.gear.brewing === 'espresso' ? 'g' : 'ml'} digits={0} placeholder="Not set" value={props.gear.holds} onChange={(holds) => props.edit({ holds: holds || null })} />}
         </Field>
       }
     >
@@ -309,7 +312,7 @@ export function GearList() {
               <button
                 type="button"
                 class="pick"
-                onClick={() => closeSheet(() => openGearSearch(k, (g) => toast(g.kind === 'brewer' ? `${g.name} added` : `${g.name} is now in use`), { title: { brewer: 'Which brewer?', grinder: 'Which grinder?', kettle: 'Which kettle?' }[k] }))}
+                onClick={() => closeSheet(() => (k === 'brewer' ? addBrewer() : openGearSearch(k, (g) => toast(`${g.name} is now in use`), { title: k === 'grinder' ? 'Which grinder?' : 'Which kettle?' })))}
               >
                 <span class="pick-text">
                   <strong>{{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]}</strong>
@@ -353,8 +356,9 @@ export function GearList() {
 }
 
 /** After the brewer: the two things that decide what a cup can be. Each can be skipped. */
-export function askForTheRest(back: () => void) {
-  const kettle = () => openGearSearch('kettle', () => {}, { skip: () => {}, back: () => askForTheRest(back) });
+export function askForTheRest(back: () => void, brewing: Brewing, done: () => void) {
+  // A machine heats its own water.
+  const kettle = () => (brewing === 'espresso' ? done() : openGearSearch('kettle', done, { skip: done, back: () => askForTheRest(back, brewing, done) }));
   openGearSearch('grinder', kettle, { skip: kettle, back });
 }
 
