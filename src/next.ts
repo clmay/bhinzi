@@ -1,14 +1,12 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping and finishing it.
 import { createMemo, createRoot } from 'solid-js';
-import { bags, cups, current, find, fresh, patchSettings, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, grams, type Live, type Params, PLAIN, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
+import { bags, cups, current, everything, find, fresh, gear, patchSettings, put, recipes, remove, settings, undoable } from './db';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
 
-export const LEAD_IN = 5;
-
-export const { openBags, bag, recipe, start, params, tweaked } = createRoot(() => {
+export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, left, problems, tweaked } = createRoot(() => {
   const openBags = createMemo(() => bags().filter((b) => !b.finishedAt));
   const bag = createMemo((): Bag | null => {
     const picked = settings().bagId;
@@ -21,9 +19,13 @@ export const { openBags, bag, recipe, start, params, tweaked } = createRoot(() =
     const all = recipes();
     return all.find((r) => r.id === settings().recipeId) ?? all.find((r) => r.id === cups()[0]?.recipeId) ?? all[0] ?? null;
   });
+  const brewer = createMemo((): Gear | null => find<Gear>('gear', recipe()?.brewerId) ?? null);
+  const inUse = (kind: 'grinder' | 'kettle', id: () => string | null) => createMemo((): Gear | null => gear(kind).find((g) => g.id === id()) ?? gear(kind)[0] ?? null);
+  const grinder = inUse('grinder', () => settings().grinderId);
+  const kettle = inUse('kettle', () => settings().kettleId);
   const start = createMemo(() => {
     const r = recipe();
-    return r && startFor(bag(), r, cups(), now());
+    return r && startFor(bag(), r, cups(), now(), grinder(), brewer()?.brewing);
   });
   const key = () => `${bag()?.id}|${recipe()?.id}`;
   const tweaks = () => (settings().tweaks?.key === key() ? settings().tweaks!.params : {});
@@ -35,7 +37,10 @@ export const { openBags, bag, recipe, start, params, tweaked } = createRoot(() =
     const s = start();
     return !!s && (Object.entries(tweaks()) as [keyof Params, number][]).some(([k, v]) => s.params[k] !== v);
   });
-  return { openBags, bag, recipe, start, params, tweaked };
+  const steps = createMemo(() => (recipe() && params() ? scaleSteps(recipe()!.steps, params()!.water) : []));
+  const left = createMemo(() => (bag() ? leftIn(bag()!, cups()) : null));
+  const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: recipe()!.steps, brewer: brewer(), kettle: kettle(), left: left() }) : []));
+  return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, left, problems, tweaked };
 });
 
 export function tweak(change: Partial<Params>) {
@@ -66,6 +71,8 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     day: b ? ageOn(b.roasted, at) : null,
     params: { ...l.params },
     grindWord: r?.grindWord ?? '',
+    grinderId: grinder()?.id ?? null,
+    fine: fineOf(grinder()),
     secs: null,
     tossed: false,
     rating: 0,
@@ -76,10 +83,11 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
   };
 }
 
+/** Opens the brew screen. The clock waits for a tap there. */
 export function startBrew() {
   const r = recipe();
   const p = params();
-  if (!r || !p || settings().live) return;
+  if (!r || !p || settings().live || problems().some((x) => x.stop)) return;
   unlockSound();
   clearToast();
   patchSettings({
@@ -89,7 +97,7 @@ export function startBrew() {
       recipeId: r.id,
       params: { ...p },
       steps: scaleSteps(r.steps, p.water),
-      startAt: Date.now() + LEAD_IN * 1000,
+      startAt: null,
       took: {},
     },
   });
@@ -111,7 +119,7 @@ export function finishBrew(l: Live): string {
   const r = current<Recipe>(l.recipeId);
   cancelChimes();
   askToKeep();
-  put({ ...newCup(b, r, l, l.startAt), id: l.cupId, secs: brewSeconds(l, Date.now()) });
+  put({ ...newCup(b, r, l, l.startAt ?? Date.now()), id: l.cupId, secs: brewSeconds(l, Date.now()) });
   patchSettings({ live: null, tweaks: null, bagId: usual(b), recipeId: l.recipeId });
   return l.cupId;
 }
@@ -120,9 +128,9 @@ export function finishBrew(l: Live): string {
 export function abandonBrew(l: Live, used: boolean) {
   cancelChimes();
   if (!used) return patchSettings({ live: null });
-  const undo = undoable(() => put({ ...newCup(current<Bag>(l.bagId ?? '') ?? null, current<Recipe>(l.recipeId), l, l.startAt), id: l.cupId, tossed: true, adjust: false }));
+  const undo = undoable(() => put({ ...newCup(current<Bag>(l.bagId ?? '') ?? null, current<Recipe>(l.recipeId), l, l.startAt ?? Date.now()), id: l.cupId, tossed: true, adjust: false }));
   patchSettings({ live: null });
-  toast(`Thrown out. ${grams(l.params.dose)} came off the bag`, undo);
+  toast(`${grams(l.params.dose)} taken off the bag`, undo);
 }
 
 /** Log a cup that was brewed without the timer. */
@@ -142,3 +150,18 @@ export function deleteWithUndo(id: string, what: string) {
   toast(`${what} deleted`, undoable(() => remove(id)));
 }
 
+
+/** Add gear. A first grinder takes over the settings noted before there was one. */
+export function addGear(g: Omit<Gear, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'type'>): Gear {
+  const first = g.kind === 'grinder' && !gear('grinder').length;
+  const made: Gear = { ...g, type: 'gear', ...fresh() };
+  put(made);
+  if (g.kind === 'grinder') patchSettings({ grinderId: made.id });
+  if (g.kind === 'kettle') patchSettings({ kettleId: made.id });
+  if (first)
+    for (const r of everything()) {
+      if (r.type === 'recipe' && r.grinderId === null) put({ ...r, grinderId: made.id });
+      if (r.type === 'cup' && r.grinderId === null && r.params.grind !== null) put({ ...r, grinderId: made.id, fine: fineOf(made) });
+    }
+  return made;
+}

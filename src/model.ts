@@ -6,6 +6,31 @@ export interface Base {
   createdAt: number;
   updatedAt: number;
   deletedAt: number | null;
+  /** Part of the sample data, so it can be cleared away without touching anything real. */
+  sample?: boolean;
+}
+
+export type GearKind = 'brewer' | 'grinder' | 'kettle';
+export const BREWS = ['pourover', 'aeropress', 'french', 'release', 'moka', 'other'] as const;
+/** How a brewer works, which decides its recipes and how strictly its size counts. */
+export type Brewing = (typeof BREWS)[number];
+
+/** A brewer, grinder or kettle the user owns. Filled in from the catalogue, or by hand. */
+export interface Gear extends Base {
+  type: 'gear';
+  kind: GearKind;
+  name: string;
+  brewing: Brewing; // brewers
+  /** Grams of water it takes. Brewers and kettles; null = not known, so nothing is checked. */
+  holds: number | null;
+  filters: string[]; // brewers
+  min: number | null; // grinders: the range of its dial
+  max: number | null;
+  step: number;
+  /** Which way is finer on its dial. */
+  finer: 'low' | 'high';
+  /** Where the dial usually sits for each way of brewing. */
+  start: Partial<Record<Brewing, number>>;
 }
 
 /** One bag of coffee. Only the name is ever required. */
@@ -41,7 +66,7 @@ export interface Params {
   dose: number;
   water: number;
   temp: number | null;
-  grind: number | null; // the number on the grinder; lower is finer
+  grind: number | null; // the number on the grinder
   /** For grinders without a known number: steps finer (−) or coarser (+) than the recipe's word. */
   nudge: number;
 }
@@ -54,15 +79,17 @@ export interface Seed {
   params: Params;
 }
 
+
 export interface Recipe extends Base {
   type: 'recipe';
   name: string;
   filter: string;
-  /** Grams the brewer can hold. */
-  holds: number | null;
+  brewerId: string | null;
   dose: number;
   temp: number | null;
+  /** A setting on `grinderId`; another grinder starts from the word. */
   grind: number | null;
+  grinderId: string | null;
   grindWord: string;
   steps: Step[];
   /** When each number was last changed here. A change made after a coffee's last cup applies to its next one. */
@@ -84,6 +111,9 @@ export interface Cup extends Base {
   day: number | null;
   params: Params;
   grindWord: string;
+  grinderId: string | null;
+  /** What one step finer adds to the grind on that grinder (−1 on most). */
+  fine: number;
   /** Seconds the brew took; null if it was logged without the timer. */
   secs: number | null;
   /** The coffee was used but the brew was thrown out. */
@@ -104,12 +134,16 @@ export interface Settings extends Base {
   sound: boolean;
   bagId: string | null;
   recipeId: string | null;
+  grinderId: string | null;
+  kettleId: string | null;
+  /** Warn when this many cups or fewer are left in a bag; 0 = never. */
+  lowCups: number;
   /** Numbers changed for the next cup but not brewed yet. */
   tweaks: { key: string; params: Partial<Params> } | null;
   live: Live | null;
 }
 
-export type Rec = Bag | Recipe | Cup | Settings;
+export type Rec = Bag | Recipe | Cup | Gear | Settings;
 
 // ---------- Colour ----------
 
@@ -173,14 +207,105 @@ export const leftIn = (bag: Bag, cups: Cup[]): number | null =>
 /** Whole cups left; the hair floating point can lose doesn't cost one. */
 export const cupsLeft = (left: number, dose: number) => (dose > 0 ? Math.floor(left / dose + 1e-6) : 0);
 
+/** How fast a bag is going: grams a day over its last three weeks of use, and the day it runs out at that rate. */
+export function paceOf(bag: Bag, cups: Cup[], now: number): { perDay: number; out: number } | null {
+  const left = leftIn(bag, cups);
+  const mine = cups.filter((c) => c.bagId === bag.id && c.at <= now && now - c.at < 21 * DAY);
+  if (left === null || mine.length < 3) return null;
+  const days = Math.max(1, (now - Math.min(...mine.map((c) => c.at))) / DAY);
+  const perDay = mine.reduce((n, c) => n + c.params.dose, 0) / days;
+  return { perDay, out: now + (left / perDay) * DAY };
+}
+
+/** What was in the bag after each cup, oldest first, beginning with the full bag. */
+export function levelsOf(bag: Bag, cups: Cup[]): { at: number; left: number; cup?: Cup }[] {
+  if (bag.size === null) return [];
+  const mine = cups.filter((c) => c.bagId === bag.id).sort((a, b) => a.at - b.at);
+  let left = Math.max(0, bag.size - bag.gone);
+  const first = Math.min(bag.createdAt, mine[0]?.at ?? bag.createdAt);
+  return [{ at: first, left }, ...mine.map((cup) => ({ at: cup.at, left: (left = Math.max(0, left - cup.params.dose)), cup }))];
+}
+
+// ---------- Gear ----------
+
+const tidy = (n: number) => Math.round(n * 1000) / 1000;
+
+/** What one worthwhile step finer adds to the dial. Dials with hundreds of clicks move several at once. */
+export function fineOf(g: Gear | null | undefined): number {
+  if (!g) return -1;
+  const clicks = g.min !== null && g.max !== null ? (g.max - g.min) / g.step : 40;
+  return tidy(g.step * Math.max(1, Math.round(clicks / 45))) * (g.finer === 'low' ? -1 : 1);
+}
+
+/** The nearest setting the dial really has. */
+export function onDial(g: Gear | null | undefined, n: number): number {
+  if (!g) return Math.max(0, n);
+  const from = g.min ?? 0;
+  const snapped = tidy(from + Math.round((n - from) / g.step) * g.step);
+  return Math.min(g.max ?? Infinity, Math.max(from, snapped));
+}
+
+/** Water that passes through the brewer from the kettle; topping up the cup comes after. */
+export const needs = (steps: Step[]) => steps.reduce((n, s) => (s.cup ? n : Math.max(n, s.to ?? 0)), 0);
+
+export interface Problem {
+  what: 'beans' | 'brewer' | 'kettle';
+  text: string;
+  /** It can't be done, as opposed to being a bad idea. */
+  stop: boolean;
+  /** Numbers that would work. */
+  fix?: Pick<Params, 'dose' | 'water'>;
+}
+
+const fit = (p: Params, water: number) => {
+  const next = resize(p, Math.floor(water / 5) * 5);
+  return { dose: next.dose, water: next.water };
+};
+
+/** Everything that would spoil this cup half-way, found while it can still be put right. */
+export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear | null; kettle?: Gear | null; left: number | null }): Problem[] {
+  const out: Problem[] = [];
+  const { params: p, brewer, kettle, left } = a;
+  const water = needs(scaleSteps(a.steps, p.water));
+  /** The whole cup's water when `room` grams go through the brewer. */
+  const whole = (room: number) => (water ? (p.water * room) / water : p.water);
+  if (left !== null && p.dose > left + 0.25) {
+    // Rounding down keeps the smaller cup within what's there.
+    const dose = Math.floor(left * 2) / 2;
+    out.push({
+      what: 'beans',
+      stop: true,
+      text: left < 1 ? 'This bag is empty.' : `This takes ${grams(p.dose)} of coffee, and the bag has ${grams(left)}.`,
+      fix: dose >= 6 ? { dose, water: Math.round((p.water * dose) / p.dose / 5) * 5 } : undefined,
+    });
+  }
+  if (brewer?.holds && water > brewer.holds) {
+    // Water runs out of a dripper as you pour, and a valve can be opened; the rest hold it all at once.
+    const drains = ['pourover', 'release', 'other'].includes(brewer.brewing);
+    out.push({
+      what: 'brewer',
+      stop: !drains,
+      text: `${brewer.name} ${drains ? 'is made for up to' : 'holds'} ${grams(brewer.holds)}, and this pours ${grams(water)}.`,
+      fix: fit(p, whole(brewer.holds)),
+    });
+  }
+  if (kettle?.holds && water > kettle.holds) {
+    out.push({ what: 'kettle', stop: false, text: `${kettle.name} holds ${grams(kettle.holds)}, and this pours ${grams(water)}. You’d have to refill it.`, fix: fit(p, whole(kettle.holds)) });
+  }
+  return out;
+}
+
+/** One change that settles all of them: the smallest cup any of them asks for. */
+export function fixFor(list: Problem[]): Problem['fix'] {
+  if (list.some((x) => x.stop && !x.fix)) return undefined;
+  return list.map((x) => x.fix).filter((x) => x !== undefined).sort((a, b) => a.water - b.water)[0];
+}
+
 // ---------- Recipes ----------
 
 export const waterOf = (steps: Step[]) => steps.reduce((n, s) => Math.max(n, s.to ?? 0), 0);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
-
-/** The most the brewer has to hold. */
-export const inBrewer = (steps: Step[]) => steps.reduce((n, s) => (s.cup ? n : Math.max(n, s.to ?? 0)), 0);
 
 export const timeOf = (steps: Step[]) => steps.reduce((n, s) => n + (s.secs ?? 0), 0);
 
@@ -219,12 +344,12 @@ export const ratio = (p: Params) => (p.dose > 0 ? `1:${Math.round((p.water / p.d
 // ---------- Dialling in ----------
 
 /** The change a review asks for. One grind step for flavour, about 6% more or less coffee for strength. */
-export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body'>): Partial<Params> | null {
+export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine'>): Partial<Params> | null {
   const out: Partial<Params> = {};
   const p = c.params;
   if (c.taste) {
     // Sour is under-extracted: finer. Bitter is over-extracted: coarser.
-    if (p.grind !== null) out.grind = Math.max(0, p.grind + c.taste);
+    if (p.grind !== null) out.grind = Math.max(0, tidy(p.grind - c.taste * c.fine));
     else out.nudge = p.nudge + c.taste;
   }
   if (c.body) out.dose = Math.max(0.5, p.dose - c.body * Math.max(0.5, half(p.dose * 0.06)));
@@ -245,25 +370,34 @@ export interface Start {
 }
 
 /** The numbers to begin the next cup from. */
-export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number): Start {
+export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number, grinder: Gear | null = null, brewing: Brewing = 'other'): Start {
+  const mill = grinder?.id ?? null;
+  /** A setting only means something on the grinder it was made with. */
+  const dial = (p: Params, on: string | null): Params => (p.grind === null ? p : on === mill ? { ...p, grind: onDial(grinder, p.grind) } : { ...p, grind: null, nudge: 0 });
+  /** Where this grinder would start, never having made this coffee. */
+  const usual = () =>
+    (recipe.grinderId === mill ? recipe.grind : null) ??
+    cups.find((c) => !c.tossed && c.recipeId === recipe.id && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
+    grinder?.start[brewing] ??
+    null;
+  const settled = (p: Params): Params => (p.grind === null && !p.nudge ? { ...p, grind: usual() } : p);
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
   const mine = cups.filter((c) => !c.tossed && c.recipeId === recipe.id).sort((a, b) => b.at - a.at);
   const known: { phase: Phase | null; at: number; params: Params; cup?: Cup }[] = [
-    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: nextParams(cup), cup })),
-    ...recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))),
+    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: dial(nextParams(cup), cup.grinderId), cup })),
+    ...recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).map((s) => ({ ...s, params: dial(s.params, recipe.grinderId) })),
   ].sort((a, b) => b.at - a.at);
   const best = known.find((s) => s.phase === phase) ?? known[0];
   if (!best) {
-    // A coffee that's new here still goes through the same grinder.
-    const grind = recipe.grind ?? mine.find((c) => c.params.grind !== null)?.params.grind ?? null;
-    return { params: { ...baseParams(recipe), grind }, seeded: false, older: false, retuned: false };
+    return { params: settled({ ...baseParams(recipe), grind: null }), seeded: false, older: false, retuned: false };
   }
   const newer = (k: keyof Recipe['tuned']) => (recipe.tuned[k] ?? 0) > best.at;
   let params = { ...best.params };
   if (newer('water')) params = resize(params, waterOf(recipe.steps));
   if (newer('dose')) params.dose = recipe.dose;
   if (newer('temp')) params.temp = recipe.temp;
-  if (newer('grind')) Object.assign(params, { grind: recipe.grind, nudge: 0 });
+  if (newer('grind') && recipe.grinderId === mill) Object.assign(params, { grind: recipe.grind, nudge: 0 });
+  params = settled(params);
   return {
     params,
     cup: best.cup,
@@ -281,14 +415,14 @@ export interface Live {
   recipeId: string;
   params: Params;
   steps: Step[];
-  /** When the first step begins (a few seconds after Start is tapped). */
-  startAt: number;
+  /** When the clock was started; null while getting ready. */
+  startAt: number | null;
   /** Actual lengths of steps that were cut short, extended, or ended by hand. */
   took: Record<number, number>;
 }
 
 export interface Moment {
-  /** Seconds since the first step began; negative during the lead-in. */
+  /** Seconds since the clock was started. */
   t: number;
   index: number;
   /** Seconds into this step. */
@@ -303,7 +437,7 @@ export const stepLength = (l: Live, i: number): number | null => l.took[i] ?? l.
 
 /** Where the brew is. Worked out from the start time alone, so a reload or a locked phone loses nothing. */
 export function momentAt(l: Live, now: number): Moment {
-  const t = (now - l.startAt) / 1000;
+  const t = Math.max(0, (now - (l.startAt ?? now)) / 1000);
   let start = 0;
   let index = 0;
   for (; index < l.steps.length - 1; index++) {
@@ -322,8 +456,8 @@ export function momentAt(l: Live, now: number): Moment {
 /** Times (epoch ms) of the coming step changes that need no tap. */
 export function comingChanges(l: Live, now: number): { at: number; last: boolean }[] {
   const out: { at: number; last: boolean }[] = [];
+  if (l.startAt === null) return out;
   let end = l.startAt;
-  if (end > now) out.push({ at: end, last: false });
   for (let i = 0; i < l.steps.length; i++) {
     const len = stepLength(l, i);
     if (len === null) break;
@@ -386,10 +520,10 @@ export function grindText(p: Pick<Params, 'grind' | 'nudge'>, word: string): str
 }
 
 /** What changes from one set of numbers to the next, in words. */
-export function changeText(from: Params, to: Partial<Params>): string {
+export function changeText(from: Params, to: Partial<Params>, fine = -1): string {
   const out: string[] = [];
   if (to.grind != null && from.grind !== null && to.grind !== from.grind)
-    out.push(`grind ${to.grind < from.grind ? 'finer' : 'coarser'}, ${num(from.grind, 2)} → ${num(to.grind, 2)}`);
+    out.push(`grind ${to.grind < from.grind === fine < 0 ? 'finer' : 'coarser'}, ${num(from.grind, 2)} → ${num(to.grind, 2)}`);
   if (to.nudge !== undefined && to.nudge !== from.nudge) out.push(`grind a touch ${to.nudge < from.nudge ? 'finer' : 'coarser'}`);
   if (to.dose !== undefined && to.dose !== from.dose)
     out.push(`${to.dose > from.dose ? 'more' : 'less'} coffee, ${num(from.dose)} → ${grams(to.dose)}`);

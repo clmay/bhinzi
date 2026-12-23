@@ -1,6 +1,7 @@
 // Backup files, and the way in for data from prototype 1.
 import { current, everything, put, undoable } from './db';
-import { ageOn, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, type Step } from './model';
+import { brewingOf, upgrade } from './upgrade';
+import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, type Step } from './model';
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
@@ -29,7 +30,7 @@ const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: 
 /** Rebuild a record field by field, so a damaged or hostile file can only ever yield whole records. */
 export function clean(r: Raw): Rec | null {
   if (!r || typeof r !== 'object' || !okId(r.id) || (r.id === 'settings') !== (r.type === 'settings')) return null;
-  const base: Base = { id: r.id, createdAt: num(r.createdAt) ?? 0, updatedAt: Math.min(Date.now(), num(r.updatedAt) ?? 0), deletedAt: num(r.deletedAt) };
+  const base: Base = { id: r.id, createdAt: num(r.createdAt) ?? 0, updatedAt: Math.min(Date.now(), num(r.updatedAt) ?? 0), deletedAt: num(r.deletedAt), ...(r.sample === true ? { sample: true } : {}) };
   switch (r.type) {
     case 'bag':
       return {
@@ -55,10 +56,11 @@ export function clean(r: Raw): Rec | null {
         type: 'recipe',
         name: str(r.name, 200) || 'Recipe',
         filter: str(r.filter, 80),
-        holds: num(r.holds),
+        brewerId: okId(r.brewerId) ? r.brewerId : null,
         dose: num(r.dose) || 15,
         temp: num(r.temp),
         grind: num(r.grind),
+        grinderId: okId(r.grinderId) ? r.grinderId : null,
         grindWord: str(r.grindWord, 80),
         steps,
         tuned: { dose: num(r.tuned?.dose) ?? 0, water: num(r.tuned?.water) ?? 0, temp: num(r.tuned?.temp) ?? 0, grind: num(r.tuned?.grind) ?? 0 },
@@ -86,6 +88,8 @@ export function clean(r: Raw): Rec | null {
         day: num(r.day),
         params: params(r.params),
         grindWord: str(r.grindWord, 80),
+        grinderId: okId(r.grinderId) ? r.grinderId : null,
+        fine: typeof r.fine === 'number' && Number.isFinite(r.fine) && r.fine ? r.fine : -1,
         secs: num(r.secs),
         tossed: r.tossed === true,
         rating: Math.min(5, Math.round(num(r.rating) ?? 0)),
@@ -94,6 +98,26 @@ export function clean(r: Raw): Rec | null {
         adjust: r.adjust !== false,
         note: str(r.note, 10_000),
       };
+    case 'gear': {
+      if (!['brewer', 'grinder', 'kettle'].includes(r.kind)) return null;
+      const min = num(r.min);
+      const max = num(r.max);
+      const ranged = min !== null && max !== null && max > min;
+      return {
+        ...base,
+        type: 'gear',
+        kind: r.kind,
+        name: str(r.name, 200) || 'My gear',
+        brewing: BREWS.includes(r.brewing) ? r.brewing : 'other',
+        holds: num(r.holds) || null,
+        filters: words(r.filters),
+        min: ranged ? min : null,
+        max: ranged ? max : null,
+        step: num(r.step) || 1,
+        finer: r.finer === 'high' ? 'high' : 'low',
+        start: Object.fromEntries(BREWS.flatMap((b) => (num(r.start?.[b]) === null ? [] : [[b, r.start[b]]]))),
+      };
+    }
     case 'settings':
       return {
         ...base,
@@ -104,6 +128,9 @@ export function clean(r: Raw): Rec | null {
         sound: r.sound !== false,
         bagId: okId(r.bagId) ? r.bagId : null,
         recipeId: okId(r.recipeId) ? r.recipeId : null,
+        grinderId: okId(r.grinderId) ? r.grinderId : null,
+        kettleId: okId(r.kettleId) ? r.kettleId : null,
+        lowCups: num(r.lowCups) ?? 3,
         tweaks: null,
         live: null,
       } satisfies Settings;
@@ -121,7 +148,10 @@ export function readBackup(text: string): Rec[] {
     throw new Error("That file isn't a Bhinzi backup.");
   }
   if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a Bhinzi backup.");
-  return (file.bhinzi === 3 ? file.records : fromPrototype1(file.records)).map(clean).filter((r: Rec | null) => r !== null);
+  const rows = file.bhinzi === 3 ? file.records : fromPrototype1(file.records);
+  // Upgraded rows come later and win over the ones they replace.
+  const latest = new Map([...rows, ...upgrade(rows)].filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));
+  return [...latest.values()].map(clean).filter((r: Rec | null) => r !== null);
 }
 
 /** Add a backup to what's here. The newer version of a record wins, so nothing recent is lost. */
@@ -178,7 +208,8 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
     type: 'recipe',
     name: m.name,
     filter: v?.filter,
-    holds: num(by.get(m.brewerId)?.maxCapacity),
+    brewerId: by.get(m.brewerId)?.deletedAt == null ? (m.brewerId ?? null) : null,
+    grinderId: m.grinderId ?? null,
     dose: v?.dose,
     temp: v?.temp,
     grind: v?.grind,
@@ -253,6 +284,7 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
         recipe: by.get(b.methodId)?.name,
         at: b.startedAt,
         day: ageOn(bag?.roastDate ?? '', b.startedAt),
+        grinderId: by.get(b.methodId)?.grinderId ?? null,
         params: { ...paramsOf(b.steps, b.planned), dose: num(b.actualDose) ?? b.planned?.dose },
         secs: b.endedAt && b.actual?.[0]?.startedAt ? (b.endedAt - b.actual[0].startedAt) / 1000 : null,
         tossed: b.status !== 'completed',
@@ -261,6 +293,12 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
         note: [tags(review?.tagIds).join(', '), review?.text].filter(Boolean).join('. '),
       };
     });
-  return [...bags, ...recipes, ...cups];
+  const gear = live('equipment')
+    .filter((e) => e.type !== 'scale')
+    .map((e) => {
+      const name = [e.make, e.model].filter(Boolean).join(' ').replace(/^AeroPress Original$/, 'AeroPress');
+      return { ...base(e), type: 'gear', kind: e.type, name, brewing: brewingOf(name), holds: num(e.maxCapacity), filters: e.filterTypes, min: num(e.grindMin), max: num(e.grindMax), step: 1, finer: 'low', start: {} };
+    });
+  return [...bags, ...gear, ...recipes, ...cups];
 }
 

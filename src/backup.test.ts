@@ -48,10 +48,13 @@ test('prototype 1 data becomes bags, recipes and cups', () => {
       stages: [{ name: 'Fading', fromDay: 22, toDay: 35, overrides: { dose: 18 } }],
     },
   ];
-  const [b, r] = fromPrototype1(rows).map(clean) as [Bag, Recipe];
+  const all = fromPrototype1(rows).map(clean);
+  const b = all.find((x) => x?.type === 'bag') as Bag;
+  const r = all.find((x) => x?.type === 'recipe') as Recipe;
   expect(b).toMatchObject({ name: 'Tanzania Aviv Estate', roaster: 'Equiano Coffee', notes: ['Peach'], roasted: '2026-12-03' });
   expect(r.steps.map((s) => s.to)).toEqual([40, 160, null, 280]);
-  expect(r).toMatchObject({ holds: 296, filter: 'Metal' });
+  expect(r).toMatchObject({ brewerId: 'br', filter: 'Metal' });
+  expect(all.find((x) => x?.id === 'br')).toMatchObject({ type: 'gear', kind: 'brewer', holds: 296 });
   // The dial-in's freshness stage still decides the dose.
   expect(startFor(b, r, [], noon('2026-12-10')).params.dose).toBe(17);
   expect(startFor(b, r, [], noon('2026-12-28')).params.dose).toBe(18);
@@ -73,4 +76,19 @@ test('a file cannot pass one kind of record off as another', () => {
   put(b);
   restoreBackup(JSON.stringify({ bhinzi: 3, records: [{ ...cup(b, recipe(), 1), id: b.id, updatedAt: 9e15 }] }));
   expect(current<Bag>(b.id)?.type).toBe('bag');
+});
+
+test('prototype 2 backups gain gear, and their settings stay usable', () => {
+  const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
+  const old = {
+    bhinzi: 3,
+    records: [
+      { ...t, id: 'r1', type: 'recipe', name: 'AeroPress inverted', holds: 230, filter: 'Metal', dose: 17, temp: 90, grind: 12, steps: [{ name: 'Pour', to: 200, secs: 30 }] },
+      { ...t, id: 'c1', type: 'cup', recipeId: 'r1', params: { dose: 17, water: 200, grind: 11 } },
+    ],
+  };
+  const all = readBackup(JSON.stringify(old));
+  const r = all.find((x) => x.id === 'r1') as Recipe;
+  expect(all.find((x) => x.id === r.brewerId)).toMatchObject({ type: 'gear', brewing: 'aeropress', holds: 230 });
+  expect(all.find((x) => x.id === 'c1')).toMatchObject({ grinderId: null, fine: -1 });
 });

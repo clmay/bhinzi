@@ -1,6 +1,7 @@
 // The whole database: plain records, mirrored in memory for the UI, kept in IndexedDB.
 import { createStore, flush } from 'solid-js';
-import type { Bag, Cup, Rec, Recipe, Settings } from './model';
+import type { Bag, Cup, Gear, GearKind, Rec, Recipe, Settings } from './model';
+import { upgrade } from './upgrade';
 
 export interface Disk {
   load(): Promise<Rec[]>;
@@ -32,6 +33,9 @@ const DEFAULTS: Settings = {
   sound: true,
   bagId: null,
   recipeId: null,
+  grinderId: null,
+  kettleId: null,
+  lowCups: 3,
   tweaks: null,
   live: null,
 };
@@ -48,6 +52,10 @@ export async function startDb(open: () => Promise<Disk>) {
     for (const r of await disk.load()) {
       if (r.deletedAt !== null && r.deletedAt < old) disk.del(r.id);
       else raw.set(r.id, r);
+    }
+    for (const r of upgrade([...raw.values()]) as Rec[]) {
+      raw.set(r.id, r);
+      disk.put(r);
     }
     mirror((s) => {
       s.recs = Object.fromEntries([...raw].map(([id, r]) => [id, plain(r)]));
@@ -107,13 +115,17 @@ export const settings = (): Settings => {
 export const bags = () => list<Bag>('bag').sort((a, b) => b.createdAt - a.createdAt);
 export const recipes = () => list<Recipe>('recipe').sort((a, b) => a.createdAt - b.createdAt);
 export const cups = () => list<Cup>('cup').sort((a, b) => b.at - a.at);
+export const gear = (kind?: GearKind) =>
+  list<Gear>('gear')
+    .filter((g) => !kind || g.kind === kind)
+    .sort((a, b) => a.createdAt - b.createdAt);
 export const trash = () =>
   Object.values(state.recs)
     .filter((r) => r.deletedAt !== null)
     .sort((a, b) => b.deletedAt! - a.deletedAt!);
 export const everything = (): Rec[] => [...raw.values()].map(plain);
 
-export function find<T extends Bag | Recipe | Cup>(type: T['type'], id: string | null | undefined): T | undefined {
+export function find<T extends Bag | Recipe | Cup | Gear>(type: T['type'], id: string | null | undefined): T | undefined {
   const r = id ? state.recs[id] : undefined;
   return r && r.type === type && r.deletedAt === null ? (r as T) : undefined;
 }
@@ -181,6 +193,12 @@ export function undoable(fn: () => void): () => void {
 export function emptyTrash() {
   for (const r of [...raw.values()]) if (r.deletedAt !== null) drop(r.id);
 }
+
+/** Clear away the sample data, and only that. */
+export function eraseSample() {
+  for (const r of [...raw.values()]) if (r.sample) drop(r.id);
+}
+export const hasSample = () => Object.values(state.recs).some((r) => r.sample);
 
 export function eraseAll() {
   for (const id of [...raw.keys()]) drop(id);

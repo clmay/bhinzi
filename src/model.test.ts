@@ -1,23 +1,26 @@
 import { expect, test } from 'vitest';
-import { bag, cup, inverted, noon, recipe } from './fixtures';
+import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, grindText, inBrewer, leftIn, type Live, momentAt, nextParams,
+  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, leftIn, type Live, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
   parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, waterOf,
 } from './model';
 import type { Recipe } from './model';
-import { PRESETS } from './presets';
+import { recipeFor, TECHNIQUES } from './presets';
 
 const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
 
-test('every preset is sound: water rises, fits the brewer, has a time', () => {
-  for (const { recipe: r } of PRESETS) {
-    const reads = r.steps.flatMap((s) => (s.to === null ? [] : [s.to]));
-    expect(reads, r.name).toEqual([...reads].sort((a, b) => a - b));
-    expect(inBrewer(r.steps), r.name).toBeLessThanOrEqual(r.holds!);
-    const ratio = waterOf(r.steps) / r.dose;
-    expect(ratio, r.name).toBeGreaterThan(13);
-    expect(ratio, r.name).toBeLessThan(18);
-  }
+test('every technique is sound, and fits any brewer it is sized to', () => {
+  for (const t of TECHNIQUES)
+    for (const holds of [null, 60, 240, 1000]) {
+      const g = gear({ brewing: t.brewing, holds, filters: [] });
+      const r = recipeFor(g, t, null);
+      const reads = r.steps.flatMap((s) => (s.to === null ? [] : [s.to]));
+      expect(reads, t.how).toEqual([...reads].sort((x, y) => x - y));
+      if (holds) expect(needs(r.steps), t.how).toBeLessThanOrEqual(holds);
+      const ratio = waterOf(r.steps) / r.dose;
+      expect(ratio, t.how).toBeGreaterThan(t.brewing === 'moka' ? 8 : 13);
+      expect(ratio, t.how).toBeLessThan(19);
+    }
 });
 
 test('freshness', () => {
@@ -76,7 +79,7 @@ test('the next cup starts from the last at the same freshness, then the last, th
 
 test('the clock moves through the steps by itself and waits where a step has no time', () => {
   const l = live(); // 30 + 60 + 30, then untimed
-  expect(momentAt(l, -3000)).toMatchObject({ t: -3, index: 0, progress: 0 });
+  expect(momentAt({ ...l, startAt: null }, 9e9)).toMatchObject({ t: 0, index: 0, left: 30, progress: 0 });
   expect(momentAt(l, 0)).toMatchObject({ index: 0, left: 30 });
   expect(momentAt(l, 30_000)).toMatchObject({ index: 1, left: 60, into: 0 });
   expect(momentAt(l, 119_000)).toMatchObject({ index: 2, left: 1 });
@@ -98,7 +101,8 @@ test('a timed last step runs over instead of ending the brew', () => {
 });
 
 test('chimes are planned up to the first step that waits', () => {
-  expect(comingChanges(live(), -1000).map((c) => c.at)).toEqual([0, 30_000, 90_000, 120_000]);
+  expect(comingChanges(live(), 0).map((c) => c.at)).toEqual([30_000, 90_000, 120_000]);
+  expect(comingChanges(live(inverted.steps, { startAt: null }), 0)).toEqual([]);
   expect(comingChanges(live(inverted.steps.slice(0, 2)), 31_000)).toEqual([{ at: 90_000, last: true }]);
 });
 
@@ -118,7 +122,7 @@ test('a coffee keeps its numbers when its roaster is filled in or left out', () 
   expect(startFor(bag({ roaster: 'X' }), r, [{ ...made, roaster: 'Y' }], at).cup).toBeUndefined();
 });
 
-test('a new coffee starts from the grinder number last used with the recipe', () => {
+test('a new coffee starts from the number last used with the recipe, on the same grinder', () => {
   const r = recipe({ grind: null });
   const other = cup(bag({ name: 'Other' }), r, 5, { params: { ...baseParams(r), grind: 21 } });
   expect(startFor(bag(), r, [other], noon('2026-12-12'))).toMatchObject({ params: { grind: 21 } });
@@ -142,4 +146,75 @@ test('says when the numbers come from an older cup', () => {
   const newer = cup(b, r, noon('2026-12-10'));
   expect(startFor(b, r, [young, newer], noon('2026-12-12'))).toMatchObject({ cup: newer, older: false });
   expect(startFor(bag({ roasted: '2026-12-11' }), r, [young, newer], noon('2026-12-12'))).toMatchObject({ cup: young, older: true });
+});
+
+test('a setting belongs to its grinder', () => {
+  const mine = encore();
+  const r = recipe({ grind: null });
+  const b = bag();
+  const made = cup(b, r, noon('2026-12-10'), { grinderId: mine.id, params: { ...baseParams(r), grind: 11 } });
+  const at = noon('2026-12-12');
+  expect(startFor(b, r, [made], at, mine, 'aeropress').params.grind).toBe(11);
+  // Another grinder starts from its own chart, or from the recipe's word if it has none.
+  const other = encore({ max: 100, start: { aeropress: 60 } });
+  expect(startFor(b, r, [made], at, other, 'aeropress').params.grind).toBe(60);
+  expect(startFor(b, r, [made], at, encore({ start: {} }), 'aeropress').params.grind).toBeNull();
+  expect(startFor(b, r, [], at, mine, 'aeropress').params.grind).toBe(12);
+});
+
+test('finer follows the dial: which way it runs, how small its steps are, where it ends', () => {
+  expect(fineOf(null)).toBe(-1);
+  expect(fineOf(encore())).toBe(-1);
+  expect(fineOf(encore({ finer: 'high' }))).toBe(1);
+  expect(fineOf(encore({ min: 0, max: 180 }))).toBe(-4);
+  expect(fineOf(encore({ min: 1, max: 11, step: 1 / 3 }))).toBeCloseTo(-0.333, 3);
+  expect([0, 7.2, 99].map((n) => onDial(encore(), n))).toEqual([1, 7, 40]);
+  expect(onDial(encore({ min: 1, max: 11, step: 0.1 }), 4.249)).toBe(4.2);
+  expect([2.98, 3.4, 11].map((n) => onDial(encore({ min: 1, max: 11, step: 1 / 3 }), n))).toEqual([3, 3.333, 11]);
+  const high = cup(null, recipe(), 1, { taste: -1, fine: 1 });
+  expect(suggestion(high)).toEqual({ grind: 13 });
+  expect(changeText(high.params, { grind: 13 }, 1)).toBe('Grind finer, 12 → 13');
+});
+
+test('what stands in the way of a cup, and the cup that would work', () => {
+  const p = baseParams(recipe());
+  const at = (x: Partial<Parameters<typeof problemsWith>[0]>) => problemsWith({ params: p, steps: inverted.steps, brewer: gear(), kettle: null, left: null, ...x });
+  expect(at({})).toEqual([]);
+  expect(at({ left: 17 })).toEqual([]);
+  // Not enough coffee: a smaller cup of the same strength.
+  const short = at({ left: 12.3 });
+  expect(short).toMatchObject([{ what: 'beans', stop: true, fix: { dose: 12, water: 200 } }]);
+  expect(at({ left: 2 })[0].fix).toBeUndefined();
+  // Only what goes through the brewer counts: 160 of these 280 g.
+  const small = at({ brewer: gear({ holds: 100 }) });
+  expect(small).toMatchObject([{ what: 'brewer', stop: true, fix: { water: 175 } }]);
+  expect(problemsWith({ params: { ...p, ...small[0].fix }, steps: inverted.steps, brewer: gear({ holds: 100 }), left: null })).toEqual([]);
+  // Water runs through a pour-over, and a kettle can be refilled, so those only warn.
+  expect(at({ brewer: gear({ brewing: 'pourover', holds: 100 }) })[0].stop).toBe(false);
+  expect(at({ kettle: gear({ kind: 'kettle', holds: 100 }) })).toMatchObject([{ what: 'kettle', stop: false }]);
+  expect(fixFor(at({ left: 12.3, brewer: gear({ holds: 100 }) }))).toMatchObject({ water: 175 });
+  expect(fixFor(at({ left: 0, brewer: gear({ holds: 100 }) }))).toBeUndefined();
+});
+
+test('a fix never leaves the problem standing', () => {
+  for (const t of TECHNIQUES)
+    for (const holds of [90, 130, 233, 410]) {
+      const g = gear({ brewing: t.brewing, holds, filters: [] });
+      const params = { dose: t.dose, water: waterOf(t.steps), temp: 90, grind: null, nudge: 0 };
+      for (const left of [null, 7.4, 11.1]) {
+        const fix = fixFor(problemsWith({ params, steps: t.steps, brewer: g, left }));
+        if (fix) expect(problemsWith({ params: { ...params, ...fix }, steps: t.steps, brewer: g, left }), `${t.how} ${holds} ${left}`).toEqual([]);
+      }
+    }
+});
+
+test('how a bag goes down, and when it runs out', () => {
+  const r = recipe();
+  const b = bag({ size: 170, createdAt: noon('2026-12-01') });
+  const made = [2, 4, 6, 8].map((d) => cup(b, r, noon(`2026-12-0${d}`)));
+  expect(levelsOf(b, made).map((l) => l.left)).toEqual([170, 153, 136, 119, 102]);
+  const pace = paceOf(b, made, noon('2026-12-08'))!;
+  expect(pace.perDay).toBeCloseTo(68 / 6);
+  expect(ageOn('2026-12-08', pace.out)).toBe(9);
+  expect(paceOf(b, made.slice(0, 2), noon('2026-12-08'))).toBeNull();
 });
