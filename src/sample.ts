@@ -80,7 +80,7 @@ export function loadSample(now = Date.now()) {
       const machine = /espresso/i.test(pick.bag.name) ? ways.find((w) => w.g?.brewing === 'espresso') : undefined;
       const { r, g } = machine ?? ways[roll() < 0.45 ? 0 : Math.floor(roll() * ways.length)];
       const early = day > 9;
-      const start = startOn(mill, g?.brewing ?? 'other');
+      const start = startOn(mill, g?.brewing ?? 'other', r.grindWord);
       const params = { ...baseParams(r), grind: mill && start !== undefined ? onDial(mill, start - (early ? 2 * fineOf(mill) : 0)) : null };
       const shot = g?.brewing === 'espresso';
       const aim = timeOf(r.steps);

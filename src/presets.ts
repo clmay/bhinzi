@@ -1,4 +1,5 @@
-// Techniques that work, one or more for each way of brewing. A new recipe is one of these, sized to the brewer.
+// Techniques that work, one or more for each way of brewing. Filter coffee is 1 to 16 or so, at 95 °C (AeroPress 92).
+// A new recipe is one of these, sized to the brewer.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
@@ -25,7 +26,7 @@ export const TECHNIQUES: Technique[] = [
     blurb: 'Clean and bright',
     filter: 'Paper',
     dose: 15,
-    temp: 94,
+    temp: 95,
     grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 45, 45, 'Wet all the coffee, then swirl.'),
@@ -40,12 +41,12 @@ export const TECHNIQUES: Technique[] = [
     blurb: 'Sweet and even, good for flat beds',
     filter: 'Paper',
     dose: 20,
-    temp: 94,
+    temp: 95,
     grindWord: 'Medium',
     steps: [
       step('Bloom', 60, 40, 'Wet all the coffee.'),
-      step('First pour', 180, 40, 'Small circles in the middle.'),
-      step('Second pour', 320, 40, 'Small circles again.'),
+      step('First pour', 190, 40, 'Small circles in the middle.'),
+      step('Second pour', 330, 40, 'Small circles again.'),
       step('Drain', null, 60, 'Let it run through.'),
     ],
   },
@@ -55,7 +56,7 @@ export const TECHNIQUES: Technique[] = [
     blurb: 'Crisp, for two or more',
     filter: 'Paper',
     dose: 30,
-    temp: 94,
+    temp: 95,
     grindWord: 'Medium-coarse',
     steps: [
       step('Bloom', 80, 45, 'Wet all the coffee.'),
@@ -69,9 +70,9 @@ export const TECHNIQUES: Technique[] = [
     how: 'Upright',
     blurb: 'Quick and forgiving',
     filter: 'Paper',
-    dose: 14,
-    temp: 90,
-    grindWord: 'Medium-fine',
+    dose: 12.5,
+    temp: 92,
+    grindWord: 'Fine',
     steps: [
       step('Bloom', 40, 30, 'Wet all the coffee, then swirl.'),
       step('Pour', 200, 15, 'Then set the plunger on top to seal.'),
@@ -86,8 +87,8 @@ export const TECHNIQUES: Technique[] = [
     blurb: 'Fuller, topped up in the cup',
     filter: 'Metal',
     dose: 17,
-    temp: 91,
-    grindWord: 'Medium-fine',
+    temp: 92,
+    grindWord: 'Fine',
     steps: [
       step('Bloom', 40, 30, 'Stir to wet all the coffee.'),
       step('Steep', 160, 60, 'Stir once, gently. Screw the cap on.'),
@@ -138,7 +139,7 @@ export const TECHNIQUES: Technique[] = [
       step('Pour', 500, 30, 'Slow and steady.'),
       step('Steep', null, 180, 'Lid on, plunger up.'),
       step('Stir', null, 30, 'Break the crust and skim the foam.'),
-      step('Settle', null, 150, 'Let the grounds sink.'),
+      step('Settle', null, 300, 'Let the grounds sink.'),
       step('Press', null, 20, 'Press only to the surface, then pour.'),
     ],
   },
@@ -177,7 +178,7 @@ export const TECHNIQUES: Technique[] = [
     blurb: 'A plain start to build on',
     filter: '',
     dose: 15,
-    temp: 94,
+    temp: 95,
     grindWord: 'Medium',
     steps: [step('Bloom', 45, 30, 'Wet all the coffee.'), step('Pour', 250, 45, 'Slow and steady.'), step('Brew', null, 120, 'Leave it be.')],
   },

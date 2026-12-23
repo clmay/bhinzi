@@ -305,3 +305,31 @@ test('running low, by cups, by weight, or never', () => {
   expect(isLow({ ...s, lowBy: 'weight', lowWeight: null }, 1, 15)).toBe(false);
   expect(isLow({ ...s, lowBy: 'never' }, 0, 15)).toBe(false);
 });
+
+test('a grinder starts where the recipe’s word says, not only where the brewer does', () => {
+  const esp = encore({ min: 1, max: 40, start: { espresso: 15, moka: 20, aeropress: 22, pourover: 25, release: 28, french: 32 } });
+  const at = (how: string, g = esp) => {
+    const t = TECHNIQUES.find((x) => x.how === how)!;
+    return startOn(g, t.brewing, t.grindWord);
+  };
+  expect(['Classic', 'Stovetop', 'Upright', 'Inverted', 'Three pours', 'Gentle pulses', 'Steep and release', 'A good pot', 'Big batch', 'Unhurried'].map((h) => at(h))).toEqual([15, 20, 20, 20, 25, 28, 28, 28, 30, 30]);
+  // No espresso on the chart: between moka and its own number. Never coarser than the chart.
+  expect(at('Upright', encore({ min: 1, max: 40, start: { moka: 9, aeropress: 12, pourover: 15 } }))).toBe(10);
+  expect(at('Upright', encore({ min: 0, max: 240, start: { espresso: 40, aeropress: 65, pourover: 100 } }))).toBe(65);
+  // No French press on the chart: as coarse as it does go.
+  expect(at('Big batch', encore({ min: 1, max: 31, start: { pourover: 16, release: 19 } }))).toBe(19);
+  // A dial that runs the other way.
+  expect(at('Upright', encore({ min: 1, max: 70, finer: 'high', start: { moka: 49, aeropress: 39, pourover: 36 } }))).toBe(44);
+  // A word of one's own falls back to the chart.
+  expect(startOn(esp, 'aeropress', 'Like sand')).toBe(22);
+  expect(startOn(encore({ start: {} }), 'aeropress', 'Fine')).toBeUndefined();
+});
+
+test('filter recipes agree on strength and heat', () => {
+  for (const t of TECHNIQUES.filter((x) => !['espresso', 'moka'].includes(x.brewing))) {
+    const ratio = waterOf(t.steps) / t.dose;
+    expect(ratio, t.how).toBeGreaterThanOrEqual(16);
+    expect(ratio, t.how).toBeLessThanOrEqual(17);
+    if (t.temp !== null) expect(t.temp, t.how).toBe(t.brewing === 'aeropress' ? 92 : 95);
+  }
+});

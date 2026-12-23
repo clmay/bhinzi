@@ -277,8 +277,31 @@ export function fineOf(g: Gear | null | undefined): number {
   return tidy(g.step * Math.max(1, Math.round(clicks / 45))) * (g.finer === 'low' ? -1 : 1);
 }
 
-/** Where a grinder's chart would begin. Drip machines take what a flat, slow filter does. */
-export const startOn = (g: Gear | null | undefined, b: Brewing) => g?.start[b] ?? (b === 'drip' ? (g?.start.release ?? g?.start.pourover) : undefined);
+/**
+ * Where to begin on a grinder for a way of brewing and a recipe's grind word. The chart has a point for each way of
+ * brewing; the word says where among them this recipe belongs, so a Chemex's "Medium-coarse" isn't a V60's "Medium-fine".
+ */
+export function startOn(g: Gear | null | undefined, b: Brewing, word = ''): number | undefined {
+  if (!g) return undefined;
+  const s = g.start;
+  const usual = s[b] ?? (b === 'drip' ? (s.release ?? s.pourover) : undefined);
+  if (b === 'espresso' || b === 'moka') return usual;
+  const between = (from: number | undefined, to: number | undefined, part: number) => (from === undefined || to === undefined ? undefined : from + (to - from) * part);
+  const coarser = g.finer === 'low' ? 1 : -1;
+  const w = word.trim().toLowerCase();
+  if (b === 'aeropress') {
+    if (!/^(very )?fine$/.test(w)) return usual;
+    // Charts put it close to pour-over, which is coarse for a two-minute steep: go half-way to espresso instead.
+    const fine = between(s.espresso, s.pourover, 0.5) ?? between(s.moka, s.aeropress, 0.5);
+    if (fine === undefined) return usual;
+    // A setting between two clicks goes to the finer one.
+    const at = onDial(g, fine - coarser * g.step * 0.25);
+    return usual !== undefined && (at - usual) * coarser > 0 ? usual : at;
+  }
+  const medium = s.release ?? between(s.pourover, s.french, 0.35);
+  const at = { 'medium-fine': s.pourover, medium, 'medium-coarse': between(medium, s.french, 0.5) ?? medium, coarse: s.french ?? medium }[w];
+  return at === undefined ? usual : onDial(g, at);
+}
 
 /** The nearest setting the dial really has. */
 export function onDial(g: Gear | null | undefined, n: number): number {
@@ -447,7 +470,7 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   const usual = () =>
     (recipe.grinderId === mill ? recipe.grind : null) ??
     cups.find((c) => !c.tossed && informs(c, recipe) && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
-    startOn(grinder, brewing) ??
+    startOn(grinder, brewing, recipe.grindWord) ??
     null;
   const settled = (p: Params): Params => (p.grind === null && !p.nudge ? { ...p, grind: usual() } : p);
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
