@@ -96,8 +96,8 @@ test('prototype 2 backups gain gear, and their settings stay usable', () => {
 
 test('ready-made recipes without a bloom gain one, once; rewritten ones are left alone', () => {
   const t = { createdAt: 5, updatedAt: 6, deletedAt: null, type: 'recipe', brewerId: null, dose: 14 };
-  const pour = { name: 'Pour', to: 200, secs: 20, note: 'Wet all the coffee, then set the plunger on top to seal.', cup: false };
-  const steep = { name: 'Steep', to: null, secs: 90, note: '', cup: false };
+  const pour = { name: 'Pour', to: 200, secs: 20, note: 'Wet all the coffee, then set the plunger on top to seal.' };
+  const steep = { name: 'Steep', to: null, secs: 90, note: '' };
   const old = { ...t, id: 'a', steps: [pour, steep] };
   const [now] = upgrade([old, { ...t, id: 'b', steps: [{ ...pour, note: 'My way' }, steep] }]);
   expect(now.steps.map((s: { name: string; to: number }) => [s.name, s.to])).toEqual([['Bloom', 40], ['Pour', 200], ['Steep', null]]);

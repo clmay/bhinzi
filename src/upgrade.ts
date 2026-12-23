@@ -22,7 +22,7 @@ function withBloom(r: Raw): Raw {
   if (first?.name !== 'Pour' || second?.name !== 'Steep' || !PLAIN_POUR.test(first.note ?? '') || !(first.to > 0) || !(r.dose > 0)) return r;
   const to = Math.min(Math.round((r.dose * 3) / 5) * 5, Math.round(first.to / 2));
   const seal = /plunger/.test(first.note) ? 'Then set the plunger on top to seal.' : 'Slow and steady.';
-  return { ...r, steps: [{ name: 'Bloom', to, secs: 30, note: 'Wet all the coffee, then swirl.', cup: false }, { ...first, note: seal }, ...r.steps.slice(1)] };
+  return { ...r, steps: [{ name: 'Bloom', to, secs: 30, note: 'Wet all the coffee, then swirl.' }, { ...first, note: seal }, ...r.steps.slice(1)] };
 }
 
 /** Returns the records that changed or were made. */

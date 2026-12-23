@@ -44,6 +44,15 @@ test('scaling keeps targets easy to read and the total exact', () => {
   expect(resize({ dose: 17, water: 280, temp: 90, grind: 12, nudge: 0 }, 355).dose).toBe(21.5);
 });
 
+test('water added after the press is not the brewer’s to hold', () => {
+  const [bloom, steep, press, top] = inverted.steps;
+  expect(needs(inverted.steps)).toBe(160);
+  expect(needs([bloom, { ...top, name: 'Anything' }])).toBe(280);
+  // Poured with a press still to come, it's in the brewer.
+  expect(needs([bloom, steep, { ...press, name: 'Wait' }, top, press])).toBe(280);
+  expect(needs([top])).toBe(280);
+});
+
 test('a review becomes one change for next time', () => {
   const r = recipe();
   const sour = cup(null, r, 1, { taste: -1 });

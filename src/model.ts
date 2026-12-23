@@ -65,8 +65,6 @@ export interface Step {
   /** How long it should take; null = as long as it takes. Either way it ends with a tap. */
   secs: number | null;
   note: string;
-  /** Added after brewing (diluting in the cup), so the brewer needn't hold it. */
-  cup: boolean;
 }
 
 /** The numbers that are dialled in for each coffee. */
@@ -315,8 +313,11 @@ export function onDial(g: Gear | null | undefined, n: number): number {
   return Math.min(g.max ?? Infinity, Math.max(from, snapped));
 }
 
-/** Water that passes through the brewer from the kettle; topping up the cup comes after. */
-export const needs = (steps: Step[]) => steps.reduce((n, s) => (s.cup ? n : Math.max(n, s.to ?? 0)), 0);
+/**
+ * Water that passes through the brewer. A last pour, after a step without one such as a press, has nothing left to brew it:
+ * that's topping up the cup, so the brewer needn't hold it.
+ */
+export const needs = (steps: Step[]) => waterOf(steps.length > 1 && steps.at(-1)!.to !== null && steps.at(-2)!.to === null ? steps.slice(0, -1) : steps);
 
 export interface Problem {
   what: 'beans' | 'brewer' | 'kettle';
@@ -421,7 +422,7 @@ export function scaleSteps(steps: Step[], water: number): Step[] {
 
 /** The same pours, times, and words? */
 export const sameSteps = (a: Step[], b: Step[]) =>
-  a.length === b.length && a.every((s, i) => (['name', 'to', 'secs', 'note', 'cup'] as const).every((k) => s[k] === b[i][k]));
+  a.length === b.length && a.every((s, i) => (['name', 'to', 'secs', 'note'] as const).every((k) => s[k] === b[i][k]));
 
 /** What a step adds to the scale; null = no water. */
 export const poured = (steps: Step[], i: number): number | null => (steps[i].to === null ? null : tidy(steps[i].to - waterOf(steps.slice(0, i))));

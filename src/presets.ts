@@ -4,7 +4,7 @@ import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type S
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
-const step = (name: string, to: number | null, secs: number | null, note = '', cup = false): Step => ({ name, to, secs, note, cup });
+const step = (name: string, to: number | null, secs: number | null, note = ''): Step => ({ name, to, secs, note });
 
 export interface Technique {
   brewing: Brewing;
@@ -109,7 +109,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 40, 30, 'Stir to wet all the coffee.'),
       step('Steep', 160, 60, 'Stir once, gently. Screw the cap on.'),
       step('Press', null, 30, 'Flip onto the cup and press gently. Stop at the hiss.'),
-      step('Top up', 280, null, 'Add water to the cup.', true),
+      step('Top up', 280, null, 'Add water to the cup.'),
     ],
   },
   {

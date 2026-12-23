@@ -17,7 +17,7 @@ import { openCup } from './journal';
 
 /** A machine or a stove does the pouring. */
 const runs = (s: Step) => /^brew/i.test(s.name);
-const verb = (s: Step) => runs(s) ? 'Brew' : `${s.cup ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : /^(shot|pull)/i.test(s.name) ? 'Pull' : 'Pour'} to`;
+const verb = (s: Step) => runs(s) ? 'Brew' : `${/^top/i.test(s.name) ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : /^(shot|pull)/i.test(s.name) ? 'Pull' : 'Pour'} to`;
 /** "Bloom: pour to", but just "Pour to" for a step called Pour. */
 const lead = (s: Step) => (!s.name.trim() || /pour|top|fill|shot|pull|brew/i.test(s.name) ? verb(s) : `${s.name.trim()}: ${verb(s).toLowerCase()}`);
 const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${lead(s)} ${grams(s.to)}`);

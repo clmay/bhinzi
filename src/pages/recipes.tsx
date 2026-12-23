@@ -153,17 +153,11 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
                 <p class="warn">An earlier step already reads more than this.</p>
               </Show>
               <input type="text" class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => set(i, { note: e.currentTarget.value })} />
-              <Show when={s().cup || (i > 0 && s().to !== null && props.steps.slice(i + 1).every((x) => x.to === null))}>
-                <label class="check">
-                  <input type="checkbox" class="switch" checked={s().cup} onChange={(e) => set(i, { cup: e.currentTarget.checked })} />
-                  Straight into the cup, after brewing
-                </label>
-              </Show>
             </li>
           )}
         </For>
       </ol>
-      <button type="button" class="btn" onClick={() => props.change((all) => [...all, { name: '', to: null, secs: 30, note: '', cup: false }])}>
+      <button type="button" class="btn" onClick={() => props.change((all) => [...all, { name: '', to: null, secs: 30, note: '' }])}>
         <Icon name="plus" size={20} /> Add a step
       </button>
     </>

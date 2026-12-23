@@ -25,7 +25,7 @@ const params = (v: Raw = {}): Params => ({
   nudge: Number.isInteger(v?.nudge) ? Math.max(-9, Math.min(9, v.nudge)) : 0,
 });
 
-const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500), cup: s?.cup === true });
+const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500) });
 
 /** Rebuild a record field by field, so a damaged or hostile file can only ever yield whole records. */
 export function clean(r: Raw): Rec | null {
@@ -206,7 +206,7 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
     return parts.map((p, i) => {
       const water = num(values[i]?.water);
       if (water !== null && !p.postBrew) sum += water;
-      return { name: str(p.name), note: str(p.instructions), secs: num(values[i]?.duration), to: water === null ? null : p.postBrew ? water : sum, cup: !!p.postBrew };
+      return { name: str(p.name), note: str(p.instructions), secs: num(values[i]?.duration), to: water === null ? null : p.postBrew ? water : sum };
     });
   };
   const paramsOf = (parts: Raw[], v: Raw): Params => ({
