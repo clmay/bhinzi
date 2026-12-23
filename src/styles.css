@@ -337,6 +337,20 @@ details[open] summary svg { rotate: 180deg; }
 .keep-main { flex: 1; min-width: 0; min-height: 44px; }
 .keep-main strong, .keep-main small { display: block; }
 .keep-main small { color: var(--soft); }
+.how-part { display: grid; gap: 12px; }
+.how-part h3, .colophon h3 { font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.02em; }
+.how b { font-weight: 750; }
+.how-other { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); font-weight: 500; }
+.how-other select { width: auto; }
+.colophon { display: grid; gap: 26px; }
+.colophon-lead { font-size: 1.5rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; text-wrap: balance; }
+.colophon .weave { height: 15px; opacity: 1; background: linear-gradient(90deg, var(--evening)); }
+.colophon section { display: grid; gap: 8px; }
+.colophon p { text-wrap: pretty; }
+.colophon a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.credits { list-style: none; margin: 4px 0 0; padding: 0; }
+.credits li { display: grid; padding: 9px 0; border-top: 1px solid var(--line); font-weight: 600; overflow-wrap: anywhere; }
+.credits small { color: var(--soft); font-weight: 400; }
 .how { display: grid; gap: 12px; padding: 0; list-style: none; counter-reset: how; }
 .how li { counter-increment: how; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: center; min-height: 34px; }
 .how li::before { content: counter(how); display: grid; place-items: center; height: 34px; border-radius: 12px; background: var(--well); font-weight: 700; }
@@ -477,6 +491,7 @@ details[open] summary svg { rotate: 180deg; }
 /* What stands against the sun is dark; the ground under it stays the colour the words are written on. */
 .sunscape .near-dark { color: light-dark(color-mix(in oklab, var(--sky), var(--on) 42%), var(--sky)); }
 .sunscape .ridge { fill: var(--sky); }
+.sunscape .beyond { fill: light-dark(color-mix(in oklab, var(--sky), var(--on) 22%), color-mix(in oklab, var(--sky), var(--b) 16%)); }
 .sunscape .sun { transform: translateY(calc(var(--low, 0) * var(--down))); }
 /* Evening glows as the sun goes. Morning stays steady: a sky that dims while the sun climbs looks like evening. */
 .sunscape .dusk { opacity: calc(0.25 + var(--low, 0) * 0.75); }
@@ -499,7 +514,7 @@ details[open] summary svg { rotate: 180deg; }
 .weed { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
 .bubble { animation: bubble 9s linear infinite; }
 .float { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; opacity: 0; }
-.croc { position: absolute; top: -19px; width: 176px; opacity: 0.3; color: var(--face); animation: drift 150s linear -40s infinite; }
+.croc { position: absolute; opacity: 0.3; color: var(--face); animation: drift 150s linear -40s infinite; }
 .live-fill .croc { color: var(--on); }
 @keyframes show { from { opacity: 0; } }
 @keyframes cross { from { transform: translateX(var(--from)); } to { transform: translateX(var(--to)); } }
@@ -517,6 +532,12 @@ details[open] summary svg { rotate: 180deg; }
 .live-clock .colon { width: 0.3em; }
 .live-clock.quiet { opacity: 0.8; }
 .live-note { font-size: 1.25rem; font-weight: 500; line-height: 1.3; min-height: 2.6em; max-width: 26em; text-wrap: balance; }
+/* Something to read, kept quiet: it must never compete with the step. */
+.fact-place { display: flex; align-items: flex-end; min-height: 72px; margin-bottom: 14px; }
+.fact { width: fit-content; max-width: 100%; margin: 0; padding: 11px 15px; border-radius: 16px; background: color-mix(in srgb, var(--sky) 72%, transparent); font-size: 1.0625rem; font-weight: 500; line-height: 1.35; text-wrap: balance; animation: show 0.8s; }
+.live-fill .fact { background: color-mix(in srgb, var(--m) 74%, transparent); }
+@media (max-height: 600px) { .fact-place { display: none; } }
+.tilt { display: block; width: 100%; min-height: 44px; margin-bottom: 6px; font-size: 0.9375rem; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
 .live-under { display: flex; align-items: flex-end; min-height: 56px; margin-bottom: 14px; }
 .prep h1 { font-size: 2.75rem; }
 .prep .live-main { align-self: end; padding-bottom: 16px; }

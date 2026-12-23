@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js';
+import { For, Show, lazy, Loading } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
@@ -7,9 +7,12 @@ import { go, openSheet, tab } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
 import { loadSample } from '../sample';
+import { allowTilt, canTilt, tiltWanted } from '../tilt';
 import { GearList } from './gear';
 import { KeepCard } from './keep';
 import { openNewRecipe, openRecipe } from './recipes';
+
+const Colophon = lazy(() => import('./colophon').then((m) => ({ default: m.Colophon })));
 
 export function backUp() {
   const f = exportText();
@@ -80,6 +83,10 @@ function openTrash() {
 
 const per = () => (settings().bagUnit === 'oz' ? OZ : 1);
 
+/** Fetched when someone looks: the list of thanks is long. */
+const openColophon = () =>
+  openSheet({ title: 'Colophon', view: () => <Loading fallback={<p class="lead">One moment.</p>}><Colophon /></Loading> });
+
 export function SettingsPage() {
   return (
     <main class="page narrow">
@@ -138,9 +145,19 @@ export function SettingsPage() {
           </Show>
         </div>
         <label class="check wide">
-          Chime at each step
+          Chime when a step’s time is up
           <input type="checkbox" class="switch" checked={settings().sound} onChange={(e) => patchSettings({ sound: e.currentTarget.checked })} />
         </label>
+        <label class="check wide">
+          Something to read while it brews
+          <input type="checkbox" class="switch" checked={settings().facts} onChange={(e) => patchSettings({ facts: e.currentTarget.checked })} />
+        </label>
+        <Show when={canTilt()}>
+          <label class="check wide">
+            Water moves when you tilt the screen
+            <input type="checkbox" class="switch" checked={tiltWanted()} onChange={(e) => void allowTilt(e.currentTarget.checked)} />
+          </label>
+        </Show>
       </section>
 
       <section class="stack">
@@ -182,6 +199,9 @@ export function SettingsPage() {
           </button>
         </div>
       </section>
+      <button type="button" class="text-btn center" onClick={openColophon}>
+        Colophon
+      </button>
     </main>
   );
 }
