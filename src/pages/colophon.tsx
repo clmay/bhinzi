@@ -106,7 +106,7 @@ export const Colophon = () => (
       <h3>Patterns and landscapes</h3>
       <p>
         The borders and weaves borrow the grids, chevrons, and steps of Zimbabwean, southern, and eastern African textiles, pottery, and walls, Great
-        Zimbabwe’s among them. They, the trees, the mountains, and the icons were drawn for Bhinzi in code.
+        Zimbabwe’s among them. They, the trees, the mountains, and the icons are drawn with code for Bhinzi.
       </p>
     </section>
 
