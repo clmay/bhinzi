@@ -298,7 +298,7 @@ const wait = <T>(r: IDBRequest<T>) =>
     r.onerror = () => no(r.error);
   });
 
-/** The first time this prototype opens, it takes a copy of what prototype 3 kept in this browser. That one is left as it was. */
+/** The first time the app opens, it takes a copy of what prototype 3 kept in this browser. That one is left as it was. */
 async function moveIn(name: string, db: IDBDatabase) {
   const flag = `${name}:moved-in`;
   try {
@@ -321,6 +321,7 @@ async function moveIn(name: string, db: IDBDatabase) {
   }
 }
 
+/** The name goes back to the fourth prototype, whose data this is. */
 export async function openDisk(name = 'bhinzi4'): Promise<Disk> {
   const connect = () => {
     const open = indexedDB.open(name, 1);

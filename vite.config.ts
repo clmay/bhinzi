@@ -11,9 +11,8 @@ export default defineConfig({
       registerType: 'prompt',
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
-        // Told apart on a home screen that has more than one prototype.
-        name: 'Bhinzi (prototype 4)',
-        short_name: 'Bhinzi 4',
+        name: 'Bhinzi',
+        short_name: 'Bhinzi',
         description: 'Brew better coffee, one cup at a time.',
         display: 'standalone',
         id: process.env.BASE_PATH || '/',
@@ -28,7 +27,6 @@ export default defineConfig({
       },
     }),
   ],
-  // Its own port, so it can run beside the earlier prototypes.
   clearScreen: false,
   server: { port: 1434, strictPort: true },
   ssr: { resolve: { conditions: ['browser', 'development'] } },
