@@ -1,8 +1,10 @@
-// Will this device keep the data? A private window never does; an app on the home screen has storage of its own.
+// Will this device keep the data? A private window never does; an installed app does.
 import { createSignal } from 'solid-js';
+import { type Here, whereAmI } from './install';
 
 export const installed = () =>
-  matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  // Firefox's app windows on Windows call themselves minimal-ui.
+  ['standalone', 'minimal-ui', 'window-controls-overlay'].some((m) => matchMedia(`(display-mode: ${m})`).matches) || (navigator as { standalone?: boolean }).standalone === true;
 
 /** Private windows refuse the browser's private file storage; that refusal is the tell. (Chrome's don't, so there it stays unknown.) */
 const [forgetful, setForgetful] = createSignal(false);
@@ -15,6 +17,7 @@ const [installer, setInstaller] = createSignal<InstallEvent | null>(null);
 export { installer };
 
 export function startKeep() {
+  void (navigator as { brave?: { isBrave(): Promise<boolean> } }).brave?.isBrave().then(setBrave);
   navigator.storage?.getDirectory?.().catch(() => setForgetful(true));
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
@@ -28,6 +31,6 @@ export function askToKeep() {
   if (!forgetful()) void navigator.storage?.persist?.().catch(() => {});
 }
 
-export type Device = 'ios' | 'android' | 'desktop';
-export const device = (): Device =>
-  /android/i.test(navigator.userAgent) ? 'android' : /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'ios' : 'desktop';
+const [brave, setBrave] = createSignal(false);
+export const here = (): Here => whereAmI(navigator.userAgent, navigator.maxTouchPoints, brave());
+export const onPhone = () => ['iphone', 'ipad', 'android'].includes(here().system);
