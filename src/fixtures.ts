@@ -7,7 +7,7 @@ export const gear = (x: Partial<Gear> = {}): Gear => ({
   ...fresh(), type: 'gear', kind: 'brewer', name: 'AeroPress', brewing: 'aeropress', holds: 240, filters: ['Paper', 'Metal'], min: null, max: null, step: 1, finer: 'low', start: {}, ...x,
 });
 export const encore = (x: Partial<Gear> = {}) => gear({ kind: 'grinder', name: 'Encore', holds: null, min: 1, max: 40, start: { aeropress: 12, pourover: 15 }, ...x });
-export const inverted = recipeFor(gear(), TECHNIQUES.find((t) => t.how === 'Inverted')!, null);
+export const inverted = recipeFor(gear(), TECHNIQUES.find((t) => t.how === 'Topped up')!, null);
 export const recipe = (x: Partial<Recipe> = {}): Recipe => ({ ...inverted, ...fresh(), grind: 12, ...x });
 export const bag = (x: Partial<Bag> = {}): Bag => ({
   ...fresh(), type: 'bag', name: 'Aviv', roaster: 'Equiano', origin: '', roasted: '2026-12-01', size: 340, gone: 0, roast: '', process: '', notes: [], link: '', hue: 'sunrise', finishedAt: null, ...x,

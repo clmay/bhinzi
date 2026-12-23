@@ -277,7 +277,11 @@ test('a shot off its time asks for another grind, unless it tasted right', () =>
 test('which way up an AeroPress recipe goes', () => {
   expect(isInverted({ name: 'AeroPress inverted' })).toBe(true);
   expect(isInverted({ name: 'AeroPress inverted', inverted: false })).toBe(false);
-  expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true]);
+  expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true, true]);
+  // Turning it over changes nothing about the coffee.
+  const [up, over] = TECHNIQUES.filter((t) => t.brewing === 'aeropress');
+  const same = (t: typeof up) => [t.dose, waterOf(t.steps), t.temp, t.grindWord, t.filter, t.steps.map((s) => [s.name, s.to, s.secs])];
+  expect(same(over)).toEqual(same(up));
 });
 
 test('tags are lower case, each once', () => {
