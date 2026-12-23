@@ -2,7 +2,7 @@
 // Refuses anything that would mislead: run it after every change to the catalogue.
 import fs from 'node:fs';
 
-const BREWS = ['espresso', 'pourover', 'aeropress', 'french', 'release', 'moka'];
+const BREWS = ['drip', 'espresso', 'pourover', 'aeropress', 'french', 'release', 'moka'];
 const read = (k) => JSON.parse(fs.readFileSync(`catalogue/${k}.json`, 'utf8'));
 const bad = [];
 const check = (ok, r, why) => ok || bad.push(`${r.make} ${r.model}: ${why}`);
@@ -22,7 +22,7 @@ const write = (k, rows) => {
 };
 
 // Espresso makers are listed apart: what counts is the coffee their basket takes, not water.
-const brewers = [...read('brewers'), ...read('espresso').map(({ basket, ...r }) => ({ ...r, holds: basket }))];
+const brewers = [...read('brewers'), ...read('drip'), ...read('espresso').map(({ basket, ...r }) => ({ ...r, holds: basket }))];
 for (const r of brewers) {
   check(BREWS.includes(r.cat), r, `unknown way of brewing ${r.cat}`);
   const [least, most] = r.cat === 'espresso' ? [7, 25] : [30, 3000];
