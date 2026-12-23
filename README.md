@@ -1,4 +1,4 @@
-# Bhinzi
+# bhinzi
 
 Brew better coffee, one cup at a time. The app opens on your next cup with the numbers already right; press Start and it
 guides the brew by itself.
@@ -17,6 +17,7 @@ npm run build
 | `src/model.ts` | Every rule: freshness, stock, scaling, dialling in, the brew clock. No UI. |
 | `src/db.ts` | Bags, recipes, cups and gear, plus settings, in memory and in IndexedDB |
 | `src/backup.ts` | Backup files, and importing data from prototype 1 |
+| `src/prep.ts` | What to lay out before the clock starts |
 | `src/next.ts` | The next cup: which beans, which recipe, which numbers |
 | `src/nav.ts` | Tabs, sheets and the Back button |
 | `src/keep.ts` | Whether this device will keep the data, and installing |
