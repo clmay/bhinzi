@@ -1,5 +1,5 @@
 // A few months of make-believe, dated back from today, for trying everything out. Marked, so it can be taken away again.
-import { fresh, patchSettings, put } from './db';
+import { fresh, patchSettings, put, settings } from './db';
 import { ageOn, type Bag, baseParams, coffeeKey, type Cup, fineOf, type Gear, type Hue, isoDay, onDial, type Params, type Recipe } from './model';
 import { type NewRecipe, recipeFor, TECHNIQUES } from './presets';
 
@@ -70,5 +70,6 @@ export function loadSample(now = Date.now()) {
   drink(before, pour, encore, 15, 66, 39);
   if (coffeeKey(before) !== coffeeKey(honde)) throw new Error('sample coffee names must match');
 
-  patchSettings({ bagId: honde.id, recipeId: pour.id, grinderId: encore.id, kettleId: kettle.id, tweaks: null });
+  const { bagId, recipeId, grinderId, kettleId } = settings();
+  patchSettings({ before: { bagId, recipeId, grinderId, kettleId }, bagId: honde.id, recipeId: pour.id, grinderId: encore.id, kettleId: kettle.id, tweaks: null });
 }

@@ -1,6 +1,7 @@
 // The whole database: plain records, mirrored in memory for the UI, kept in IndexedDB.
 import { createStore, flush } from 'solid-js';
 import type { Bag, Cup, Gear, GearKind, Rec, Recipe, Settings } from './model';
+import { fineOf } from './model';
 import { upgrade } from './upgrade';
 
 export interface Disk {
@@ -36,6 +37,7 @@ const DEFAULTS: Settings = {
   grinderId: null,
   kettleId: null,
   lowCups: 3,
+  before: null,
   tweaks: null,
   live: null,
 };
@@ -94,7 +96,7 @@ function show(id: string) {
 
 // ---------- Other tabs ----------
 
-const channel = typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined' ? new BroadcastChannel('bhinzi2') : undefined;
+const channel = typeof BroadcastChannel !== 'undefined' && typeof window !== 'undefined' ? new BroadcastChannel('bhinzi3') : undefined;
 if (channel)
   channel.onmessage = (e: MessageEvent<{ id: string; rec: Rec | null }>) => {
     const { id, rec } = e.data;
@@ -151,6 +153,7 @@ export function put(rec: Rec, touch = true) {
 }
 
 function drop(id: string) {
+  if (before && !before.has(id)) before.set(id, raw.get(id) ?? null);
   raw.delete(id);
   show(id);
   disk.del(id);
@@ -196,7 +199,28 @@ export function emptyTrash() {
 
 /** Clear away the sample data, and only that. */
 export function eraseSample() {
-  for (const r of [...raw.values()]) if (r.sample) drop(r.id);
+  const all = [...raw.values()];
+  // Gear that something real relies on has become real itself.
+  const needed = new Set(all.flatMap((r) => (r.sample ? [] : r.type === 'recipe' ? [r.brewerId, r.grinderId] : r.type === 'cup' ? [r.grinderId] : [])));
+  for (const r of all) {
+    if (!r.sample) continue;
+    if (r.type === 'gear' && needed.has(r.id)) put({ ...r, sample: undefined });
+    else drop(r.id);
+  }
+  const back = settings().before;
+  patchSettings({ ...(back ?? {}), before: null, tweaks: null });
+}
+
+/** Settings noted before there was a grinder to go with them belong to the only one there is. */
+export function adoptGrinds() {
+  const mine = [...raw.values()].filter((r) => r.type === 'gear' && r.kind === 'grinder' && r.deletedAt === null && !r.sample) as Gear[];
+  if (mine.length !== 1) return;
+  const [g] = mine;
+  for (const r of [...raw.values()]) {
+    if (r.sample) continue;
+    if (r.type === 'recipe' && r.grinderId === null && r.grind !== null) put({ ...r, grinderId: g.id });
+    if (r.type === 'cup' && r.grinderId === null && r.params.grind !== null) put({ ...r, grinderId: g.id, fine: fineOf(g) });
+  }
 }
 export const hasSample = () => Object.values(state.recs).some((r) => r.sample);
 
@@ -223,7 +247,7 @@ const wait = <T>(r: IDBRequest<T>) =>
     r.onerror = () => no(r.error);
   });
 
-export async function openDisk(name = 'bhinzi2'): Promise<Disk> {
+export async function openDisk(name = 'bhinzi3'): Promise<Disk> {
   const connect = () => {
     const open = indexedDB.open(name, 1);
     open.onupgradeneeded = () => open.result.createObjectStore('records', { keyPath: 'id' });

@@ -1,11 +1,11 @@
 // Backup files, and the way in for data from prototype 1.
-import { current, everything, put, undoable } from './db';
+import { adoptGrinds, current, everything, put, undoable } from './db';
 import { brewingOf, upgrade } from './upgrade';
 import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, type Step } from './model';
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
-  const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, tweaks: null } : r));
+  const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, tweaks: null, before: null } : r));
   return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: 3, exportedAt: now, records }) };
 }
 
@@ -41,6 +41,7 @@ export function clean(r: Raw): Rec | null {
         roasted: /^\d{4}-\d\d-\d\d$/.test(r.roasted) ? r.roasted : '',
         size: num(r.size),
         gone: typeof r.gone === 'number' && Number.isFinite(r.gone) ? r.gone : 0,
+        ...(Array.isArray(r.fixes) ? { fixes: r.fixes.filter((x: Raw) => Number.isFinite(x?.at) && Number.isFinite(x?.by)).map((x: Raw) => ({ at: x.at, by: x.by })) } : {}),
         roast: ['light', 'medium', 'dark'].includes(r.roast) ? r.roast : '',
         process: str(r.process, 200),
         notes: words(r.notes),
@@ -167,6 +168,7 @@ export function restoreBackup(text: string): { count: number; undo: () => void }
       put(r, false);
       if (r.type !== 'settings') count++;
     }
+    adoptGrinds();
   });
   return { count, undo };
 }
@@ -293,11 +295,16 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
         note: [tags(review?.tagIds).join(', '), review?.text].filter(Boolean).join('. '),
       };
     });
+  // It never asked how fine a grinder's steps are; the settings used on it tell.
+  const stepOf = (id: string) => {
+    const used = live('method').filter((m) => m.grinderId === id).flatMap((m) => [m.values, ...live('dialin').filter((d) => d.methodId === m.id).map((d) => d.values)]).map((v) => num(v?.grind) ?? 0);
+    return [1, 0.5].find((step) => used.every((n) => Number.isInteger(n / step))) ?? 0.1;
+  };
   const gear = live('equipment')
     .filter((e) => e.type !== 'scale')
     .map((e) => {
       const name = [e.make, e.model].filter(Boolean).join(' ').replace(/^AeroPress Original$/, 'AeroPress');
-      return { ...base(e), type: 'gear', kind: e.type, name, brewing: brewingOf(name), holds: num(e.maxCapacity), filters: e.filterTypes, min: num(e.grindMin), max: num(e.grindMax), step: 1, finer: 'low', start: {} };
+      return { ...base(e), type: 'gear', kind: e.type, name, brewing: brewingOf(name), holds: num(e.maxCapacity), filters: e.filterTypes, min: num(e.grindMin), max: num(e.grindMax), step: stepOf(e.id), finer: 'low', start: {} };
     });
   return [...bags, ...gear, ...recipes, ...cups];
 }
