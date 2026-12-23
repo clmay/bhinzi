@@ -1,0 +1,239 @@
+// The brew itself. One instruction, one clock, and the colour of the beans rising behind them.
+import { createEffect, createMemo, createSignal, onSettled, Show } from 'solid-js';
+import { find, patchSettings, plain, settings } from '../db';
+import { Icon } from '../icons';
+import { type Bag, clock, comingChanges, grams, type Live, momentAt, type Step, stepLength } from '../model';
+import { guardBack } from '../nav';
+import { abandonBrew, changeLive, finishBrew } from '../next';
+import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
+import { ask } from '../ui';
+import { openCup } from './journal';
+
+const order = (s: Step) => (s.to === null ? s.name : `${s.cup ? 'Top up' : 'Pour'} to ${grams(s.to)}`);
+
+export function LivePage(props: { live: Live }) {
+  const [now, setNow] = createSignal(Date.now());
+  const m = createMemo(() => momentAt(props.live, now()));
+  const index = createMemo(() => m().index);
+  const step = () => props.live.steps[index()];
+  const next = () => props.live.steps[index() + 1] as Step | undefined;
+  const leadIn = createMemo(() => m().t < 0);
+  const last = () => index() === props.live.steps.length - 1;
+  const hue = () => find<Bag>('bag', props.live.bagId)?.hue ?? 'fern';
+
+  let fill!: HTMLDivElement;
+  let release: (then?: () => void) => void = () => {};
+
+  const stop = () => {
+    // Nothing has touched the coffee yet: just go back.
+    if (momentAt(props.live, Date.now()).t < 0) return leave(false);
+    ask(
+      'Stop this brew?',
+      'The clock is still running.',
+      [
+        { label: 'Finish and log it', sub: 'It turned out fine', run: finish },
+        { label: 'Throw it out', sub: `${grams(props.live.params.dose)} comes off the bag`, danger: true, run: () => leave(true) },
+        { label: 'Never mind this one', sub: 'No coffee was used', run: () => leave(false) },
+      ],
+      'Keep brewing',
+    );
+  };
+  const leave = (used: boolean) => {
+    const l = plain(props.live);
+    release(() => abandonBrew(l, used));
+  };
+  const finish = () => {
+    const l = plain(props.live);
+    release(() => {
+      const id = finishBrew(l);
+      openCup(id, true);
+    });
+  };
+
+  onSettled(() => {
+    release = guardBack(stop);
+    const awake = keepAwake();
+    const tick = setInterval(() => setNow(Date.now()), 100);
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let shown = momentAt(props.live, Date.now()).progress;
+    const draw = (t: number) => {
+      const p = momentAt(props.live, Date.now()).progress;
+      // Ease towards the true level, so skipping a step pours rather than jumps.
+      shown += (p - shown) * 0.04;
+      const h = fill.clientHeight;
+      const w = fill.clientWidth;
+      const y = h * (1 - (0.06 + shown * 0.94));
+      const swell = calm.matches ? 0 : Math.min(9, y / 2);
+      const points: string[] = [];
+      for (let i = 0; i <= 28; i++) {
+        const x = (i / 28) * w;
+        const dy = Math.sin(x / 95 + t / 900) * swell + Math.sin(x / 41 - t / 1300) * swell * 0.35;
+        points.push(`${x.toFixed(1)}px ${(y + dy).toFixed(1)}px`);
+      }
+      fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => {
+      awake();
+      clearInterval(tick);
+      cancelAnimationFrame(frame);
+      cancelChimes();
+    };
+  });
+
+  // Every coming chime is planned ahead; a skip, an extra ten seconds or a return to the app plans them afresh.
+  const [returned, setReturned] = createSignal(0);
+  onSettled(() => {
+    const back = () => {
+      setNow(Date.now());
+      if (document.visibilityState === 'visible') setReturned((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  });
+  createEffect(
+    () => ({ sound: settings().sound, live: plain(props.live), again: returned() }),
+    ({ sound, live }) => (sound ? planChimes(comingChanges(live, Date.now())) : cancelChimes()),
+  );
+  createEffect(
+    () => `${index()}${leadIn()}`,
+    () => buzz([180, 80, 180]),
+    { defer: true },
+  );
+
+  // One tap, one step: a second that lands right after was meant for the button as it was.
+  let tapped = 0;
+  const [undoable, setUndoable] = createSignal<{ index: number; was: number | undefined } | null>(null);
+  const advance = () => {
+    const t = Date.now();
+    if (t - tapped < 600) return;
+    tapped = t;
+    const at = momentAt(props.live, t);
+    if (at.t < 0) return changeLive((l) => void (l.startAt = t));
+    if (at.index === props.live.steps.length - 1) return finish();
+    const was = props.live.took[at.index];
+    changeLive((l) => void (l.took[at.index] = at.into));
+    setNow(t);
+    const mine = { index: at.index, was };
+    setUndoable(mine);
+    setTimeout(() => setUndoable((u) => (u === mine ? null : u)), 5000);
+  };
+  const goBack = () => {
+    const u = undoable();
+    if (!u) return;
+    changeLive((l) => {
+      if (u.was === undefined) delete l.took[u.index];
+      else l.took[u.index] = u.was;
+    });
+    setUndoable(null);
+  };
+  const extend = () =>
+    changeLive((l) => {
+      const at = momentAt(l, Date.now());
+      const len = stepLength(l, at.index);
+      // On a last step that has run over, ten more seconds count from now.
+      if (len !== null) l.took[at.index] = Math.max(len, at.into) + 10;
+    });
+
+  // Drawn twice, light on dark and dark on light; the rising colour uncovers the second.
+  const Face = (face: { over?: boolean }) => (
+    <div class="live-face">
+      <header>
+        <button type="button" class="icon-btn" aria-label="Stop" tabindex={face.over ? -1 : 0} onClick={stop}>
+          <Icon name="x" />
+        </button>
+        <span class="live-count">
+          {leadIn() ? 'Get ready' : `${index() + 1} of ${props.live.steps.length}`}
+          <Show when={!leadIn()}>
+            <time>{clock(Math.floor(m().t))}</time>
+          </Show>
+        </span>
+        <button
+          type="button"
+          class="icon-btn"
+          aria-label={settings().sound ? 'Turn sound off' : 'Turn sound on'}
+          tabindex={face.over ? -1 : 0}
+          onClick={() => {
+            unlockSound();
+            patchSettings({ sound: !settings().sound });
+          }}
+        >
+          <Icon name={settings().sound ? 'sound' : 'mute'} />
+        </button>
+      </header>
+
+      <div class="live-main">
+        <Show
+          when={!leadIn()}
+          fallback={
+            <>
+              <p class="live-name">Kettle in hand</p>
+              <h1>{order(step())}</h1>
+              <Clock text={String(Math.ceil(-m().t))} />
+              <p class="live-note">{step().note}</p>
+            </>
+          }
+        >
+          <p class="live-name">{step().to === null ? ' ' : step().name}</p>
+          <h1>{order(step())}</h1>
+          <Show when={m().left !== null} fallback={<Clock text={clock(Math.floor(m().into))} quiet />}>
+            <Clock text={m().left! > 0 ? clock(Math.ceil(m().left!)) : `+${clock(Math.floor(-m().left!))}`} />
+          </Show>
+          <p class="live-note">{step().note}</p>
+        </Show>
+      </div>
+
+      <footer>
+        <p class="live-next">
+          <Show when={!leadIn() && next()} fallback={leadIn() ? 'Starts on its own' : m().left === null || m().left! <= 0 ? 'Enjoy it' : 'Then it’s ready'}>
+            Then <strong>{order(next()!)}</strong>
+          </Show>
+        </p>
+        <div class="live-buttons">
+          <Show when={!leadIn()}>
+            <Show
+              when={undoable()}
+              fallback={
+                <Show when={m().left !== null}>
+                  <button type="button" class="btn ghost" tabindex={face.over ? -1 : 0} onClick={extend}>
+                    +10 s
+                  </button>
+                </Show>
+              }
+            >
+              <button type="button" class="btn ghost" tabindex={face.over ? -1 : 0} onClick={goBack}>
+                <Icon name="undo" size={20} /> Back
+              </button>
+            </Show>
+          </Show>
+          <button type="button" class="btn start" tabindex={face.over ? -1 : 0} onClick={advance}>
+            {leadIn() ? 'Start now' : last() ? 'Done' : 'Next'}
+          </button>
+        </div>
+      </footer>
+    </div>
+  );
+
+  return (
+    <main class="live" data-hue={hue()}>
+      <Face />
+      <div class="live-fill" ref={(el) => (fill = el)} aria-hidden="true">
+        <Face over />
+      </div>
+      <p class="sr-only" role="status">
+        {leadIn() ? '' : `${order(step())}. ${step().note}`}
+      </p>
+    </main>
+  );
+}
+
+/** Each character has a slot of its own, so the digits hold still while they change. */
+const Clock = (props: { text: string; quiet?: boolean }) => (
+  <div class={['live-clock', { quiet: !!props.quiet }]} role="timer" aria-label={props.text}>
+    {[...props.text].map((ch) => (
+      <span class={{ colon: ch === ':' }}>{ch}</span>
+    ))}
+  </div>
+);

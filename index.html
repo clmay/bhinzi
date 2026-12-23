@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Brew better coffee, one cup at a time." />
+    <meta name="theme-color" content="#0c1511" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f1f6ec" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>Bhinzi</title>
+    <script>
+      // Before first paint, so the wrong theme never flashes.
+      try {
+        var t = localStorage.getItem('bhinzi:theme');
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/index.tsx"></script>
+  </body>
+</html>

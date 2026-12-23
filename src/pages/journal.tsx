@@ -1,0 +1,207 @@
+// Every cup, and the one sheet that rates, notes and corrects it.
+import { createMemo, For, Show } from 'solid-js';
+import { bags, cups, current, find, patch, settings } from '../db';
+import { Icon } from '../icons';
+import {
+  type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, grams, grindText, plural, ratio, type Recipe, suggestion, timeOfDay,
+} from '../model';
+import { closeAll, closeSheet, go, openSheet } from '../nav';
+import { deleteWithUndo, pickBag, tweak } from '../next';
+import { patchSettings } from '../db';
+import { Choice, Field, NumberInput, now, Rate, Stars } from '../ui';
+import { editing } from './beans';
+
+const title = (c: Cup) => c.coffee || 'Coffee';
+
+/** `justMade`: opened to be rated, so the rest stays out of the way. */
+export function openCup(id: string, justMade = false) {
+  const cup = () => find<Cup>('cup', id);
+  const edit = (change: Partial<Cup>) => patch<Cup>(id, change);
+  const saved = justMade ? undefined : editing<Cup>(id, () => current<Cup>(id));
+  const change = () => cup() && suggestion(cup()!);
+  // Tapping the answer already given takes it back.
+  const answer = (key: 'taste' | 'body') => (v: number) => edit({ [key]: current<Cup>(id)?.[key] === v ? null : (v as Axis), adjust: true });
+
+  openSheet({
+    title: () => (justMade ? 'How was it?' : cup() ? title(cup()!) : 'Cup'),
+    done: justMade ? 'Later' : 'Done',
+    onClose: saved,
+    foot: justMade
+      ? () => (
+          <button type="button" class="btn primary" onClick={() => closeSheet()}>
+            Done
+          </button>
+        )
+      : undefined,
+    view: () => (
+      <Show when={cup()}>
+        {(c) => (
+          <>
+            <div class="card banner" data-hue={c().hue}>
+              <Show when={justMade}>
+                <strong class="banner-name">{title(c())}</strong>
+              </Show>
+              <span class="facts">
+                <span>{c().recipe}</span>
+                <span>{dayName(c().at, now())}, {timeOfDay(c().at)}</span>
+                <Show when={c().day !== null}>
+                  <span>Day {c().day}</span>
+                </Show>
+              </span>
+              <span class="numbers">
+                <span>{grams(c().params.dose)}</span>
+                <span>{grams(c().params.water)}</span>
+                <span>{grindText(c().params, c().grindWord)}</span>
+                <span>{degrees(c().params.temp, settings().temp)}</span>
+                <Show when={c().secs !== null}>
+                  <span>{clock(c().secs!)}</span>
+                </Show>
+              </span>
+            </div>
+            <Show when={!c().tossed} fallback={<p class="lead">This one was thrown out. Its coffee still came off the bag.</p>}>
+              <Rate value={c().rating} onChange={(rating) => edit({ rating })} />
+              <Choice label="Flavour" options={[{ value: -1, label: 'Sour' }, { value: 0, label: 'Just right' }, { value: 1, label: 'Bitter' }]} value={c().taste} onChange={answer('taste')} />
+              <Choice label="Strength" options={[{ value: -1, label: 'Weak' }, { value: 0, label: 'Just right' }, { value: 1, label: 'Strong' }]} value={c().body} onChange={answer('body')} />
+              <Show when={change()}>
+                {(to) => (
+                  <label class="next-time">
+                    <span>
+                      <small>Next time</small>
+                      <strong>{changeText(c().params, to())}</strong>
+                    </span>
+                    <input type="checkbox" class="switch" checked={c().adjust} onChange={(e) => edit({ adjust: e.currentTarget.checked })} />
+                  </label>
+                )}
+              </Show>
+            </Show>
+            <Field label="Notes">
+              {(fid) => <textarea id={fid} rows={2} value={c().note} placeholder="Anything worth remembering" onInput={(e) => edit({ note: e.currentTarget.value })} />}
+            </Field>
+            <Show when={!justMade}>
+              <details>
+                <summary>
+                  Correct the numbers <Icon name="down" size={18} />
+                </summary>
+                <div class="grid">
+                  <Field label="Coffee">
+                    {(fid) => <NumberInput id={fid} unit="g" value={c().params.dose} onChange={(n) => n && edit({ params: { ...current<Cup>(id)!.params, dose: n } })} />}
+                  </Field>
+                  <Field label="Water">
+                    {(fid) => <NumberInput id={fid} unit="g" value={c().params.water} onChange={(n) => n && edit({ params: { ...current<Cup>(id)!.params, water: n } })} />}
+                  </Field>
+                  <Field label="Grind">
+                    {(fid) => <NumberInput id={fid} digits={2} value={c().params.grind} placeholder={c().grindWord} onChange={(grind) => edit({ params: { ...current<Cup>(id)!.params, grind } })} />}
+                  </Field>
+                  <Field label="Beans">
+                    {(fid) => (
+                      <select
+                        id={fid}
+                        value={c().bagId ?? ''}
+                        onChange={(e) => {
+                          const b = current<Bag>(e.currentTarget.value);
+                          edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue } : { bagId: null, coffee: '', roaster: '', hue: 'fern' });
+                        }}
+                      >
+                        <option value="">None</option>
+                        <Show when={c().bagId && !find<Bag>('bag', c().bagId)}>
+                          <option value={c().bagId!}>{title(c())}</option>
+                        </Show>
+                        <For each={bags()}>{(b) => <option value={b.id}>{b.name}</option>}</For>
+                      </select>
+                    )}
+                  </Field>
+                </div>
+                <p class="hint">Coffee to water: {ratio(c().params)}</p>
+              </details>
+              <div class="actions">
+                <Show when={!c().tossed && find<Recipe>('recipe', c().recipeId)}>
+                  <button type="button" class="btn" onClick={() => {
+                    const cup = current<Cup>(id)!;
+                    const b = current<Bag>(cup.bagId ?? '');
+                    if (!b || (!b.finishedAt && b.deletedAt === null)) pickBag(b ?? null);
+                    patchSettings({ recipeId: cup.recipeId });
+                    tweak({ ...cup.params });
+                    closeAll(() => go('brew'));
+                  }}>
+                    <Icon name="cup" size={20} /> Make it again
+                  </button>
+                </Show>
+                <button type="button" class="btn danger" onClick={() => closeSheet(() => deleteWithUndo(id, 'Cup'))}>
+                  <Icon name="trash" size={20} /> Delete
+                </button>
+              </div>
+            </Show>
+          </>
+        )}
+      </Show>
+    ),
+  });
+}
+
+export function JournalPage() {
+  const days = createMemo(() => {
+    const out: { day: string; cups: Cup[] }[] = [];
+    for (const c of cups()) {
+      const day = dayName(c.at, now());
+      if (out[out.length - 1]?.day === day) out[out.length - 1].cups.push(c);
+      else out.push({ day, cups: [c] });
+    }
+    return out;
+  });
+  const recent = createMemo(() => cups().filter((c) => !c.tossed && now() - c.at < 30 * 86_400_000));
+  const rated = createMemo(() => recent().filter((c) => c.rating));
+  return (
+    <main class="page">
+      <header class="page-head">
+        <h1>Journal</h1>
+      </header>
+      <Show
+        when={cups().length}
+        fallback={
+          <div class="empty">
+            <div class="courses" aria-hidden="true" />
+            <h2>No cups yet</h2>
+            <p>Each brew lands here by itself, with everything needed to make it again.</p>
+            <button type="button" class="btn primary" onClick={() => go('brew')}>
+              Make the first
+            </button>
+          </div>
+        }
+      >
+        <p class="lead">
+          {plural(recent().length, 'cup')} in the last 30 days
+          <Show when={rated().length > 2}>, {(rated().reduce((n, c) => n + c.rating, 0) / rated().length).toFixed(1)} stars on average</Show>
+        </p>
+        <For each={days()}>
+          {(d) => (
+            <section>
+              <div class="section-head">
+                <h3>{d.day}</h3>
+              </div>
+              <div class="rows">
+                <For each={d.cups}>
+                  {(c) => (
+                    <button type="button" class="row" onClick={() => openCup(c.id)}>
+                      <span class="swatch" data-hue={c.hue} />
+                      <span class="row-text">
+                        <strong>{title(c)}</strong>
+                        <small>
+                          {c.recipe} · {timeOfDay(c.at)}
+                        </small>
+                      </span>
+                      <Show when={!c.tossed} fallback={<small>Thrown out</small>}>
+                        <Show when={c.rating} fallback={<small class="rate-me">Rate</small>}>
+                          <Stars value={c.rating} />
+                        </Show>
+                      </Show>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </section>
+          )}
+        </For>
+      </Show>
+    </main>
+  );
+}
