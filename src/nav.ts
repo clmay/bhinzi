@@ -13,7 +13,8 @@ export interface SheetSpec {
   foot?: () => JSX.Element;
   /** What the closing button says; default "Done". */
   done?: string;
-  onClose?: () => void;
+  /** `back`: by the Back button, rather than one on the sheet. */
+  onClose?: (back: boolean) => void;
   /** Keeps its height while its contents change, as a search does. */
   tall?: boolean;
 }
@@ -63,7 +64,7 @@ export function closeSheet(then?: () => void, count = 1) {
 }
 export const closeAll = (then?: () => void) => closeSheet(then, stack.length);
 
-function trim(to: number) {
+function trim(to: number, back = false) {
   const closed: OpenSheet[] = [];
   while (stack.length > to) {
     const s = stack[stack.length - 1];
@@ -80,7 +81,7 @@ function trim(to: number) {
     closed.push(s);
   }
   // Only now: closing one sheet may open the next, which must not be swept away with it.
-  for (const s of closed) s.onClose?.();
+  for (const s of closed) s.onClose?.(back);
 }
 
 export function startNav() {
@@ -91,10 +92,11 @@ export function startNav() {
       history.pushState({ d: 0, live: true }, '');
       return guard();
     }
+    const back = !going;
     going = false;
     // Forward (or a reload) can land on an entry for a sheet that's no longer there.
     if (depth() > stack.length) history.replaceState({ ...history.state, d: stack.length }, '');
-    trim(depth());
+    trim(depth(), back);
     setTab(fromHash());
     const then = after;
     after = undefined;

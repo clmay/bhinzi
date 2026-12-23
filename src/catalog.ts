@@ -11,7 +11,6 @@ export interface Model {
   gear: Pick<Gear, 'brewing' | 'holds' | 'filters' | 'min' | 'max' | 'step' | 'finer' | 'start'>;
   /** What matters about it, in a few characters. */
   fact: string;
-  text: string;
 }
 
 const NONE: Model['gear'] = { brewing: 'other', holds: null, filters: [], min: null, max: null, step: 1, finer: 'low', start: {} };
@@ -35,29 +34,82 @@ const files: Record<GearKind, () => Promise<{ default: unknown }>> = {
 const cache: Partial<Record<GearKind, Promise<Model[]>>> = {};
 
 export const catalogue = (kind: GearKind): Promise<Model[]> =>
-  (cache[kind] ??= files[kind]().then((m) =>
+  (cache[kind] ??= files[kind]()
+    .catch((e) => {
+      // Try again next time, rather than remembering the failure.
+      delete cache[kind];
+      throw e;
+    })
+    .then((m) =>
     (m.default as Row[]).map((r) => {
       const gear = { ...NONE, brewing: r.cat ?? 'other', holds: r.holds ?? null, filters: r.filters ?? [], min: r.min ?? null, max: r.max ?? null, step: r.step || 1, finer: r.finer ?? 'low', start: r.start ?? {} } as Model['gear'];
       // "AeroPress AeroPress Go" helps nobody.
       const name = fold(r.model).startsWith(fold(r.make)) ? r.model : `${r.make} ${r.model}`;
-      return { kind, name, make: r.make, model: r.model, pop: r.pop ?? 1, gear, fact: factOf(kind, gear), text: ` ${fold(name)} ${fold(name).replace(/ /g, '')}` };
+      return { kind, name, make: r.make, model: r.model, pop: r.pop ?? 1, gear, fact: factOf(kind, gear) };
     }),
   ));
 
-/** Every word typed must begin a word of the name (or sit in it run together, as in "v6002"). Best and best-known first. */
-export function search(all: Model[], query: string, brewing?: Brewing): Model[] {
-  const q = fold(query);
-  const words = q.split(' ').filter(Boolean);
-  const joined = q.replace(/ /g, '');
+/** Fewest letters to change, add, drop or swap to get from a to b. */
+function slips(a: string, b: string): number {
+  let two: number[] = [];
+  let one = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(one[j] + 1, row[j - 1] + 1, one[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], two[j - 2] + 1);
+    }
+    two = one;
+    one = row;
+  }
+  return one[b.length];
+}
+
+/** How well a typed word fits a word of the name: 3 = begins it, 1 = with a slip or two, 0 = not at all. */
+function fits(typed: string, words: string[]): number {
+  let best = 0;
+  for (const w of words) {
+    if (w.startsWith(typed) || (/^\d+$/.test(typed) && w.replace(/^0+/, '') === typed)) return 3;
+    const allowed = typed.length >= 7 ? 2 : typed.length >= 4 ? 1 : 0;
+    // Still typing: compare with as much of the word as has been typed.
+    if (allowed && (slips(typed, w) <= allowed || slips(typed, w.slice(0, typed.length)) <= allowed)) best = 1;
+  }
+  return best;
+}
+
+export interface Match {
+  m: Model;
+  /** Everything typed was found in it, so Enter can take it. */
+  sure: boolean;
+}
+
+/** The likeliest first. Slips and stray words are forgiven, but then nothing is taken for certain. */
+export function search(all: Model[], query: string, brewing?: Brewing): Match[] {
+  const words = fold(query).split(' ').filter(Boolean);
+  const joined = words.join('');
+  if (query.trim() && !words.length) return [];
+  const nth = new Map<string, number>();
+  const size = (m: Model) => m.gear.holds ?? 0;
   return all
     .map((m) => {
-      if (!words.length) return { m, score: !brewing || m.gear.brewing === brewing ? m.pop : -1 };
-      const hit = words.every((w) => m.text.includes(` ${w}`)) || (joined.length > 2 && m.text.includes(joined));
-      if (!hit) return { m, score: -1 };
-      const starts = fold(m.model).startsWith(q) || fold(m.name).startsWith(q);
-      return { m, score: m.pop + (starts ? 3 : 0) + (brewing && m.gear.brewing === brewing ? 10 : 0) };
+      const same = !!brewing && m.gear.brewing === brewing;
+      if (!words.length) {
+        // Nothing typed: the best known, and for grinders and kettles one of each make before the next of any.
+        const turn = nth.get(m.make) ?? 0;
+        if (m.pop === 3) nth.set(m.make, turn + 1);
+        return { m, sure: true, score: brewing && !same ? -1 : m.pop * 100 - (m.kind === 'brewer' ? 0 : turn) };
+      }
+      const name = fold(m.name).split(' ');
+      const hits = words.map((w) => fits(w, name));
+      const run = joined.length > 2 && name.join('').includes(joined);
+      const found = hits.filter(Boolean).length;
+      if (!run && (found * 2 < words.length || !words.some((w, i) => hits[i] && w.length > 2) && words.length > 1 || !found)) return { m, sure: false, score: -1 };
+      const missed = run ? 0 : words.length - found;
+      const quality = run ? 6 : hits.reduce((n, h) => n + h, 0) / words.length * 2;
+      const starts = fold(m.model).startsWith(words.join(' ')) || fold(m.name).startsWith(words.join(' '));
+      return { m, sure: !missed, score: 20 + quality * 3 - missed * 6 + m.pop + (starts ? 3 : 0) + (same ? 8 : 0) };
     })
     .filter((x) => x.score >= 0)
-    .sort((a, b) => b.score - a.score || a.m.name.localeCompare(b.m.name, undefined, { numeric: true }))
-    .map((x) => x.m);
+    .sort((a, b) => b.score - a.score || a.m.make.localeCompare(b.m.make) || (a.m.kind === 'brewer' ? size(a.m) - size(b.m) : 0) || a.m.name.localeCompare(b.m.name, undefined, { numeric: true }))
+    .map(({ m, sure }) => ({ m, sure }));
 }

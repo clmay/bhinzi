@@ -1,7 +1,7 @@
 // Brewers, grinders and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
-import { blankGear, catalogue, factOf, type Model, search } from '../catalog';
-import { current, find, gear, patch, patchSettings } from '../db';
+import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
+import { current, find, gear, patch, patchSettings, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind } from '../model';
 import { closeSheet, openSheet } from '../nav';
@@ -44,37 +44,51 @@ const factLine = (g: Gear) =>
 /** Search the catalogue. Whatever is typed can always be used as it is. */
 export function openGearSearch(
   kind: GearKind,
-  then: (g: Gear) => void,
-  options: { brewing?: Brewing; title?: string; skip?: () => void } = {},
+  /** `undo` takes the gear away again, if it was new. */
+  then: (g: Gear, undo: () => void) => void,
+  options: { brewing?: Brewing; title?: string; skip?: () => void; back?: () => void; text?: string } = {},
 ) {
+  if (kind === 'brewer' && options.brewing === 'other') return openNewGear(kind, '', 'other', then);
   const [all, setAll] = createSignal<Model[]>([]);
-  const [text, setText] = createSignal('');
-  const [at, setAt] = createSignal(0);
+  const [text, setText] = createSignal(options.text ?? '');
+  /** The row Enter takes. Until the arrows are used: the first match if it's sure, else adding what was typed. */
+  const [moved, setAt] = createSignal<number | null>(null);
+  const at = () => moved() ?? (found()[0]?.sure ? 0 : found().length);
   let done = false;
-  const finish = (g: Gear) => closeSheet(() => then(g));
   const take = (m: Model) => {
     if (done) return;
     done = true;
     // The same model twice is one piece of gear.
     const mine = gear(kind).find((g) => g.name === m.name);
-    finish(mine ?? addGear({ kind, name: m.name, ...m.gear }));
+    let g = mine;
+    const undo = undoable(() => {
+      if (mine) mine.kind !== 'brewer' && use(mine);
+      else g = addGear({ kind, name: m.name, ...m.gear });
+    });
+    closeSheet(() => then(g!, undo));
   };
   const byHand = () => {
     if (done) return;
     done = true;
     const name = text().trim();
-    closeSheet(() => openNewGear(kind, name, options.brewing ?? 'other', then));
+    closeSheet(() => openNewGear(kind, name, options.brewing ?? 'other', then, () => openGearSearch(kind, then, { ...options, text: name })));
   };
-  const found = () => search(all(), text(), options.brewing).slice(0, 40);
+  // Asked for several times per letter; worked out once.
+  let last: { all: Model[]; text: string; out: Match[] } | undefined;
+  const found = () => {
+    const now = { all: all(), text: text() };
+    if (last?.all !== now.all || last.text !== now.text) last = { ...now, out: search(now.all, now.text, options.brewing).slice(0, 40) };
+    return last.out;
+  };
   openSheet({
     title: options.title ?? WORDS[kind].ask,
     done: options.skip ? 'Skip' : 'Cancel',
     tall: true,
-    onClose: () => !done && options.skip?.(),
+    onClose: (back) => !done && (back && options.back ? options.back() : options.skip?.()),
     view: () => {
-      onSettled(() => void catalogue(kind).then(setAll));
+      onSettled(() => void catalogue(kind).then(setAll, () => {}));
       const move = (by: number) => {
-        setAt((i) => Math.max(0, Math.min(found().length, i + by)));
+        setAt(Math.max(0, Math.min(found().length, at() + by)));
         queueMicrotask(() => document.querySelector('.results [aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
       };
       return (
@@ -97,19 +111,19 @@ export function openGearSearch(
               enterkeyhint="done"
               onInput={(e) => {
                 setText(e.currentTarget.value);
-                setAt(0);
+                setAt(null);
               }}
               onKeyDown={(e) => {
                 if (e.key === 'ArrowDown') move(1);
                 else if (e.key === 'ArrowUp') move(-1);
-                else if (e.key === 'Enter') at() < found().length ? take(found()[at()]) : byHand();
+                else if (e.key === 'Enter') at() < found().length ? take(found()[at()].m) : byHand();
                 else return;
                 e.preventDefault();
               }}
             />
           </div>
           <div class="results" id="found" role="listbox" aria-label="Matches">
-            <For each={found()}>
+            <For each={found().map((x) => x.m)}>
               {(m, i) => (
                 <button type="button" role="option" tabindex="-1" id={`found-${i()}`} aria-selected={at() === i() ? 'true' : 'false'} class="result" onClick={() => take(m)}>
                   <span>
@@ -168,19 +182,21 @@ function ends(g: Pick<Gear, 'min' | 'max' | 'finer'>, n: number | null, end: 'fi
   return { min: fine, max: coarse, finer: 'low' };
 }
 
-function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: Gear) => void) {
+function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: Gear, undo: () => void) => void, back?: () => void) {
   const [draft, setDraft] = createSignal(blankGear(kind, name, brewing));
   const edit: Edit = (change) => setDraft((d) => ({ ...d, ...change }) as typeof d);
   let done = false;
   const add = () => {
     if (done || !draft().name.trim()) return;
     done = true;
-    const g = addGear({ ...draft(), name: draft().name.trim() });
-    closeSheet(() => then(g));
+    let g!: Gear;
+    const undo = undoable(() => (g = addGear({ ...draft(), name: draft().name.trim() })));
+    closeSheet(() => then(g, undo));
   };
   openSheet({
     title: { brewer: 'Your brewer', grinder: 'Your grinder', kettle: 'Your kettle' }[kind],
-    done: 'Cancel',
+    done: back ? 'Back' : 'Cancel',
+    onClose: () => !done && back?.(),
     view: () => (
       <form onSubmit={(e) => { e.preventDefault(); add(); }}>
         <TextField label="Name" value={draft().name} onChange={(n) => edit({ name: n })} focus={!name} />
@@ -293,7 +309,7 @@ export function GearList() {
               <button
                 type="button"
                 class="pick"
-                onClick={() => closeSheet(() => openGearSearch(k, (g) => toast(`${g.name} added`), { title: { brewer: 'Which brewer?', grinder: 'Which grinder?', kettle: 'Which kettle?' }[k] }))}
+                onClick={() => closeSheet(() => openGearSearch(k, (g) => toast(g.kind === 'brewer' ? `${g.name} added` : `${g.name} is now in use`), { title: { brewer: 'Which brewer?', grinder: 'Which grinder?', kettle: 'Which kettle?' }[k] }))}
               >
                 <span class="pick-text">
                   <strong>{{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]}</strong>
@@ -337,8 +353,8 @@ export function GearList() {
 }
 
 /** After the brewer: the two things that decide what a cup can be. Each can be skipped. */
-export function askForTheRest() {
-  openGearSearch('grinder', () => askKettle(), { skip: askKettle, title: 'What do you grind with?' });
+export function askForTheRest(back: () => void) {
+  const kettle = () => openGearSearch('kettle', () => {}, { skip: () => {}, back: () => askForTheRest(back) });
+  openGearSearch('grinder', kettle, { skip: kettle, back });
 }
-const askKettle = () => openGearSearch('kettle', () => {}, { skip: () => {} });
 

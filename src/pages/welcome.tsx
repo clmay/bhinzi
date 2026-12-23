@@ -1,6 +1,6 @@
 // First run: how do you brew, which one is it, and the first cup is ready.
 import { For } from 'solid-js';
-import { patchSettings } from '../db';
+import { patchSettings, undoable } from '../db';
 import type { Gear } from '../model';
 import { recipeFor, usualFor } from '../presets';
 import { grinder } from '../next';
@@ -13,13 +13,21 @@ import { addRecipe } from './recipes';
 import { RestoreButton } from './settings';
 
 /** A brewer's first recipe, chosen for the next cup. */
-export const beginWith = (g: Gear) => patchSettings({ recipeId: addRecipe(recipeFor(g, usualFor(g), grinder()?.id ?? null)) });
+export function beginWith(g: Gear) {
+  patchSettings({ recipeId: addRecipe(recipeFor(g, usualFor(g), grinder()?.id ?? null)) });
+  setTimeout(() => window.scrollTo(0, 0));
+}
 
-export const Ways = (props: { then: (g: Gear) => void }) => (
+const titleOf = (w: (typeof WAYS)[number]) => `Which ${w.label.replace(/^[^A]/, (c) => c.toLowerCase())}?`;
+
+export const Ways = (props: { then: (g: Gear, undo: () => void, again: () => void) => void }) => (
   <div class="ways">
     <For each={WAYS}>
       {(w) => (
-        <button type="button" class="card way-card" onClick={() => openGearSearch('brewer', props.then, { brewing: w.brewing, title: w.brewing === 'other' ? 'What is it called?' : `Which ${w.label.replace(/^[^A]/, (c) => c.toLowerCase())}?` })}>
+        <button type="button" class="card way-card" onClick={() => {
+            const ask = () => openGearSearch('brewer', (g, undo) => props.then(g, undo, ask), { brewing: w.brewing, title: titleOf(w) });
+            ask();
+          }}>
           <WayIcon brewing={w.brewing} />
           <strong>{w.label}</strong>
           <small>{w.like}</small>
@@ -38,9 +46,13 @@ export const WelcomePage = () => (
       <p class="lead">Start with one. You can add the others later.</p>
     </div>
     <Ways
-      then={(g) => {
-        beginWith(g);
-        askForTheRest();
+      then={(g, undoGear, again) => {
+        const undoRecipe = undoable(() => beginWith(g));
+        askForTheRest(() => {
+          undoRecipe();
+          undoGear();
+          again();
+        });
       }}
     />
     <KeepCard />
