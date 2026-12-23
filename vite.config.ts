@@ -11,8 +11,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Bhinzi',
-        short_name: 'Bhinzi',
+        name: 'Bhinzi (prototype 1)',
+        short_name: 'Bhinzi 1',
         description: 'Log coffee beans and brews',
         display: 'standalone',
         theme_color: '#3b2a20',
