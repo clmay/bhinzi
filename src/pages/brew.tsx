@@ -9,7 +9,7 @@ import {
 import { closeSheet, openSheet } from '../nav';
 import { bag, logCup, openBags, params, pickBag, recipe, start, startBrew, tweak, tweaked, untweak } from '../next';
 import { NumberInput, Beans, now, toast, Wordmark } from '../ui';
-import { Savanna, Swatch, Weave } from '../scene';
+import { Cloth, Swatch, Weave } from '../scene';
 import { openNewBag } from './beans';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
@@ -256,7 +256,7 @@ export function BrewPage() {
   });
   return (
     <main class="page brew-page">
-      <Savanna class="horizon" />
+      <Cloth class="border" />
       <header class="page-head">
         <h1>
           <Wordmark />

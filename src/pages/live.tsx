@@ -6,7 +6,7 @@ import { type Bag, clock, comingChanges, cupsLeft, grams, leftIn, type Live, mom
 import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBrew } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
-import { Savanna, SavannaTall } from '../scene';
+import { Cloth } from '../scene';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
@@ -241,8 +241,8 @@ export function LivePage(props: { live: Live }) {
       <Face />
       {/* Paint only: taps and focus belong to the first face. */}
       <div class="live-fill" ref={(el) => (fill = el)} aria-hidden="true" inert>
-        <SavannaTall />
-        <Savanna class="ink" whole />
+        <Cloth />
+        <Cloth />
         <Face over />
       </div>
       <p class="sr-only" role="status">

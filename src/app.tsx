@@ -8,6 +8,7 @@ import { JournalPage } from './pages/journal';
 import { LivePage } from './pages/live';
 import { SettingsPage } from './pages/settings';
 import { WelcomePage } from './pages/welcome';
+import { Cloth } from './scene';
 import { Sheets, Toast, Wordmark } from './ui';
 
 const TABS: { tab: Tab; icon: IconName; label: string }[] = [
@@ -19,6 +20,7 @@ const TABS: { tab: Tab; icon: IconName; label: string }[] = [
 
 const Nav = () => (
   <nav aria-label="Main">
+    <Cloth class="edging" />
     <span class="nav-brand">
       <Wordmark />
     </span>

@@ -1,91 +1,4 @@
-// The drawings, worked out from geometry: acacias, a sun, hills, and the weaves on the bags.
-// Everything is plain path data, computed once.
-
-/** Small, repeatable randomness, so a tree is the same tree every time. */
-const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-const f = (n: number) => +n.toFixed(1);
-
-export interface Tree {
-  /** Tapering limbs: path data and stroke width. */
-  limbs: { d: string; w: number }[];
-  /** Flat tiers of leaves. */
-  crown: string;
-}
-
-/** An umbrella acacia standing at (x, y): a bare leaning trunk that fans out into a wide, flat crown. */
-export function acacia(x: number, y: number, h: number, seed: number): Tree {
-  const r = dice(seed * 7919);
-  r();
-  const lean = (r() - 0.5) * h * 0.22;
-  const fork = [x + lean, y - h * (0.36 + r() * 0.08)];
-  const half = h * (0.66 + r() * 0.12);
-  const mid = fork[0] + lean * 0.5;
-  const base = y - h * 0.79;
-  const limbs: Tree['limbs'] = [
-    { d: `M${f(x)} ${f(y)}Q${f(x - lean * 0.15)} ${f(y - h * 0.2)} ${f(fork[0])} ${f(fork[1])}`, w: f(h * 0.05) },
-    // The foot spreads a little where it meets the ground.
-    { d: `M${f(x - h * 0.03)} ${f(y)}L${f(x + lean * 0.1)} ${f(y - h * 0.12)}L${f(x + h * 0.03)} ${f(y)}`, w: f(h * 0.022) },
-  ];
-  // Four boughs sweep up and out; each divides into twigs that end inside the leaves.
-  for (const reach of [-0.72, -0.24, 0.27, 0.7]) {
-    const to = mid + half * (reach + (r() - 0.5) * 0.12);
-    const elbow = [fork[0] + (to - fork[0]) * 0.55, fork[1] - (fork[1] - base) * (0.5 + r() * 0.12)];
-    limbs.push({ d: `M${f(fork[0])} ${f(fork[1])}Q${f(fork[0] + (to - fork[0]) * 0.18)} ${f(elbow[1] + h * 0.07)} ${f(elbow[0])} ${f(elbow[1])}`, w: f(h * 0.03) });
-    for (const spread of [-0.15, 0.02, 0.17]) {
-      const tx = to + half * spread;
-      limbs.push({ d: `M${f(elbow[0])} ${f(elbow[1])}Q${f(elbow[0] + (tx - elbow[0]) * 0.4)} ${f(base + h * 0.1)} ${f(tx)} ${f(base - h * 0.03)}`, w: f(h * 0.013) });
-    }
-  }
-  // Leaves in shallow tiers: flat below, softly scalloped above.
-  const tier = (cx: number, cy: number, w: number, t: number) => {
-    const n = Math.max(5, Math.round(w / (h * 0.075)));
-    const rise = (u: number) => t * Math.pow(Math.max(0, 1 - ((u - cx) / w) ** 2), 0.6);
-    let d = `M${f(cx - w)} ${f(cy)}`;
-    for (let i = 0; i < n; i++) {
-      const from = cx - w + ((2 * w) / n) * i;
-      const to = from + (2 * w) / n;
-      d += `Q${f((from + to) / 2)} ${f(cy - rise((from + to) / 2) * (1.1 + r() * 0.3) - t * 0.12)} ${f(to)} ${f(cy - rise(to))}`;
-    }
-    for (let i = n; i > 0; i--) {
-      const from = cx - w + ((2 * w) / n) * i;
-      const to = from - (2 * w) / n;
-      d += `Q${f((from + to) / 2)} ${f(cy + t * (0.12 + r() * 0.22))} ${f(to)} ${f(cy)}`;
-    }
-    return `${d}Z`;
-  };
-  const crown =
-    tier(mid, base, half, h * 0.085) +
-    tier(mid - half * 0.3, base - h * 0.065, half * 0.55, h * 0.075) +
-    tier(mid + half * 0.38, base - h * 0.06, half * 0.46, h * 0.07) +
-    tier(mid + half * 0.04, base - h * 0.115, half * 0.42, h * 0.07);
-  return { limbs, crown };
-}
-
-/** The height of a rolling line at x. */
-export const rolling = (w: number, y: number, rise: number, phase: number) => (x: number) =>
-  y - rise * (Math.sin(x / (w / 5.5) + phase) * 0.6 + Math.sin(x / (w / 11) + phase * 2.3) * 0.4);
-
-/** Land under a rolling line, down to `floor`. */
-export function land(w: number, line: (x: number) => number, floor: number): string {
-  let d = `M0 ${floor}`;
-  for (let i = 0; i <= 28; i++) d += `L${f((w / 28) * i)} ${f(line((w / 28) * i))}`;
-  return `${d}L${w} ${floor}Z`;
-}
-
-/** Tall grass along a line, in tufts, leaning with the wind. */
-export function grass(w: number, line: (x: number) => number, size: number, seed: number): string {
-  const r = dice(seed * 7919);
-  let d = '';
-  for (let x = 0; x < w; x += size * (0.5 + r() * 2.4)) {
-    for (let i = 0; i < 4; i++) {
-      const at = x + i * size * 0.13;
-      const h = size * (0.45 + r() * 0.75);
-      const tip = h * (0.12 + r() * 0.4) * (i ? 1 : -0.5);
-      d += `M${f(at)} ${f(line(at) + 1)}q${f(tip * 0.2)} ${f(-h * 0.65)} ${f(tip)} ${f(-h)}`;
-    }
-  }
-  return d;
-}
+// The patterns, as plain path data: weaves for the bags, and a grid of small motifs for edges.
 
 /** Woven courses, one per bag colour. Each is a tile that repeats sideways: [width, stroked paths, filled paths]. */
 export const WEAVES: [number, string, string][] = [
@@ -110,3 +23,18 @@ export const WEAVES: [number, string, string][] = [
 /** A coffee bean on a 24 box: outline and the crease down its middle. */
 export const BEAN = 'M16.900 3.300c3.700 2.100 4.300 7.500 1.500 12.300s-7.800 7.200-11.400 5.100S2.700 13.200 5.500 8.400s7.800-7.200 11.400-5.100z';
 export const CREASE = 'M16.600 3.800c-1.200 3.200-1.900 5.300-4.400 7.300-2.900 2.300-4.300 5-4.900 9.100';
+
+/** Line-drawn motifs on a 32 box: [stroked paths, filled paths]. */
+export const MOTIFS: Record<string, [string, string]> = {
+  bean: ['M21.900 7.300c4.200 2.400 4.900 8.500 1.700 14s-8.900 8.200-12.900 5.800-4.900-8.500-1.700-14 8.900-8.200 12.900-5.800zM21.600 7.900c-1.400 3.600-2.200 6-5 8.300-3.300 2.600-4.900 5.700-5.600 10.300', ''],
+  chevrons: ['M5 13l11-7 11 7M5 19.500l11-7 11 7M5 26l11-7 11 7', ''],
+  sun: ['M16 9a7 7 0 1 0 0 14 7 7 0 1 0 0-14zM16 3.500V6M16 26v2.500M3.500 16H6M26 16h2.500M7.200 7.200L9 9M23 23l1.800 1.800M24.800 7.200L23 9M9 23l-1.800 1.800', 'M16 12.800a3.200 3.200 0 1 0 0 6.400 3.200 3.200 0 1 0 0-6.400z'],
+  diamond: ['M16 4l12 12-12 12L4 16zM16 9.500l6.500 6.500-6.500 6.500L9.500 16z', 'M16 13.600l2.400 2.400-2.400 2.400-2.400-2.400z'],
+  water: ['M4 10q3-4 6 0t6 0 6 0 6 0M4 16.500q3-4 6 0t6 0 6 0 6 0M4 23q3-4 6 0t6 0 6 0 6 0', ''],
+  tree: ['M16 27.500V20M16 20l-6.500-6M16 20l6.500-6M16 20v-6M10 27.500h12', 'M4 14c2.500-5 7-7.500 12-7.500S25.500 9 28 14z'],
+  steps: ['M5 26.500h22', 'M13.500 6h5v5.500H23V17h4v5.500H5V17h4v-5.500h4.500z'],
+  arcs: ['M6.500 26.500a9.500 9.500 0 0 1 19 0M11 26.500a5 5 0 0 1 10 0M6.500 5.500a9.500 9.500 0 0 0 19 0M11 5.500a5 5 0 0 0 10 0', ''],
+  sprig: ['M16 28V5M16 24c-5 .5-8-1.500-9.500-5 4.500-.8 8 .8 9.500 5zM16 24c5 .5 8-1.500 9.500-5-4.500-.8-8 .8-9.500 5zM16 15c-4.500.5-7-1.500-8-5 4-.6 7 1 8 5zM16 15c4.500.5 7-1.500 8-5-4-.6-7 1-8 5z', ''],
+  hourglass: ['M5 5.500h22M5 26.500h22', 'M7.500 8.500h17L16 15.200zM7.500 23.500h17L16 16.800z'],
+  lattice: ['M5 5l22 22M27 5L5 27', 'M16 5.500l2.500 2.500-2.500 2.500L13.500 8zM16 21.500l2.500 2.500-2.500 2.500-2.500-2.500zM8 13.500l2.500 2.500L8 18.500 5.500 16zM24 13.500l2.500 2.500-2.500 2.500-2.500-2.500z'],
+};

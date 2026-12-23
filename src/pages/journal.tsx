@@ -9,7 +9,7 @@ import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, pickBag, tweak } from '../next';
 import { patchSettings } from '../db';
 import { Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
-import { Savanna, Swatch } from '../scene';
+import { Cloth, Swatch } from '../scene';
 import { editing } from './beans';
 
 const title = (c: Cup) => c.coffee || 'Coffee';
@@ -202,7 +202,7 @@ export function JournalPage() {
         when={cups().length}
         fallback={
           <div class="empty">
-            <Savanna />
+            <Cloth class="border" />
             <h2>No cups yet</h2>
             <p>Each brew lands here by itself, with everything needed to make it again.</p>
             <button type="button" class="btn primary" onClick={() => go('brew')}>

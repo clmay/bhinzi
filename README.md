@@ -20,7 +20,7 @@ npm run build
 | `src/next.ts` | The next cup: which beans, which recipe, which numbers |
 | `src/nav.ts` | Tabs, sheets and the Back button |
 | `src/keep.ts` | Whether this device will keep the data, and installing |
-| `src/art.ts`, `src/scene.tsx` | The drawings, worked out from geometry |
+| `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 
 Pushing `prototype-2` builds and publishes it to GitHub Pages, in place of whatever is there.

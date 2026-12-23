@@ -1,14 +1,14 @@
 // First run: one question, then the first cup.
 import { patchSettings } from '../db';
 import { Wordmark } from '../ui';
-import { Savanna } from '../scene';
+import { Cloth } from '../scene';
 import { KeepCard } from './keep';
 import { addRecipe, Presets } from './recipes';
 import { RestoreButton } from './settings';
 
 export const WelcomePage = () => (
   <main class="welcome first">
-    <Savanna class="horizon" />
+    <Cloth class="border" />
     <div class="welcome-top">
       <Wordmark />
       <h1>What do you brew with?</h1>
