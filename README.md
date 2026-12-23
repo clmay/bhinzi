@@ -3,12 +3,11 @@
 Brew better coffee, one cup at a time. The app opens on your next cup with the numbers already right; press Start and it
 guides the brew by itself.
 
-SolidJS 2 and TypeScript, offline-first, one build for the web (installable) and a thin Tauri 2 shell.
+SolidJS 2 and TypeScript. An installable web app: works offline, keeps everything on the device, no server.
 
 ```sh
 npm install
-npm run dev          # web, http://localhost:1430
-npm run tauri dev    # desktop app
+npm run dev          # http://localhost:1430
 npm test
 npm run build
 ```
@@ -20,4 +19,8 @@ npm run build
 | `src/backup.ts` | Backup files, and importing data from prototype 1 |
 | `src/next.ts` | The next cup: which beans, which recipe, which numbers |
 | `src/nav.ts` | Tabs, sheets and the Back button |
+| `src/keep.ts` | Whether this device will keep the data, and installing |
+| `src/art.ts`, `src/scene.tsx` | The drawings, worked out from geometry |
 | `src/pages/` | The screens |
+
+Pushing `prototype-2` builds and publishes it to GitHub Pages, in place of whatever is there.
