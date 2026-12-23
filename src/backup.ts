@@ -156,9 +156,9 @@ export function readBackup(text: string): Rec[] {
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't a bhinzi backup.");
+    throw new Error("That file isn't a Bhinzi backup.");
   }
-  if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a bhinzi backup.");
+  if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a Bhinzi backup.");
   const rows = file.bhinzi === 3 ? file.records : fromPrototype1(file.records);
   // Upgraded rows come later and win over the ones they replace.
   const latest = new Map([...rows, ...upgrade(rows)].filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));

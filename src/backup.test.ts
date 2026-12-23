@@ -24,7 +24,7 @@ test('a backup comes back whole, and never replaces something newer', () => {
 });
 
 test('damaged files are refused or repaired, never stored as they are', () => {
-  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":9,"records":[]}']) expect(() => readBackup(text)).toThrow("isn't a bhinzi backup");
+  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":9,"records":[]}']) expect(() => readBackup(text)).toThrow("isn't a Bhinzi backup");
   expect(clean({ id: '__proto__', type: 'bag' })).toBeNull();
   expect(clean({ id: 'x', type: 'recipe', steps: [] })).toBeNull();
   expect(clean({ id: 'x', type: 'cup', params: null, rating: 99, taste: 7 })).toMatchObject({ rating: 5, taste: null, params: { dose: 15 } });

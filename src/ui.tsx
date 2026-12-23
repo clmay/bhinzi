@@ -15,7 +15,7 @@ export function Wordmark() {
   const id = createUniqueId();
   return (
   <span class="wordmark">
-    <span>bhinzi</span>
+    <span>Bhinzi</span>
     <svg viewBox="0 0 96 13" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" x2="1">

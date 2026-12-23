@@ -56,7 +56,7 @@ export function App() {
           <main class="welcome">
             <Wordmark />
             <h1>Storage is closed</h1>
-            <p class="lead">bhinzi keeps everything on this device, and the browser wouldn't open its storage. A private window or a full disk can do that.</p>
+            <p class="lead">Bhinzi keeps everything on this device, and the browser wouldn't open its storage. A private window or a full disk can do that.</p>
             <button type="button" class="btn primary" onClick={() => location.reload()}>Try again</button>
           </main>
         </Match>

@@ -35,7 +35,7 @@ function openHow() {
     }
   };
   openSheet({
-    title: onPhone() ? 'Put bhinzi on your home screen' : 'Install bhinzi',
+    title: onPhone() ? 'Put Bhinzi on your home screen' : 'Install Bhinzi',
     view: () => (
       <>
         <Show when={installer() && !picked()} fallback={
@@ -65,7 +65,7 @@ function openHow() {
                 <For each={guide().steps}>{(s) => <li><Said text={s} /></li>}</For>
                 <Show when={!guide().cant}>
                   <li>
-                    <span>Open bhinzi from its new icon.{moving() ? ' ' : ''}<Show when={moving()}>Choose <b>I have a backup</b> and pick the file.</Show></span>
+                    <span>Open Bhinzi from its new icon.{moving() ? ' ' : ''}<Show when={moving()}>Choose <b>I have a backup</b> and pick the file.</Show></span>
                   </li>
                 </Show>
               </ol>
@@ -82,7 +82,7 @@ function openHow() {
         }>
           <p class="lead">One tap. It opens like any other app, and works offline.</p>
           <button type="button" class="btn primary" onClick={() => { void installer()!.prompt(); closeSheet(); }}>
-            Install bhinzi
+            Install Bhinzi
           </button>
         </Show>
         <label class="how-other">
@@ -107,7 +107,7 @@ export const KeepCard = (props: { always?: boolean }) => {
       <div class="card keep">
         <Bean size={30} />
         <button type="button" class="keep-main" onClick={openHow}>
-          <strong>{forgetful() ? 'This is a private window' : onPhone() ? 'Put bhinzi on your home screen' : 'Install bhinzi'}</strong>
+          <strong>{forgetful() ? 'This is a private window' : onPhone() ? 'Put Bhinzi on your home screen' : 'Install Bhinzi'}</strong>
           <small>{forgetful() ? 'Your coffee is gone when it closes. Here’s how to keep it.' : 'It opens like any other app, and works offline.'}</small>
         </button>
         <Show when={!forgetful() && !props.always} fallback={<Icon name="right" size={18} />}>

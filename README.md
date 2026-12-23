@@ -1,4 +1,4 @@
-# bhinzi
+# Bhinzi
 
 Brew better coffee, one cup at a time. The app opens on your next cup with the numbers already right; press Start and it
 guides you through the brew, a step at a time.

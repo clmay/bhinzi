@@ -23,5 +23,5 @@ const texts = all.filter((p) => p.ships).map((p) => {
   const file = fs.readdirSync(p.dir).find((f) => /^licen[cs]e/i.test(f));
   return `${p.name}\n${'='.repeat(p.name.length)}\n${file ? fs.readFileSync(path.join(p.dir, file), 'utf8').trim() : `Licence: ${p.licence}`}\n`;
 });
-fs.writeFileSync('public/licences.txt', `Licences of the open-source software and fonts inside bhinzi\n\n${texts.join('\n\n')}`);
+fs.writeFileSync('public/licences.txt', `Licences of the open-source software and fonts inside Bhinzi\n\n${texts.join('\n\n')}`);
 console.log(all.length, 'packages,', texts.length, 'of them in the app:', all.filter((p) => p.ships).map((p) => p.name).join(', '));

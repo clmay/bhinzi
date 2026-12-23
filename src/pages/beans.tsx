@@ -58,7 +58,7 @@ function Size(props: { size: number | null; edit: Edit }) {
 }
 
 function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
-  // Coffees bhinzi knows of, as the name is typed. One tap fills in the rest.
+  // Coffees Bhinzi knows of, as the name is typed. One tap fills in the rest.
   const [coffees, setCoffees] = createSignal<Coffee[]>([]);
   onSettled(() => {
     if (props.isNew) void coffeeList().then(setCoffees, () => {});
@@ -428,7 +428,7 @@ export function BeansPage() {
           <div class="empty">
             <Cloth class="border" />
             <h2>{done().length ? 'The shelf is empty' : 'What are you drinking?'}</h2>
-            <p>Add a bag and bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
+            <p>Add a bag and Bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
             <button type="button" class="btn primary" onClick={() => openNewBag()}>
               <Icon name="plus" size={20} /> Add beans
             </button>

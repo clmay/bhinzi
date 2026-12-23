@@ -19,7 +19,7 @@ export const WAYS: { brewing: Brewing; label: string; like: string }[] = [
   { brewing: 'moka', label: 'Moka pot', like: 'Bialetti and friends' },
   { brewing: 'release', label: 'Steep and release', like: 'Clever, Hario Switch' },
   { brewing: 'drip', label: 'Drip machine', like: 'Moccamaster, Mr. Coffee' },
-  { brewing: 'other', label: 'Something else', like: 'Tell bhinzi about it' },
+  { brewing: 'other', label: 'Something else', like: 'Tell Bhinzi about it' },
 ];
 
 const DRAWN: Record<Brewing, string> = {
@@ -340,7 +340,7 @@ export function GearList() {
           Add
         </button>
       </div>
-      <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder and kettle, and bhinzi minds their limits.</p>}>
+      <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder and kettle, and Bhinzi minds their limits.</p>}>
         <div class="rows">
           <For each={rows()}>
             {(g) => (

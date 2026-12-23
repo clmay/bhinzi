@@ -20,7 +20,7 @@ void startDb(openDisk).then(() => {
   // Set up before there was a sample shelf: give them one, once.
   if (recipes().length && !settings().live && wanted()) addSample();
 });
-const update = registerSW({ immediate: true, onNeedRefresh: () => toast('A new bhinzi is ready', () => void update(true), 'Update') });
+const update = registerSW({ immediate: true, onNeedRefresh: () => toast('A new Bhinzi is ready', () => void update(true), 'Update') });
 
 render(() => <App />, document.getElementById('root')!);
 tintBrowser();
