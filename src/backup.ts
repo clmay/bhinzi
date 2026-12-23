@@ -1,0 +1,255 @@
+// Backup files, and the way in for data from prototype 1.
+import { current, everything, put, undoable } from './db';
+import { ageOn, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, type Step } from './model';
+
+export function exportText(now = Date.now()) {
+  // A brew in progress belongs to this device, not to the backup.
+  const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, tweaks: null } : r));
+  return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: 3, exportedAt: now, records }) };
+}
+
+type Raw = Record<string, any>;
+const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x).map((x) => str(x, 80)) : []);
+const axis = (v: unknown): Axis => (v === -1 || v === 0 || v === 1 ? v : null);
+const hue = (v: unknown, i = 0): Hue => (HUES.includes(v as Hue) ? (v as Hue) : HUES[i % HUES.length]);
+const okId = (v: unknown): v is string => typeof v === 'string' && v.length < 100 && !!v && !(v in Object.prototype);
+
+const params = (v: Raw = {}): Params => ({
+  dose: num(v?.dose) ?? 15,
+  water: num(v?.water) ?? 250,
+  temp: num(v?.temp),
+  grind: num(v?.grind),
+  nudge: Number.isInteger(v?.nudge) ? Math.max(-9, Math.min(9, v.nudge)) : 0,
+});
+
+const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500), cup: s?.cup === true });
+
+/** Rebuild a record field by field, so a damaged or hostile file can only ever yield whole records. */
+export function clean(r: Raw): Rec | null {
+  if (!r || typeof r !== 'object' || !okId(r.id)) return null;
+  const base: Base = { id: r.id, createdAt: num(r.createdAt) ?? 0, updatedAt: num(r.updatedAt) ?? 0, deletedAt: num(r.deletedAt) };
+  switch (r.type) {
+    case 'bag':
+      return {
+        ...base,
+        type: 'bag',
+        name: str(r.name, 200) || 'Coffee',
+        roaster: str(r.roaster, 200),
+        roasted: /^\d{4}-\d\d-\d\d$/.test(r.roasted) ? r.roasted : '',
+        size: num(r.size),
+        gone: typeof r.gone === 'number' && Number.isFinite(r.gone) ? r.gone : 0,
+        roast: ['light', 'medium', 'dark'].includes(r.roast) ? r.roast : '',
+        process: str(r.process, 200),
+        notes: words(r.notes),
+        link: str(r.link),
+        hue: hue(r.hue),
+        finishedAt: num(r.finishedAt),
+      };
+    case 'recipe': {
+      const steps = Array.isArray(r.steps) ? r.steps.map(step) : [];
+      if (!steps.length) return null;
+      return {
+        ...base,
+        type: 'recipe',
+        name: str(r.name, 200) || 'Recipe',
+        filter: str(r.filter, 80),
+        holds: num(r.holds),
+        dose: num(r.dose) || 15,
+        temp: num(r.temp),
+        grind: num(r.grind),
+        grindWord: str(r.grindWord, 80),
+        steps,
+        tunedAt: num(r.tunedAt) ?? 0,
+        seeds: (Array.isArray(r.seeds) ? r.seeds : []).map(
+          (s: Raw): Seed => ({
+            coffee: str(s?.coffee, 400),
+            phase: ['Resting', 'Peak', 'Fading', 'Stale'].includes(s?.phase) ? s.phase : null,
+            at: num(s?.at) ?? 0,
+            params: params(s?.params),
+          }),
+        ),
+      };
+    }
+    case 'cup':
+      return {
+        ...base,
+        type: 'cup',
+        bagId: okId(r.bagId) ? r.bagId : null,
+        coffee: str(r.coffee, 200),
+        roaster: str(r.roaster, 200),
+        hue: hue(r.hue),
+        recipeId: str(r.recipeId, 100),
+        recipe: str(r.recipe, 200),
+        at: num(r.at) ?? base.createdAt,
+        day: num(r.day),
+        params: params(r.params),
+        grindWord: str(r.grindWord, 80),
+        secs: num(r.secs),
+        tossed: r.tossed === true,
+        rating: Math.min(5, Math.round(num(r.rating) ?? 0)),
+        taste: axis(r.taste),
+        body: axis(r.body),
+        adjust: r.adjust !== false,
+        note: str(r.note, 10_000),
+      };
+    case 'settings':
+      if (r.id !== 'settings') return null;
+      return {
+        ...base,
+        id: 'settings',
+        type: 'settings',
+        temp: r.temp === 'F' ? 'F' : 'C',
+        bagUnit: r.bagUnit === 'oz' ? 'oz' : 'g',
+        sound: r.sound !== false,
+        bagId: okId(r.bagId) ? r.bagId : null,
+        recipeId: okId(r.recipeId) ? r.recipeId : null,
+        tweaks: null,
+        live: null,
+      } satisfies Settings;
+    default:
+      return null;
+  }
+}
+
+/** Records in a backup file. Throws if it isn't one. */
+export function readBackup(text: string): Rec[] {
+  let file: Raw;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    throw new Error("That file isn't a Bhinzi backup.");
+  }
+  if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a Bhinzi backup.");
+  return (file.bhinzi === 3 ? file.records : fromPrototype1(file.records)).map(clean).filter((r: Rec | null) => r !== null);
+}
+
+/** Add a backup to what's here. The newer version of a record wins, so nothing recent is lost. */
+export function restoreBackup(text: string): { count: number; undo: () => void } {
+  const records = readBackup(text);
+  let count = 0;
+  const undo = undoable(() => {
+    for (const r of records) {
+      const mine = current(r.id);
+      // Settings only fill in a new device; they never change one in use.
+      if (r.type === 'settings' ? mine : mine && mine.updatedAt >= r.updatedAt) continue;
+      put(r, false);
+      if (r.type !== 'settings') count++;
+    }
+  });
+  return { count, undo };
+}
+
+// ---------- Prototype 1 ----------
+
+const PHASE_DAY: [Phase, number][] = [['Peak', 12], ['Resting', 3], ['Fading', 28], ['Stale', 50]];
+
+/** Nine linked tables become bags, recipes and cups. Dial-ins and their freshness stages become seeds. */
+export function fromPrototype1(rows: Raw[]): Raw[] {
+  const by = new Map(rows.filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));
+  const live = (table: string) => [...by.values()].filter((r) => r.table === table && r.deletedAt == null);
+  const base = (r: Raw) => ({ id: r.id, createdAt: r.createdAt, updatedAt: r.updatedAt, deletedAt: null });
+  const tags = (ids: unknown) => (Array.isArray(ids) ? ids.map((id) => by.get(id)?.name).filter(Boolean) : []);
+  const naming = (coffee: Raw | undefined) => ({
+    name: [coffee?.origin, coffee?.estate].filter(Boolean).join(' ') || 'Coffee',
+    roaster: by.get(coffee?.roasterId)?.name ?? '',
+  });
+
+  /** Prototype 1 kept water per step; a scale shows the running total. */
+  const steps = (parts: Raw[] = [], values: Raw[] = []): Step[] => {
+    let sum = 0;
+    return parts.map((p, i) => {
+      const water = num(values[i]?.water);
+      if (water !== null && !p.postBrew) sum += water;
+      return { name: str(p.name), note: str(p.instructions), secs: num(values[i]?.duration), to: water === null ? null : p.postBrew ? water : sum, cup: !!p.postBrew };
+    });
+  };
+  const paramsOf = (parts: Raw[], v: Raw): Params => ({
+    dose: num(v?.dose) ?? 15,
+    temp: num(v?.temp),
+    grind: num(v?.grind),
+    water: steps(parts, v?.steps).reduce((n, s) => s.to ?? n, 0),
+    nudge: 0,
+  });
+
+  const bagRows = live('beans');
+  const bags = bagRows.map((b, i) => {
+    const coffee = by.get(b.coffeeId);
+    return {
+      ...base(b),
+      type: 'bag',
+      ...naming(coffee),
+      roasted: b.roastDate,
+      size: num(b.qty) || null,
+      gone: b.usedElsewhere ?? 0,
+      roast: coffee?.roastLevel,
+      process: coffee?.process,
+      notes: tags(coffee?.tagIds),
+      link: coffee?.url,
+      hue: HUES[i % HUES.length],
+      finishedAt: null,
+    };
+  });
+  const recipes = live('method').map((m) => {
+    const brewer = by.get(m.brewerId);
+    const seeds: Seed[] = [];
+    const coffees = new Set(live('dialin').filter((d) => d.methodId === m.id).map((d) => d.coffeeId));
+    for (const coffeeId of coffees) {
+      const d = live('dialin').filter((x) => x.methodId === m.id && x.coffeeId === coffeeId).sort((a, b) => b.version - a.version)[0];
+      const { name, roaster } = naming(by.get(coffeeId));
+      const common = { coffee: coffeeKey({ name, roaster }), at: num(d.updatedAt) ?? 0 };
+      const values = paramsOf(m.steps, d.values);
+      for (const [phase, day] of PHASE_DAY) {
+        const stage = (d.stages ?? []).find((s: Raw) => day >= s.fromDay && (s.toDay == null || day <= s.toDay));
+        const o = stage?.overrides ?? {};
+        seeds.push({
+          ...common,
+          phase,
+          params: { ...values, dose: o.dose ?? values.dose, temp: o.temp ?? values.temp, grind: o.grind === undefined ? values.grind : o.grind },
+        });
+      }
+    }
+    return {
+      ...base(m),
+      type: 'recipe',
+      name: m.name,
+      filter: m.values?.filter,
+      holds: num(brewer?.maxCapacity),
+      dose: m.values?.dose,
+      temp: m.values?.temp,
+      grind: m.values?.grind,
+      grindWord: '',
+      steps: steps(m.steps, m.values?.steps),
+      tunedAt: 0,
+      seeds,
+    };
+  });
+  const cups = live('brew')
+    .filter((b) => b.status === 'completed' || b.doseOutcome === 'discarded')
+    .map((b) => {
+      const bag = by.get(b.beansId);
+      const { name, roaster } = naming(by.get(bag?.coffeeId));
+      const review = live('review').find((r) => r.brewId === b.id);
+      return {
+        ...base(b),
+        type: 'cup',
+        bagId: b.beansId,
+        coffee: name,
+        roaster,
+        hue: bags.find((x) => x.id === b.beansId)?.hue,
+        recipeId: b.methodId,
+        recipe: by.get(b.methodId)?.name,
+        at: b.startedAt,
+        day: ageOn(bag?.roastDate ?? '', b.startedAt),
+        params: { ...paramsOf(b.steps, b.planned), dose: num(b.actualDose) ?? b.planned?.dose },
+        secs: b.endedAt && b.actual?.[0]?.startedAt ? (b.endedAt - b.actual[0].startedAt) / 1000 : null,
+        tossed: b.status !== 'completed',
+        rating: review?.rating ?? 0,
+        adjust: false,
+        note: [tags(review?.tagIds).join(', '), review?.text].filter(Boolean).join('. '),
+      };
+    });
+  return [...bags, ...recipes, ...cups];
+}
+
