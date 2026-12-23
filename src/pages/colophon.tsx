@@ -165,7 +165,11 @@ export const Colophon = () => (
 
     <section>
       <h3>Ideas</h3>
-      <p>Brien, for the hippo facts, a sun that knows the time, and water that sloshes.</p>
+      <p>
+        <Out href="https://www.briendieterle.com">Brien Dieterle</Out>, the maker of the excellent app{' '}
+        <Out href="https://apps.apple.com/us/app/focalpaint/id1532688085">FocalPaint</Out>, for the hippo facts, a sun that knows the time, and water
+        that sloshes.
+      </p>
     </section>
 
     <section>
