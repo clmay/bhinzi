@@ -4,6 +4,7 @@ import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from '
 import { Icon, type IconName } from './icons';
 import { parseNumber } from './model';
 import { closeSheet, type OpenSheet, openSheet, sheets } from './nav';
+import { Bean, Weave } from './scene';
 
 // ---------- Brand ----------
 
@@ -17,9 +18,10 @@ export function Wordmark() {
     <svg viewBox="0 0 96 13" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" x2="1">
-          <stop offset="0" stop-color="#ff6f59" />
-          <stop offset="0.5" stop-color="#ffc247" />
-          <stop offset="1" stop-color="#4fc48a" />
+          <stop offset="0" stop-color="#f0783c" />
+          <stop offset="0.36" stop-color="#f7c04f" />
+          <stop offset="0.68" stop-color="#4fb3a5" />
+          <stop offset="1" stop-color="#4a93c9" />
         </linearGradient>
       </defs>
       <g fill="none" stroke={`url(#${id})`} stroke-width="2.200" stroke-linejoin="miter">
@@ -233,39 +235,43 @@ export function Words(props: { label: string; value: string[]; known: string[]; 
   );
 }
 
-const STAR = 'M12 2.600l2.900 5.900 6.500.950-4.700 4.600 1.100 6.450L12 17.450 6.200 20.500l1.100-6.450-4.700-4.600 6.500-.950z';
-
-export const Stars = (props: { value: number; size?: number }) => (
-  <span class="stars" role="img" aria-label={`${props.value} out of 5`}>
+export const Beans = (props: { value: number; size?: number }) => (
+  <span class="beans" role="img" aria-label={`${props.value} out of 5`}>
     <For each={[1, 2, 3, 4, 5]}>
       {(n) => (
-        <svg width={props.size ?? 14} height={props.size ?? 14} viewBox="0 0 24 24" class={{ on: n <= props.value }}>
-          <path d={STAR} />
-        </svg>
+        <span class={{ on: n <= props.value }}>
+          <Bean size={props.size ?? 16} />
+        </span>
       )}
     </For>
   </span>
 );
 
 export const Rate = (props: { value: number; onChange: (n: number) => void }) => (
-  <div class="rate" role="group" aria-label="Rating">
+  <div class="rate" role="group" aria-label="Rating, in beans">
     <For each={[1, 2, 3, 4, 5]}>
       {(n) => (
         <button
           type="button"
           class={{ on: n <= props.value }}
-          aria-label={n === 1 ? '1 star' : `${n} stars`}
+          aria-label={`${n} out of 5`}
           aria-pressed={props.value === n ? 'true' : 'false'}
-          // Tapping the same star again clears it.
+          // Tapping the same bean again clears it.
           onClick={() => props.onChange(props.value === n ? 0 : n)}
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={STAR} />
-          </svg>
+          <Bean size={46} />
         </button>
       )}
     </For>
   </div>
+);
+
+/** A page's name over a weave as wide as it is. */
+export const Title = (props: { text: string; weave: number }) => (
+  <h1 class="title">
+    {props.text}
+    <Weave n={props.weave} />
+  </h1>
 );
 
 export const IconButton = (props: { icon: IconName; label: string; onClick: () => void; disabled?: boolean }) => (
@@ -399,20 +405,25 @@ export type Theme = 'auto' | 'light' | 'dark';
 const stored = (): Theme => {
   try {
     const t = localStorage.getItem('bhinzi:theme');
-    return t === 'light' || t === 'dark' ? t : 'auto';
+    return t === 'light' || t === 'auto' ? t : 'dark';
   } catch {
-    return 'auto';
+    return 'dark';
   }
 };
 const [theme, putTheme] = createSignal<Theme>(stored());
 export { theme };
+/** The browser's own bar takes the page's colour. */
+export function tintBrowser() {
+  const page = getComputedStyle(document.documentElement).getPropertyValue('--page').trim();
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', page);
+}
 export function setTheme(t: Theme) {
   putTheme(t);
   if (t === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
+  tintBrowser();
   try {
-    if (t === 'auto') localStorage.removeItem('bhinzi:theme');
-    else localStorage.setItem('bhinzi:theme', t);
+    localStorage.setItem('bhinzi:theme', t);
   } catch {
     /* lasts until the app closes */
   }

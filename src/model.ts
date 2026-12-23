@@ -113,8 +113,10 @@ export type Rec = Bag | Recipe | Cup | Settings;
 
 // ---------- Colour ----------
 
-export const HUES = ['guava', 'mango', 'lagoon', 'jacaranda', 'fern', 'flame', 'msasa', 'citrus'] as const;
+export const HUES = ['sunrise', 'lake', 'clay', 'savanna', 'indigo', 'caramel', 'dusk', 'latte'] as const;
 export type Hue = (typeof HUES)[number];
+/** What a cup without a bag wears. */
+export const PLAIN: Hue = 'dusk';
 
 /** The colour used least on the shelf, so neighbours differ. */
 export function nextHue(bags: Bag[]): Hue {
