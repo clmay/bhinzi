@@ -1,17 +1,23 @@
 // Every cup, and the one sheet that rates, notes and corrects it.
 import { createMemo, For, Show } from 'solid-js';
-import { bags, cups, current, find, patch, recipes, settings } from '../db';
+import { bagOf, bags, cups, current, find, patch, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
   ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, onDial, parseClock, PLAIN, plural, ratio, type Recipe, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, makeAgain, pickBag } from '../next';
-import { Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
+import { CupNumbers, Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
-import { editing } from './beans';
+import { editing, openBag } from './beans';
 
 const title = (c: Cup) => c.coffee || 'Coffee';
+
+/** "Equiano Coffee · peach, cinnamon · wet hulled · medium roast" */
+const about = (c: Cup) => {
+  const b = bagOf(c);
+  return [c.roaster, b?.notes.join(', '), b?.process.toLowerCase(), b?.roast && `${b.roast} roast`].filter(Boolean).join(' · ');
+};
 
 /** `justMade`: opened to be rated, so the rest stays out of the way. */
 export function openCup(id: string, justMade = false, then?: () => void) {
@@ -32,15 +38,17 @@ export function openCup(id: string, justMade = false, then?: () => void) {
 
   openSheet({
     title: () => (justMade ? 'How was it?' : cup() ? title(cup()!) : 'Cup'),
-    done: justMade ? 'Later' : 'Done',
+    watch: cup,
+    // Rating a new cup has its one button at the foot, under the thumb.
+    done: justMade ? '' : undefined,
     onClose: () => {
       saved?.();
       then?.();
     },
     foot: justMade
-      ? () => (
+      ? (changed) => (
           <button type="button" class="btn primary" onClick={() => closeSheet()}>
-            Done
+            {changed() ? 'Save' : 'Not now'}
           </button>
         )
       : undefined,
@@ -52,6 +60,9 @@ export function openCup(id: string, justMade = false, then?: () => void) {
               <Show when={justMade}>
                 <strong class="banner-name">{title(c())}</strong>
               </Show>
+              <Show when={about(c())}>
+                <span>{about(c())}</span>
+              </Show>
               <span class="facts">
                 <span>{c().recipe}</span>
                 <span>{dayName(c().at, now())}, {timeOfDay(c().at)}</span>
@@ -59,15 +70,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   <span>Day {c().day}</span>
                 </Show>
               </span>
-              <span class="numbers">
-                <span>{grams(c().params.dose)}</span>
-                <span>{grams(c().params.water)}</span>
-                <span>{grindText(c().params, c().grindWord)}</span>
-                <span>{degrees(c().params.temp, settings().temp)}</span>
-                <Show when={c().secs !== null}>
-                  <span>{clock(c().secs!)}</span>
-                </Show>
-              </span>
+              <CupNumbers cup={c()} />
             </div>
             <Show when={!c().tossed} fallback={<p class="lead">This one was stopped part-way. Its coffee came off the bag.</p>}>
               <Rate value={c().rating} onChange={(rating) => edit({ rating })} />
@@ -164,6 +167,11 @@ export function openCup(id: string, justMade = false, then?: () => void) {
               </details>
             <Show when={!justMade}>
               <div class="actions">
+                <Show when={find<Bag>('bag', c().bagId)}>
+                  <button type="button" class="btn" onClick={() => openBag(c().bagId!)}>
+                    <Icon name="bag" size={20} /> See the beans
+                  </button>
+                </Show>
                 <Show when={!c().tossed && find<Recipe>('recipe', c().recipeId)}>
                   <button type="button" class="btn" onClick={() => {
                     const cup = current<Cup>(id)!;
@@ -233,16 +241,19 @@ export function JournalPage() {
                     <button type="button" class="row" onClick={() => openCup(c.id)}>
                       <Swatch hue={c.hue} />
                       <span class="row-text">
-                        <strong>{title(c)}</strong>
-                        <small>
-                          {timeOfDay(c.at)} · {c.recipe}
-                        </small>
-                      </span>
-                      <Show when={!c.tossed} fallback={<small>Stopped</small>}>
-                        <Show when={c.rating} fallback={<small class="rate-me">Rate</small>}>
-                          <Beans value={c.rating} />
+                        <span class="cup-head">
+                          <strong>{title(c)}</strong>
+                          <Show when={!c.tossed} fallback={<small>Stopped</small>}>
+                            <Show when={c.rating} fallback={<small class="rate-me">Rate</small>}>
+                              <Beans value={c.rating} />
+                            </Show>
+                          </Show>
+                        </span>
+                        <Show when={c.roaster || bagOf(c)?.notes.length}>
+                          <small>{[c.roaster, bagOf(c)?.notes.join(', ')].filter(Boolean).join(' · ')}</small>
                         </Show>
-                      </Show>
+                        <small>{[timeOfDay(c.at), c.recipe, c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
+                      </span>
                     </button>
                   )}
                 </For>

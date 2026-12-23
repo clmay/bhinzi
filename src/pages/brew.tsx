@@ -38,7 +38,6 @@ export function BagFacts(props: { bag: Bag; dose?: number }) {
 function pickBeans() {
   openSheet({
     title: 'Which beans?',
-    done: 'Close',
     view: () => (
       <div class="picks">
         <For each={openBags()}>
@@ -78,7 +77,6 @@ export function pickRecipe() {
   const way = (id: string | null) => find<Gear>('gear', id)?.brewing ?? 'other';
   openSheet({
     title: 'How are you brewing?',
-    done: 'Close',
     view: () => (
       <div class="picks">
         <For each={recipes()}>
@@ -179,6 +177,7 @@ const espresso = () => brewer()?.brewing === 'espresso';
 function editDose() {
   openSheet({
     title: 'Coffee',
+    watch: params,
     view: () => (
       <>
         <Stepper label="Coffee" unit="g" by={0.5} min={0.5} max={200} value={p().dose} onChange={(dose) => tweak({ dose })} />
@@ -194,6 +193,7 @@ function editDose() {
 function editOut() {
   openSheet({
     title: 'Out',
+    watch: params,
     view: () => (
       <>
         <Stepper label="Out" unit="g" by={1} min={5} max={200} digits={0} value={p().water} onChange={(water) => tweak({ water })} />
@@ -208,6 +208,7 @@ function editWater() {
   const base = { ...p() };
   openSheet({
     title: 'Water',
+    watch: params,
     view: () => (
       <>
         <Stepper label="Water" unit="g" by={10} min={20} digits={0} value={p().water} max={3000} onChange={(water) => tweak({ water, dose: resize(base, water).dose })} />
@@ -222,6 +223,7 @@ function editGrind() {
   const dialled = () => grinder()?.min != null && grinder()?.max != null;
   openSheet({
     title: 'Grind',
+    watch: params,
     view: () => (
       <>
         <Show
@@ -279,6 +281,7 @@ function editTemp() {
   const f = () => settings().temp === 'F';
   openSheet({
     title: 'Water temperature',
+    watch: params,
     view: () => (
       <>
         <Stepper

@@ -1,8 +1,9 @@
 // The parts every screen is made of.
 import type { JSX } from '@solidjs/web';
-import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js';
+import { createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from 'solid-js';
 import { Icon, type IconName } from './icons';
-import { parseNumber } from './model';
+import { settings } from './db';
+import { clock, type Cup, degrees, grams, grindText, parseNumber, tagged } from './model';
 import { closeSheet, type OpenSheet, openSheet, sheets } from './nav';
 import { Bean, Weave } from './scene';
 
@@ -165,12 +166,7 @@ export function Words(props: { label: string; value: string[]; known: string[]; 
   const [text, setText] = createSignal('');
   const has = (w: string) => props.value.some((x) => x.toLowerCase() === w.toLowerCase());
   const add = (raw: string) => {
-    const fresh = raw
-      .split(',')
-      .map((w) => w.trim())
-      .filter((w, i, all) => w && !has(w) && all.findIndex((x) => x.toLowerCase() === w.toLowerCase()) === i)
-      // Reuse the spelling from before.
-      .map((w) => props.known.find((k) => k.toLowerCase() === w.toLowerCase()) ?? w);
+    const fresh = tagged(raw.split(',')).filter((w) => !has(w));
     if (fresh.length) props.onChange([...props.value, ...fresh]);
     setText('');
   };
@@ -197,6 +193,7 @@ export function Words(props: { label: string; value: string[]; known: string[]; 
           <input
             id={id}
             type="text"
+            autocapitalize="none"
             autocomplete="off"
             value={text()}
             placeholder={props.placeholder}
@@ -266,6 +263,30 @@ export const Rate = (props: { value: number; onChange: (n: number) => void }) =>
   </div>
 );
 
+/** What a cup was made with, each number under its name. */
+export const CupNumbers = (props: { cup: Cup }) => {
+  const rows = () =>
+    [
+      ['Coffee', grams(props.cup.params.dose)],
+      [props.cup.espresso ? 'Out' : 'Water', grams(props.cup.params.water)],
+      ['Grind', grindText(props.cup.params, props.cup.grindWord)],
+      ['Temp', props.cup.params.temp === null ? '' : degrees(props.cup.params.temp, settings().temp)],
+      ['Time', props.cup.secs === null ? '' : clock(props.cup.secs)],
+    ].filter((r) => r[1]);
+  return (
+    <span class="numbers">
+      <For each={rows()} keyed={false}>
+        {(r) => (
+          <span>
+            <small>{r()[0]}</small>
+            {r()[1]}
+          </span>
+        )}
+      </For>
+    </span>
+  );
+};
+
 /** A page's name over a weave as wide as it is. */
 export const Title = (props: { text: string; weave: number }) => (
   <h1 class="title">
@@ -293,6 +314,12 @@ function Frame(props: { sheet: OpenSheet }) {
     // Older news would only cover the new sheet.
     clearToast();
   });
+  const print = () => JSON.stringify(props.sheet.watch?.() ?? null, (k, v) => (k === 'updatedAt' ? undefined : v));
+  const was = untrack(print);
+  /** Something typed that its field hasn't handed over yet. */
+  const [typing, setTyping] = createSignal(false);
+  let before = '';
+  const changed = createMemo(() => !!props.sheet.watch && (typing() || print() !== was));
   const onTop = () => sheets().filter((s) => !s.leaving()).at(-1)?.id === props.sheet.id;
   // Selecting text can end outside the sheet; only a press that began there closes it.
   let pressed = false;
@@ -307,6 +334,9 @@ function Frame(props: { sheet: OpenSheet }) {
         e.preventDefault();
         closeSheet();
       }}
+      onFocusIn={(e) => (before = (e.target as HTMLInputElement).value ?? '')}
+      onInput={(e) => setTyping((e.target as HTMLInputElement).value !== before)}
+      onFocusOut={() => setTyping(false)}
       onPointerDown={(e) => (pressed = e.target === e.currentTarget)}
       onClick={(e) => pressed && e.target === e.currentTarget && closeSheet()}
     >
@@ -318,13 +348,15 @@ function Frame(props: { sheet: OpenSheet }) {
           </h2>
           {/* Pressing it leaves a field being typed in alone until the tap is over. Otherwise the number is
               taken half-way, a warning may appear, the sheet grows, and the button slips from under the finger. */}
-          <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => closeSheet()}>
-            {props.sheet.done ?? 'Done'}
-          </button>
+          <Show when={props.sheet.done !== ''}>
+            <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => closeSheet()}>
+              {props.sheet.done ?? (changed() ? 'Save' : 'Close')}
+            </button>
+          </Show>
         </header>
         <div class="sheet-body">{props.sheet.view()}</div>
         <Show when={props.sheet.foot}>
-          <footer>{props.sheet.foot!()}</footer>
+          <footer>{props.sheet.foot!(changed)}</footer>
         </Show>
       </div>
       {/* Nothing outside an open dialog can be tapped, so the message comes inside. */}

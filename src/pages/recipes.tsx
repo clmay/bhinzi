@@ -147,6 +147,7 @@ export function openRecipe(id: string, drop?: () => void) {
   const falls = (all: Step[], i: number) => all[i].to !== null && all.slice(0, i).some((s) => s.to !== null && s.to > all[i].to!);
   openSheet({
     title: () => recipe()?.name || 'Recipe',
+    watch: recipe,
     onClose: () => {
       const is = current<Recipe>(id);
       if (!is || is.deletedAt !== null) return;

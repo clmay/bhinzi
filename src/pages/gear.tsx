@@ -1,9 +1,9 @@
 // Brewers, grinders and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
-import { current, find, gear, patch, patchSettings, undoable } from '../db';
+import { current, find, gear, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Brewing, type Gear, type GearKind } from '../model';
+import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle } from '../next';
 import { Choice, Field, NumberInput, TextField, toast } from '../ui';
@@ -234,9 +234,13 @@ export function openGear(id: string) {
   const edit: Edit = (change) => patch<Gear>(id, change);
   openSheet({
     title: () => g()?.name || 'Gear',
+    watch: g,
     onClose: () => {
       if (current<Gear>(id)?.name.trim() === '') edit({ name: 'My gear' });
-      saved();
+      // Recipes named after their brewer go on being named after it.
+      saved((was, is) => {
+        for (const r of recipes()) if (r.brewerId === id && r.name.startsWith(was.name)) patch<Recipe>(r.id, { name: is.name + r.name.slice(was.name.length) });
+      });
     },
     view: () => (
       <Show when={g()}>

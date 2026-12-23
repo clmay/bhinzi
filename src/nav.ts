@@ -10,9 +10,11 @@ export interface SheetSpec {
   title: string | (() => string);
   view: () => JSX.Element;
   /** A button bar that stays in reach under the content. */
-  foot?: () => JSX.Element;
-  /** What the closing button says; default "Done". */
+  foot?: (changed: () => boolean) => JSX.Element;
+  /** What the closing button says. Without it, "Save" once `watch` has changed and "Close" until then; '' for no button. */
   done?: string;
+  /** What can be changed here. Changes are kept as they're made. */
+  watch?: () => unknown;
   /** `back`: by the Back button, rather than one on the sheet. */
   onClose?: (back: boolean) => void;
   /** Keeps its height while its contents change, as a search does. */

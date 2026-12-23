@@ -1,12 +1,14 @@
 // The shelf: every bag, and the one sheet that adds or edits a bag.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { type Coffee, coffeeList, searchCoffees } from '../catalog';
-import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable } from '../db';
+import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
-import { type Bag, type Cup, cupOf, degrees, grams, grindText, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight } from '../model';
+import {
+  type Bag, type Cup, cupOf, grams, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe,
+} from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, finishBag, makeAgain, params, pickBag } from '../next';
-import { Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
+import { CupNumbers, Choice, Field, Beans, NumberInput, now, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
 
@@ -104,7 +106,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         <summary>
           More about it <Icon name="down" size={18} />
         </summary>
-        <Words label="Tasting notes" value={props.bag.notes} known={known((b) => b.notes)} onChange={(notes) => props.edit({ notes })} placeholder="Peach, cinnamon" />
+        <Words label="Tasting notes" value={props.bag.notes} known={known((b) => b.notes)} onChange={(notes) => props.edit({ notes })} placeholder="peach, cinnamon" />
         <Choice
           label="Roast"
           options={[{ value: 'light', label: 'Light' }, { value: 'medium', label: 'Medium' }, { value: 'dark', label: 'Dark' }]}
@@ -177,11 +179,17 @@ export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
 /** Edit a record in a sheet: changes save as they're made, and one Undo takes back the whole visit. */
 export function editing<T extends { id: string; updatedAt: number }>(id: string, load: () => T | undefined) {
   const was = JSON.stringify(load() ?? null);
-  return () => {
+  /** `also`: what else has to follow the change; Undo takes that back too. */
+  return (also?: (was: T, is: T) => void) => {
     const is = load() as (T & { deletedAt?: number | null }) | undefined;
     if (!is || is.deletedAt != null) return;
     const old = JSON.parse(was) as T;
-    if (JSON.stringify({ ...is, updatedAt: 0 }) !== JSON.stringify({ ...old, updatedAt: 0 })) toast('Saved', () => put(old as never));
+    if (JSON.stringify({ ...is, updatedAt: 0 }) === JSON.stringify({ ...old, updatedAt: 0 })) return;
+    const back = undoable(() => also?.(old, is));
+    toast('Saved', () => {
+      back();
+      put(old as never);
+    });
   };
 }
 
@@ -192,10 +200,11 @@ export function openBag(id: string) {
   const best = createBest(id);
   openSheet({
     title: () => bag()?.name || 'Coffee',
+    watch: bag,
     onClose: () => {
       // A bag can't go without a name.
       if (current<Bag>(id)?.name.trim() === '') edit({ name: 'Coffee' });
-      saved();
+      saved(renamedCoffee);
     },
     view: () => (
       <Show when={bag()}>
@@ -217,12 +226,7 @@ export function openBag(id: string) {
                 <button type="button" class="card best" onClick={() => { const cup = c(); pickBag(current<Bag>(id)!); makeAgain(cup); closeAll(() => go('brew')); }}>
                   <span>
                     <small>Best cup so far. Tap to make it again</small>
-                    <span class="facts">
-                      <span>{grams(c().params.dose)}</span>
-                      <span>{grams(c().params.water)}</span>
-                      <span>{grindText(c().params, c().grindWord)}</span>
-                      <span>{degrees(c().params.temp, settings().temp)}</span>
-                    </span>
+                    <CupNumbers cup={c()} />
                   </span>
                   <Beans value={c().rating} />
                 </button>
@@ -350,11 +354,24 @@ function setLeft(id: string, grams: number) {
   patch<Bag>(id, { gone, fixes });
 }
 
+/** Dial-ins brought in from prototype 1 go by the coffee's name, so they learn the new one. */
+function renamedCoffee(was: Bag, is: Bag) {
+  const from = coffeeKey(was);
+  const to = coffeeKey(is);
+  if (from === to) return;
+  for (const { id } of recipes()) {
+    const r = current<Recipe>(id)!;
+    const more = r.seeds.filter((s) => s.coffee === from).map((s) => ({ ...s, coffee: to }));
+    if (more.length) patch<Recipe>(id, { seeds: [...r.seeds, ...more] });
+  }
+}
+
 /** Straight to the one number that's wrong. In grams, like the coffee it's compared with. */
 export function correctLeft(id: string) {
   const bag = () => find<Bag>('bag', id);
   openSheet({
     title: 'What’s in the bag?',
+    watch: bag,
     view: () => (
       <Show when={bag()}>
         {(b) => (
