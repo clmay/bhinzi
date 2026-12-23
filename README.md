@@ -1,7 +1,7 @@
 # bhinzi
 
 Brew better coffee, one cup at a time. The app opens on your next cup with the numbers already right; press Start and it
-guides the brew by itself.
+guides you through the brew, a step at a time.
 
 SolidJS 2 and TypeScript. An installable web app: works offline, keeps everything on the device, no server.
 

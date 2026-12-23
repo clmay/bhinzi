@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
-  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, startOn, suggestion, tagged, waterOf,
+  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
+  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
@@ -77,33 +77,42 @@ test('the next cup starts from the last at the same freshness, then the last, th
   expect(startFor(null, r, [peakThen, cup(null, r, 5, { params: params(9) })], at).params.grind).toBe(9);
 });
 
-test('the clock moves through the steps by itself and waits where a step has no time', () => {
+test('a step never ends by itself: time runs out, counts on, and waits for the tap', () => {
   const l = live(); // 30 + 60 + 30, then untimed
   expect(momentAt({ ...l, startAt: null }, 9e9)).toMatchObject({ t: 0, index: 0, left: 30, progress: 0 });
-  expect(momentAt(l, 0)).toMatchObject({ index: 0, left: 30 });
-  expect(momentAt(l, 30_000)).toMatchObject({ index: 1, left: 60, into: 0 });
-  expect(momentAt(l, 119_000)).toMatchObject({ index: 2, left: 1 });
-  expect(momentAt(l, 500_000)).toMatchObject({ index: 3, left: null, into: 380, progress: 1 });
+  expect(momentAt(l, 29_000)).toMatchObject({ index: 0, left: 1 });
+  expect(momentAt(l, 30_000)).toMatchObject({ index: 0, left: 0 });
+  expect(momentAt(l, 42_000)).toMatchObject({ index: 0, left: -12, progress: 0.25 });
+  expect(momentAt(l, 3_600_000)).toMatchObject({ index: 0, left: -3570, progress: 0.25 });
 });
 
-test('cutting short and extending a step', () => {
-  const l = live(inverted.steps, { took: { 0: 10, 1: 70 } });
-  expect(momentAt(l, 10_000).index).toBe(1);
-  expect(momentAt(l, 79_000)).toMatchObject({ index: 1, left: 1 });
-  expect(momentAt(l, 80_000).index).toBe(2);
+test('a tap moves on one step, early or late, and the next gets its whole time', () => {
+  expect(momentAt(live(inverted.steps, { took: { 0: 10 } }), 10_000)).toMatchObject({ index: 1, into: 0, left: 60 });
+  expect(momentAt(live(inverted.steps, { took: { 0: 42 } }), 50_000)).toMatchObject({ index: 1, into: 8, left: 52 });
+  expect(momentAt(live(inverted.steps, { took: { 0: 42, 1: 70 } }), 200_000)).toMatchObject({ index: 2, left: -58 });
+  expect(momentAt(live(inverted.steps, { took: { 0: 30, 1: 60, 2: 30 } }), 500_000)).toMatchObject({ index: 3, left: null, into: 380, progress: 1 });
 });
 
-test('a timed last step runs over instead of ending the brew', () => {
-  const l = live(inverted.steps.slice(0, 2));
+test('the level neither falls nor leaps when a late step is ended', () => {
+  const l = live();
+  const before = momentAt(l, 50_000).progress;
+  expect(momentAt({ ...l, took: { 0: 50 } }, 50_000).progress).toBe(before);
+  // Ten minutes late is no further on than ten seconds late.
+  expect(momentAt({ ...l, took: { 0: 630 } }, 630_000).progress).toBe(before);
+});
+
+test('how long a brew took, late last step and all', () => {
+  const l = live(inverted.steps.slice(0, 2), { took: { 0: 30 } });
   expect(momentAt(l, 95_000)).toMatchObject({ index: 1, left: -5, progress: 1 });
   expect(brewSeconds(l, 95_000)).toBe(95);
   expect(brewSeconds(l, 3 * 3_600_000)).toBe(90);
 });
 
-test('chimes are planned up to the first step that waits', () => {
-  expect(comingChanges(live(), 0).map((c) => c.at)).toEqual([30_000, 90_000, 120_000]);
-  expect(comingChanges(live(inverted.steps, { startAt: null }), 0)).toEqual([]);
-  expect(comingChanges(live(inverted.steps.slice(0, 2)), 31_000)).toEqual([{ at: 90_000, last: true }]);
+test('one chime is planned: the end of the present step', () => {
+  expect(timeUp(live(), 0)).toEqual({ at: 30_000, last: false });
+  expect(timeUp(live(), 31_000)).toBeNull();
+  expect(timeUp(live(inverted.steps, { startAt: null }), 0)).toBeNull();
+  expect(timeUp(live(inverted.steps.slice(0, 2), { took: { 0: 40 } }), 41_000)).toEqual({ at: 100_000, last: true });
 });
 
 test('reading what people type', () => {

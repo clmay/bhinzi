@@ -58,7 +58,7 @@ export interface Step {
   name: string;
   /** What the scale should read when this step is done. null = no water in this step. */
   to: number | null;
-  /** null = as long as it takes; waits for a tap. */
+  /** How long it should take; null = as long as it takes. Either way it ends with a tap. */
   secs: number | null;
   note: string;
   /** Added after brewing (diluting in the cup), so the brewer needn't hold it. */
@@ -489,7 +489,7 @@ export interface Live {
   got?: string[];
   /** When the clock was started; null while getting ready. */
   startAt: number | null;
-  /** Actual lengths of steps that were cut short, extended, or ended by hand. */
+  /** How long each finished step really took. A step without an entry isn't finished. */
   took: Record<number, number>;
 }
 
@@ -499,44 +499,35 @@ export interface Moment {
   index: number;
   /** Seconds into this step. */
   into: number;
-  /** Seconds to go; null = waits for a tap. Below zero = the last step has run over. */
+  /** Seconds to go; below zero = over time. null = this step has no time. */
   left: number | null;
   /** 0–1 of the timed brew. */
   progress: number;
 }
 
-export const stepLength = (l: Live, i: number): number | null => l.took[i] ?? l.steps[i].secs;
-
-/** Where the brew is. Worked out from the start time alone, so a reload or a locked phone loses nothing. */
+/**
+ * Where the brew is. A step ends only when the user says so, which is what `took` records; time running out never
+ * moves it on. Worked out from the start time alone, so a reload or a locked phone loses nothing.
+ */
 export function momentAt(l: Live, now: number): Moment {
   const t = Math.max(0, (now - (l.startAt ?? now)) / 1000);
+  const last = l.steps.length - 1;
   let start = 0;
   let index = 0;
-  for (; index < l.steps.length - 1; index++) {
-    const len = stepLength(l, index);
-    if (len === null || t < start + len) break;
-    start += len;
-  }
-  const len = stepLength(l, index);
+  for (; index < last && l.took[index] !== undefined; index++) start += l.took[index];
+  const len = l.steps[index].secs;
   const into = Math.max(0, t - start);
-  const total = l.steps.reduce((n, _, i) => n + (stepLength(l, i) ?? 0), 0);
-  // While a step waits for a tap, the clock runs on but the brew doesn't.
-  const done = start + (len === null ? 0 : Math.min(into, len));
-  return { t, index, into, left: len === null ? null : start + len - t, progress: total ? Math.min(1, Math.max(0, done / total)) : 0 };
+  // The level goes by the recipe, not the clock: being early or late never makes it leap, and over time it holds still.
+  const total = timeOf(l.steps);
+  const done = timeOf(l.steps.slice(0, index)) + (len === null ? 0 : Math.min(into, len));
+  return { t, index, into, left: len === null ? null : len - into, progress: total ? Math.min(1, Math.max(0, done / total)) : 0 };
 }
 
-/** Times (epoch ms) of the coming step changes that need no tap. */
-export function comingChanges(l: Live, now: number): { at: number; last: boolean }[] {
-  const out: { at: number; last: boolean }[] = [];
-  if (l.startAt === null) return out;
-  let end = l.startAt;
-  for (let i = 0; i < l.steps.length; i++) {
-    const len = stepLength(l, i);
-    if (len === null) break;
-    end += len * 1000;
-    if (end > now) out.push({ at: end, last: i === l.steps.length - 1 });
-  }
-  return out;
+/** When the present step's time is up (epoch ms), if that's still to come. */
+export function timeUp(l: Live, now: number): { at: number; last: boolean } | null {
+  if (l.startAt === null) return null;
+  const { left, index } = momentAt(l, now);
+  return left === null || left <= 0 ? null : { at: now + left * 1000, last: index === l.steps.length - 1 };
 }
 
 /** How long the brew took, ignoring a finish tapped long after the fact. */
