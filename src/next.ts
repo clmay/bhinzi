@@ -1,7 +1,8 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping and finishing it.
 import { createMemo, createRoot } from 'solid-js';
 import { bags, cups, current, find, fresh, patchSettings, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, grams, type Live, type Params, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, grams, type Live, type Params, PLAIN, type Recipe, sameCoffee, scaleSteps, type Settings, startFor } from './model';
+import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
 
@@ -58,7 +59,7 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     bagId: b?.id ?? null,
     coffee: b?.name ?? '',
     roaster: b?.roaster ?? '',
-    hue: b?.hue ?? 'fern',
+    hue: b?.hue ?? PLAIN,
     recipeId: l.recipeId,
     recipe: r?.name ?? 'Recipe',
     at,
@@ -109,6 +110,7 @@ export function finishBrew(l: Live): string {
   const b = current<Bag>(l.bagId ?? '') ?? null;
   const r = current<Recipe>(l.recipeId);
   cancelChimes();
+  askToKeep();
   put({ ...newCup(b, r, l, l.startAt), id: l.cupId, secs: brewSeconds(l, Date.now()) });
   patchSettings({ live: null, tweaks: null, bagId: usual(b), recipeId: l.recipeId });
   return l.cupId;

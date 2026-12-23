@@ -4,14 +4,16 @@ import { registerSW } from 'virtual:pwa-register';
 import { App } from './app';
 import { openDisk, startDb } from './db';
 import { startNav } from './nav';
-import { inTauri } from './platform';
+import { startKeep } from './keep';
 import './styles.css';
-import { startClock } from './ui';
+import { startClock, tintBrowser, toast } from './ui';
 
 startNav();
 startClock();
+startKeep();
 void startDb(openDisk);
-// The desktop shell ships the app itself; only the web needs a service worker.
-if (!inTauri()) registerSW({ immediate: true });
+const update = registerSW({ immediate: true, onNeedRefresh: () => toast('A new Bhinzi is ready', () => void update(true), 'Update') });
 
 render(() => <App />, document.getElementById('root')!);
+tintBrowser();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tintBrowser);

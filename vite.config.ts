@@ -7,15 +7,18 @@ export default defineConfig({
   plugins: [
     solid(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // Asks first: a reload in the middle of a brew would lose its sound.
+      registerType: 'prompt',
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
         name: 'Bhinzi',
         short_name: 'Bhinzi',
         description: 'Brew better coffee, one cup at a time.',
         display: 'standalone',
-        theme_color: '#0c1511',
-        background_color: '#0c1511',
+        id: 'bhinzi',
+        categories: ['food', 'lifestyle'],
+        theme_color: '#2c1a10',
+        background_color: '#2c1a10',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
@@ -24,7 +27,7 @@ export default defineConfig({
       },
     }),
   ],
-  // 1430 for the web, 1431 for the desktop shell, so both can run beside prototype 1.
+  // Its own port, so it can run beside prototype 1.
   clearScreen: false,
   server: { port: 1430, strictPort: true },
   ssr: { resolve: { conditions: ['browser', 'development'] } },

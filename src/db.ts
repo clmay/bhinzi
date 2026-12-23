@@ -212,7 +212,6 @@ export async function openDisk(name = 'bhinzi2'): Promise<Disk> {
     return wait(open);
   };
   let db = await connect();
-  navigator.storage?.persist?.().catch(() => {});
   // IndexedDB commits a moment later, so a write made just before the app closes could be lost.
   // Each is noted in localStorage first, crossed off once committed, and replayed at the next start.
   const PRE = `${name}:pending:`;
