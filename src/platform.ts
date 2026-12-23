@@ -1,4 +1,4 @@
-// Screen, sound and files.
+// Screen, sound, and files.
 /** Keep the screen on until the returned function is called. */
 export function keepAwake(): () => void {
   let lock: WakeLockSentinel | undefined;

@@ -126,7 +126,7 @@ export const settings = (): Settings => {
 export const bags = () => list<Bag>('bag').sort((a, b) => b.createdAt - a.createdAt);
 export const recipes = () => list<Recipe>('recipe').sort((a, b) => a.createdAt - b.createdAt);
 /**
- * A cup as it reads today: its beans and brewer are looked up, so a corrected name, roaster or roast date shows
+ * A cup as it reads today: its beans and brewer are looked up, so a corrected name, roaster, or roast date shows
  * everywhere at once. What was brewed stays as recorded, and so do the names once the beans are gone for good.
  */
 function upToDate(c: Cup): Cup {

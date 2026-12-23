@@ -30,7 +30,7 @@ test('damaged files are refused or repaired, never stored as they are', () => {
   expect(clean({ id: 'x', type: 'cup', params: null, rating: 99, taste: 7 })).toMatchObject({ rating: 5, taste: null, params: { dose: 15 } });
 });
 
-test('prototype 1 data becomes bags, recipes and cups', () => {
+test('prototype 1 data becomes bags, recipes, and cups', () => {
   const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
   const rows = [
     { ...t, id: 'ro', table: 'roaster', name: 'Equiano Coffee' },

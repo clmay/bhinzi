@@ -1,4 +1,4 @@
-// Brewers, grinders and kettles: find yours by typing, or describe it by hand.
+// Brewers, grinders, and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
 import { current, find, gear, patch, patchSettings, recipes, undoable } from '../db';
@@ -340,7 +340,7 @@ export function GearList() {
           Add
         </button>
       </div>
-      <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder and kettle, and Bhinzi minds their limits.</p>}>
+      <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder, and kettle, and Bhinzi minds their limits.</p>}>
         <div class="rows">
           <For each={rows()}>
             {(g) => (

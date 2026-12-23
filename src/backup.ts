@@ -187,7 +187,7 @@ export function restoreBackup(text: string): { count: number; undo: () => void }
 
 const PHASE_DAY: [Phase, number][] = [['Peak', 12], ['Resting', 3], ['Fading', 28], ['Stale', 50]];
 
-/** Nine linked tables become bags, recipes and cups. Dial-ins and their freshness stages become seeds. */
+/** Nine linked tables become bags, recipes, and cups. Dial-ins and their freshness stages become seeds. */
 export function fromPrototype1(rows: Raw[]): Raw[] {
   const by = new Map(rows.filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));
   const live = (table: string) => [...by.values()].filter((r) => r.table === table && r.deletedAt == null);

@@ -193,7 +193,7 @@ export function SettingsPage() {
           <button
             type="button"
             class="btn danger"
-            onClick={() => ask('Erase everything?', "All beans, recipes and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: () => { eraseAll(); if (tab() !== 'brew') go('brew'); } }])}
+            onClick={() => ask('Erase everything?', "All beans, recipes, and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: () => { eraseAll(); if (tab() !== 'brew') go('brew'); } }])}
           >
             Erase everything
           </button>

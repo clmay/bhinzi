@@ -1,4 +1,4 @@
-// The next cup: which bag, which recipe, which numbers. And starting, stopping and finishing it.
+// The next cup: which bag, which recipe, which numbers. And starting, stopping, and finishing it.
 import { createMemo, createRoot } from 'solid-js';
 import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, put, recipes, remove, settings, undoable } from './db';
 import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, fineOf, type Gear, grams, leftIn, type Live, type Params, PLAIN, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor, isInverted } from './model';

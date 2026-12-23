@@ -17,7 +17,7 @@ export type Brewing = (typeof BREWS)[number];
 /** Machines that heat their own water, so no kettle comes into it. */
 export const heatsItself = (b: Brewing | undefined) => b === 'espresso' || b === 'drip';
 
-/** A brewer, grinder or kettle the user owns. Filled in from the catalogue, or by hand. */
+/** A brewer, grinder, or kettle the user owns. Filled in from the catalogue, or by hand. */
 export interface Gear extends Base {
   type: 'gear';
   kind: GearKind;

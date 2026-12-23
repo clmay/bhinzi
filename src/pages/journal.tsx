@@ -1,4 +1,4 @@
-// Every cup, and the one sheet that rates, notes and corrects it.
+// Every cup, and the one sheet that rates, notes, and corrects it.
 import { createMemo, For, Show } from 'solid-js';
 import { bagOf, bags, cups, current, find, gear, patch, settings } from '../db';
 import { Icon } from '../icons';

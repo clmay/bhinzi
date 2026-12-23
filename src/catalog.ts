@@ -1,4 +1,4 @@
-// Real brewers, grinders and kettles with their sizes and ranges, bundled with the app so it works offline.
+// Real brewers, grinders, and kettles with their sizes and ranges, bundled with the app so it works offline.
 // Loaded only when someone searches. What they pick is copied into a Gear record of their own.
 import type { Bag, Brewing, Gear, GearKind } from './model';
 
@@ -50,7 +50,7 @@ export const catalogue = (kind: GearKind): Promise<Model[]> =>
     }),
   ));
 
-/** Fewest letters to change, add, drop or swap to get from a to b. */
+/** Fewest letters to change, add, drop, or swap to get from a to b. */
 function slips(a: string, b: string): number {
   let two: number[] = [];
   let one = Array.from({ length: b.length + 1 }, (_, i) => i);

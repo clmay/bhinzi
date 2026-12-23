@@ -107,8 +107,8 @@ export const Colophon = () => (
     <section>
       <h3>Patterns and landscapes</h3>
       <p>
-        The borders and weaves borrow the grids, chevrons and steps of Zimbabwean, southern and eastern African textiles, pottery and walls, Great
-        Zimbabwe’s among them. They, the trees, the mountains and the icons were drawn for Bhinzi in code.
+        The borders and weaves borrow the grids, chevrons, and steps of Zimbabwean, southern, and eastern African textiles, pottery, and walls, Great
+        Zimbabwe’s among them. They, the trees, the mountains, and the icons were drawn for Bhinzi in code.
       </p>
     </section>
 
@@ -131,8 +131,8 @@ export const Colophon = () => (
     <section>
       <h3>Coffee and equipment</h3>
       <p>
-        The coffees offered by name are sold by {roasters.join(', ').replace(/, ([^,]*)$/, ' and $1')}, of Eugene, Oregon, as listed in their shops in
-        December 2026. Sizes and settings of brewers, grinders and kettles come from their makers’ and sellers’ pages. All names belong to their
+        The coffees offered by name are sold by {roasters.join(', ').replace(/, ([^,]*)$/, ', and $1')}, of Eugene, Oregon, as listed in their shops in
+        December 2026. Sizes and settings of brewers, grinders, and kettles come from their makers’ and sellers’ pages. All names belong to their
         owners, none of whom are connected with Bhinzi.
       </p>
     </section>

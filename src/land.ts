@@ -1,4 +1,4 @@
-// Acacias, hills and grass, worked out from geometry.
+// Acacias, hills, and grass, worked out from geometry.
 
 /** Small, repeatable randomness, so a tree is the same tree every time. */
 const dice = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;

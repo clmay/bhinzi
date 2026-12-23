@@ -15,13 +15,13 @@ npm run build
 | File | Holds |
 | --- | --- |
 | `src/model.ts` | Every rule: freshness, stock, scaling, dialling in, the brew clock. No UI. |
-| `src/db.ts` | Bags, recipes, cups and gear, plus settings, in memory and in IndexedDB |
+| `src/db.ts` | Bags, recipes, cups, and gear, plus settings, in memory and in IndexedDB |
 | `src/backup.ts` | Backup files, and importing data from prototype 1 |
 | `src/prep.ts` | What to lay out before the clock starts |
 | `src/next.ts` | The next cup: which beans, which recipe, which numbers |
-| `src/nav.ts` | Tabs, sheets and the Back button |
+| `src/nav.ts` | Tabs, sheets, and the Back button |
 | `src/keep.ts` | Whether this device will keep the data, and installing |
-| `catalogue/` | Brewers, grinders and kettles with the page each figure came from. `npm run gear` checks them and writes `src/data/` |
+| `catalogue/` | Brewers, grinders, and kettles with the page each figure came from. `npm run gear` checks them and writes `src/data/` |
 | `src/world.tsx`, `src/land.ts`, `src/scenes/`, `src/animals/` | The country behind a brew: eight places, chosen by the bag's Origin field (`src/origin.ts`) |
 | `src/tilt.ts` | Water that stays level when the phone doesn't |
 | `src/install.ts` | How to install, per browser |
