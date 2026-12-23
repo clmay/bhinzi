@@ -12,8 +12,8 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
         // Told apart on a home screen that has more than one prototype.
-        name: 'bhinzi (prototype 3)',
-        short_name: 'bhinzi 3',
+        name: 'bhinzi (prototype 4)',
+        short_name: 'bhinzi 4',
         description: 'Brew better coffee, one cup at a time.',
         display: 'standalone',
         id: process.env.BASE_PATH || '/',
@@ -30,7 +30,7 @@ export default defineConfig({
   ],
   // Its own port, so it can run beside the earlier prototypes.
   clearScreen: false,
-  server: { port: 1432, strictPort: true },
+  server: { port: 1434, strictPort: true },
   ssr: { resolve: { conditions: ['browser', 'development'] } },
   test: { environment: 'node', server: { deps: { inline: [/solid-js/, /@solidjs\//] } } },
 });
