@@ -431,7 +431,7 @@ details[open] summary svg { rotate: 180deg; }
 .welcome h1 { font-size: clamp(38px, 11vw, 52px); font-weight: 800; line-height: 0.95; letter-spacing: -0.045em; }
 
 /* ---------- The brew ---------- */
-.live { position: fixed; inset: 0; overflow: hidden; background: var(--page); background: light-dark(color-mix(in oklab, #fff 64%, var(--a)), color-mix(in oklab, var(--on) 78%, #000)); --face: light-dark(var(--on), color-mix(in oklab, #fff 88%, var(--a))); user-select: none; -webkit-user-select: none; }
+.live { --sky: light-dark(color-mix(in oklab, #fff 64%, var(--a)), color-mix(in oklab, var(--on) 78%, #000)); position: fixed; inset: 0; overflow: hidden; background: var(--page); background: var(--sky); --face: light-dark(var(--on), color-mix(in oklab, #fff 88%, var(--a))); user-select: none; -webkit-user-select: none; }
 .live-face { position: absolute; inset: 0; margin: 0 auto; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); padding: calc(env(safe-area-inset-top) + 12px) var(--pad) calc(env(safe-area-inset-bottom) + 20px); color: var(--face); }
 .live-face > * { width: 100%; max-width: 560px; margin-inline: auto; }
 .live-swell { position: absolute; inset: 0; background: var(--b); opacity: 0.3; clip-path: inset(100% 0 0); }
@@ -441,6 +441,20 @@ details[open] summary svg { rotate: 180deg; }
 .dry { opacity: 0.22; color: var(--face); }
 .wet { opacity: 0.27; color: var(--on); animation: show 1.2s; }
 .dry { animation: show 1.2s; }
+.sunset { position: absolute; inset: 0; width: 100%; height: 100%; animation: show 1.2s; }
+/* What stands against the sun is dark; the ground under it stays the colour the words are written on. */
+.sunset .near-dark { color: light-dark(color-mix(in oklab, var(--sky), var(--on) 42%), var(--sky)); }
+.sunset .ridge { fill: var(--sky); }
+.sunset .sun { transform: translateY(calc(var(--set, 0) * var(--down))); }
+.sunset .dusk { opacity: calc(0.25 + var(--set, 0) * 0.75); }
+.sunset .ring { animation: breathe 5.6s ease-in-out infinite; }
+.shine { position: absolute; inset: 0; opacity: 0; }
+.glitter { position: absolute; left: 76%; translate: -50% 0; width: 150px; fill: #ffedb5; }
+
+.glitter ellipse { transform-box: fill-box; transform-origin: center; animation: glint 2.9s ease-in-out infinite; }
+@media (min-aspect-ratio: 1 / 1) { .glitter { left: 69.6%; width: 210px; } }
+@keyframes breathe { 50% { stroke-opacity: 0.45; } }
+@keyframes glint { 50% { transform: scaleX(0.45); opacity: 0.45; } }
 .live .crossing, .live .bubble, .live .weed { will-change: transform; }
 .crossing { transform: translateX(var(--rest)); animation: cross var(--secs) linear var(--delay) infinite; }
 .weed { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }

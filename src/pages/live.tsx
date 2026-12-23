@@ -29,6 +29,8 @@ export function LivePage(props: { live: Live }) {
   let main!: HTMLButtonElement;
   /** The crocodile, above the water and below it. */
   const floats: HTMLElement[] = [];
+  let shine: HTMLElement | undefined;
+  let page!: HTMLElement;
   const [world, setWorld] = createSignal<typeof import('../world') | null>(null);
   const tall = matchMedia('(max-aspect-ratio: 1 / 1)').matches;
   let release: (then?: () => void) => void = () => {};
@@ -99,6 +101,13 @@ export function LivePage(props: { live: Live }) {
       }
       fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
       swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
+      // The sun is down by the time the water reaches the ridge it sets behind.
+      const set = Math.min(1, level / 0.56);
+      page.style.setProperty('--set', set.toFixed(4));
+      if (shine) {
+        shine.style.transform = `translateY(${y.toFixed(1)}px)`;
+        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - set) * 3)));
+      }
       const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.
       const seen = props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (y - 70) / 60));
@@ -201,8 +210,16 @@ export function LivePage(props: { live: Live }) {
     <Show when={world()}>
       {(w) => (
         <>
+          <Show when={!scene.wet}>
+            <Dynamic component={w().Sunset} shape={tall ? 'tall' : 'wide'} />
+          </Show>
           <Show when={tall} fallback={<Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="wide" />}>
             <Dynamic component={scene.wet ? w().Lake : w().Savanna} shape="tall" />
+          </Show>
+          <Show when={scene.wet}>
+            <div class="shine" ref={(el) => (shine = el)}>
+              <Dynamic component={w().Glitter} />
+            </div>
           </Show>
           <div class="float" ref={(el) => floats.push(el)}>
             <Dynamic component={w().Croc} />
@@ -285,7 +302,7 @@ export function LivePage(props: { live: Live }) {
   );
 
   return (
-    <main class="live" data-hue={hue()} onClick={wake}>
+    <main class="live" ref={(el) => (page = el)} data-hue={hue()} onClick={wake}>
       <Scene />
       <div class="live-swell" ref={(el) => (swell = el)} aria-hidden="true" />
       <Face />

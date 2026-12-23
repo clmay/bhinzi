@@ -56,15 +56,6 @@ const Acacia = (props: { t: Tree }) => (
   </>
 );
 
-const Sun = (props: { x: number; y: number; r: number }) => (
-  <g fill="none" stroke="currentColor">
-    <circle cx={props.x} cy={props.y} r={props.r} fill="currentColor" stroke="none" opacity="0.8" />
-    {[1.28, 1.58, 1.92, 2.3].map((k, i) => (
-      <circle cx={props.x} cy={props.y} r={props.r * k} stroke-width={props.r * (0.085 - i * 0.017)} opacity={0.7 - i * 0.14} />
-    ))}
-  </g>
-);
-
 const stand = (line: Line, x: number, h: number, seed: number) => acacia(x, line(x) + 2, h, seed);
 
 function Frame(props: { place: Place; class: string; children: JSX.Element }) {
@@ -75,6 +66,99 @@ function Frame(props: { place: Place; class: string; children: JSX.Element }) {
   );
 }
 
+/** The far ridge and what walks on it, which the sun goes down behind. */
+const Horizon = (props: { p: Place }) => {
+  const p = props.p;
+  const tall = p.w < p.h;
+  const on = (a: Animal, x: number, h: number) => <Beast a={a} x={x} y={p.far(x) + 1} h={h} />;
+  return (
+    <>
+      <Acacia t={stand(p.far, p.w * 0.12, tall ? 48 : 70, 11)} />
+      <Acacia t={stand(p.far, p.w * (tall ? 0.93 : 0.9), tall ? 54 : 58, 19)} />
+      {on(A.elephant, p.w * (tall ? 0.5 : 0.56), tall ? 42 : 60)}
+      {on(A.elephant, p.w * (tall ? 0.66 : 0.68), tall ? 34 : 48)}
+      {on(A.elephant, p.w * (tall ? 0.77 : 0.755), tall ? 22 : 31)}
+      <path class="ridge" d={land(p.w, p.far, p.h)} />
+    </>
+  );
+};
+
+/** Where the sun is at the start, how big, and how far it has to go. Kept clear of the words on the left. */
+const SUN = { tall: { x: 304, y: 168, r: 62, down: 238 }, wide: { x: 835, y: 160, r: 92, down: 270 } };
+
+/** The sun going down behind the ridge. `--set` runs from 0 to 1 as the brew goes on. */
+export function Sunset(props: { shape: 'tall' | 'wide' }) {
+  const p = PLACES[props.shape];
+  const s = SUN[props.shape];
+  const horizon = p.far(s.x);
+  return (
+    <svg class="sunset" viewBox={`0 0 ${p.w} ${p.h}`} preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ '--down': `${s.down}px` }}>
+      <defs>
+        <linearGradient id="sun-face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffdc6b" />
+          <stop offset="0.45" stop-color="#fb9a3c" />
+          <stop offset="1" stop-color="#e2472c" />
+        </linearGradient>
+        <radialGradient id="sun-glow">
+          <stop offset="0" stop-color="#ffb347" stop-opacity="0.75" />
+          <stop offset="0.35" stop-color="#f3742f" stop-opacity="0.38" />
+          <stop offset="0.7" stop-color="#c93f2f" stop-opacity="0.13" />
+          <stop offset="1" stop-color="#a62f3a" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="sun-dusk" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#e0552c" stop-opacity="0" />
+          <stop offset="0.6" stop-color="#e8622f" stop-opacity="0.34" />
+          <stop offset="1" stop-color="#ffb14a" stop-opacity="0.72" />
+        </linearGradient>
+        {/* Bars of haze across its foot, wider the lower they lie. */}
+        <mask id="sun-bars">
+          <rect x={s.x - s.r * 1.1} y={s.y - s.r * 1.1} width={s.r * 2.2} height={s.r * 2.2} fill="#fff" />
+          {[0.12, 0.34, 0.54, 0.72, 0.88].map((k, i) => (
+            <rect x={s.x - s.r * 1.1} y={s.y + s.r * k} width={s.r * 2.2} height={s.r * (0.035 + i * 0.016)} fill="#000" />
+          ))}
+        </mask>
+      </defs>
+      {/* The sky warms from the ridge up as it sinks. */}
+      <rect class="dusk" x="0" y={horizon - p.h * 0.34} width={p.w} height={p.h * 0.36} fill="url(#sun-dusk)" />
+      <g class="sun">
+        <circle cx={s.x} cy={s.y} r={s.r * 3.1} fill="url(#sun-glow)" />
+        <g fill="none" stroke="#ffb84d">
+          {[1.22, 1.48, 1.8, 2.18].map((k, i) => (
+            <circle class="ring" cx={s.x} cy={s.y} r={s.r * k} stroke-width={s.r * (0.075 - i * 0.015)} opacity={0.62 - i * 0.14} style={{ 'animation-delay': `${i * 0.7}s` }} />
+          ))}
+        </g>
+        <circle cx={s.x} cy={s.y} r={s.r} fill="url(#sun-face)" mask="url(#sun-bars)" />
+      </g>
+      <g class="near-dark" fill="currentColor">
+        <Horizon p={p} />
+      </g>
+    </svg>
+  );
+}
+
+/** The sun's path across the water: slivers of light, close and bright by the surface, looser and fainter below it. */
+const SLIVERS = (() => {
+  let seed = 23;
+  const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const out: { x: number; y: number; w: number; h: number; o: number; d: number }[] = [];
+  for (let y = 5; y < 165; y += 4 + y * 0.035) {
+    const spread = 13 + y * 0.2;
+    for (let i = 0; i < 2; i++) {
+      out.push({ x: (roll() - 0.5) * spread * 1.5, y: y + roll() * 3, w: spread * (0.25 + roll() * 0.55), h: 0.9 + roll() * 1.1, o: (1 - y / 170) * (0.55 + roll() * 0.45), d: roll() * 4 });
+    }
+  }
+  return out;
+})();
+export const Glitter = () => (
+  <svg class="glitter" viewBox="-60 0 120 170" aria-hidden="true">
+    {SLIVERS.map((s) => (
+      <g opacity={s.o.toFixed(2)}>
+        <ellipse cx={s.x.toFixed(1)} cy={s.y.toFixed(1)} rx={s.w.toFixed(1)} ry={s.h.toFixed(1)} style={{ 'animation-delay': `${(-s.d).toFixed(1)}s` }} />
+      </g>
+    ))}
+  </svg>
+);
+
 /** Dry land, dusk. */
 export function Savanna(props: { shape: 'tall' | 'wide' }) {
   const p = PLACES[props.shape];
@@ -82,17 +166,11 @@ export function Savanna(props: { shape: 'tall' | 'wide' }) {
   const on = (line: Line, a: Animal, x: number, h: number, left = false) => <Beast a={a} x={x} y={line(x) + 1} h={h} left={left} />;
   return (
     <Frame place={p} class="dry">
-      <Sun x={tall ? 292 : 860} y={tall ? 186 : 170} r={tall ? 46 : 62} />
       <Crossing w={p.w} at={0.3} secs={95}>
         <Beast a={A.eagle} x={0} y={tall ? 206 : 190} h={tall ? 40 : 58} />
       </Crossing>
       <g opacity="0.3">
-        <Acacia t={stand(p.far, p.w * 0.12, tall ? 48 : 70, 11)} />
-        <Acacia t={stand(p.far, p.w * 0.9, tall ? 38 : 58, 19)} />
-        {on(p.far, A.elephant, p.w * 0.34, tall ? 40 : 58)}
-        {on(p.far, A.elephant, p.w * 0.51, tall ? 32 : 46)}
-        {on(p.far, A.elephant, p.w * 0.63, tall ? 21 : 30)}
-        <path d={land(p.w, p.far, p.h)} />
+        <Horizon p={p} />
       </g>
       <g opacity="0.45">
         {on(p.mid, A.giraffe, p.w * (tall ? 0.16 : 0.1), tall ? 112 : 150)}
@@ -126,7 +204,13 @@ export function Lake(props: { shape: 'tall' | 'wide' }) {
   const weeds = (line: Line, xs: number[], h: number) => xs.map((x, i) => <path class="weed" d={weed(p.w * x, line(p.w * x) + 3, h * k, i + 3)} />);
   return (
     <Frame place={p} class="wet">
-      <g class="rays" opacity="0.34">
+      <defs>
+        <linearGradient id="ray" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="currentColor" />
+          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <g fill="url(#ray)" opacity="0.4">
         {[0.12, 0.34, 0.58, 0.82].map((x, i) => (
           <path d={`M${p.w * x} -10L${p.w * (x + 0.07)} -10L${p.w * (x - 0.02 + i * 0.03)} ${p.h * 0.6}L${p.w * (x - 0.2 + i * 0.03)} ${p.h * 0.6}Z`} opacity={0.5 - i * 0.07} />
         ))}
