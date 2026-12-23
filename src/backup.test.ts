@@ -51,7 +51,7 @@ test('prototype 1 data becomes bags, recipes and cups', () => {
   const all = fromPrototype1(rows).map(clean);
   const b = all.find((x) => x?.type === 'bag') as Bag;
   const r = all.find((x) => x?.type === 'recipe') as Recipe;
-  expect(b).toMatchObject({ name: 'Tanzania Aviv Estate', roaster: 'Equiano Coffee', notes: ['Peach'], roasted: '2026-12-03' });
+  expect(b).toMatchObject({ name: 'Tanzania Aviv Estate', roaster: 'Equiano Coffee', notes: ['peach'], roasted: '2026-12-03' });
   expect(r.steps.map((s) => s.to)).toEqual([40, 160, null, 280]);
   expect(r).toMatchObject({ brewerId: 'br', filter: 'Metal' });
   expect(all.find((x) => x?.id === 'br')).toMatchObject({ type: 'gear', kind: 'brewer', holds: 296 });

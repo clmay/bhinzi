@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
   ageOn, baseParams, brewSeconds, changeText, clock, comingChanges, cupsLeft, fineOf, fixFor, grindText, isInverted, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
-  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, waterOf,
+  parseClock, parseNumber, phaseOf, resize, scaleSteps, startFor, suggestion, tagged, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
@@ -269,4 +269,8 @@ test('which way up an AeroPress recipe goes', () => {
   expect(isInverted({ name: 'AeroPress inverted' })).toBe(true);
   expect(isInverted({ name: 'AeroPress inverted', inverted: false })).toBe(false);
   expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true]);
+});
+
+test('tags are lower case, each once', () => {
+  expect(tagged([' Peach', 'PEACH', 'Brown  Butter', ''])).toEqual(['peach', 'brown butter']);
 });

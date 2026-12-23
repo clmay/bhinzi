@@ -174,6 +174,9 @@ export function nextHue(bags: Bag[]): Hue {
 
 // ---------- Bags ----------
 
+/** Tags are lower case, each once, however they were typed. */
+export const tagged = (words: string[]) => [...new Set(words.map((w) => w.trim().replace(/\s+/g, ' ').toLowerCase()).filter(Boolean))];
+
 export type Phase = 'Resting' | 'Peak' | 'Fading' | 'Stale';
 const DAY = 86_400_000;
 

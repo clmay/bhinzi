@@ -1,5 +1,5 @@
-// Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import type { Brewing } from './model';
+// Tags weren't always lower case. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
+import { type Brewing, tagged } from './model';
 
 type Raw = Record<string, any>;
 
@@ -20,7 +20,8 @@ export function upgrade(rows: Raw[]): Raw[] {
   const made = new Map<string, Raw>();
   for (const r of rows) {
     if (!r || typeof r !== 'object') continue;
-    if (r.type === 'recipe' && r.brewerId === undefined) {
+    if (r.type === 'bag' && Array.isArray(r.notes) && String(tagged(r.notes)) !== String(r.notes)) out.push({ ...r, notes: tagged(r.notes) });
+    else if (r.type === 'recipe' && r.brewerId === undefined) {
       const { holds, ...rest } = r;
       let brewerId: string | null = null;
       if (typeof holds === 'number' && holds > 0) {

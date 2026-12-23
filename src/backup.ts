@@ -1,7 +1,7 @@
 // Backup files, and the way in for data from prototype 1.
 import { adoptGrinds, current, everything, put, undoable } from './db';
 import { brewingOf, upgrade } from './upgrade';
-import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, type Step } from './model';
+import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step } from './model';
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
@@ -44,7 +44,7 @@ export function clean(r: Raw): Rec | null {
         ...(Array.isArray(r.fixes) ? { fixes: r.fixes.filter((x: Raw) => Number.isFinite(x?.at) && Number.isFinite(x?.by)).map((x: Raw) => ({ at: x.at, by: x.by })) } : {}),
         roast: ['light', 'medium', 'dark'].includes(r.roast) ? r.roast : '',
         process: str(r.process, 200),
-        notes: words(r.notes),
+        notes: tagged(words(r.notes)),
         link: str(r.link),
         hue: hue(r.hue),
         finishedAt: num(r.finishedAt),
