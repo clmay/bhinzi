@@ -1,33 +1,89 @@
 // The dial-in: everything about the next cup of one coffee, pours and times included. The recipe stays as it is.
-import { Show } from 'solid-js';
-import { plain, settings } from '../db';
+import { createMemo, createSignal, For, Show } from 'solid-js';
+import { bagOf, cups, plain, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { grams, grindText, heatsItself, lengthOf, onDial, ratio, sameSteps, toC, toF, waterOf } from '../model';
-import { openSheet } from '../nav';
+import { grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, scaleSteps, standing, startFor, type Step, toC, toF, waterOf } from '../model';
+import { closeSheet, openSheet } from '../nav';
 import { bag, brewer, grinder, params, recipe, steps, tweak, tweaked, untweak } from '../next';
-import { Field, NumberInput } from '../ui';
+import { Beans, Field, NumberInput, toast } from '../ui';
 import { StepList } from './recipes';
 
 export type Spot = 'dose' | 'grind' | 'temp' | 'steps';
 
 const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
+/** Take over the numbers and pours of a coffee brewed before, or the recipe's own. */
+export function openStartFrom() {
+  if (!recipe()) return;
+  const [text, setText] = createSignal('');
+  const past = createMemo(() =>
+    pastCoffees(cups(), recipe()!, bag()).map((c) => {
+      const b = bagOf(c);
+      const s = standing(c, recipe()!, grinder(), brewer()?.brewing);
+      return { c, s, about: [c.roaster, b?.origin, b?.process.toLowerCase(), b?.roast && `${b.roast} roast`, b?.notes.join(', ')].filter(Boolean) as string[] };
+    }),
+  );
+  const found = () => past().filter((x) => mentions([x.c.coffee, ...x.about], text()));
+  const take = (name: string, to: Params, its: Step[]) => {
+    const undo = undoable(() => tweak(plain(to), scaleSteps(plain(its), to.water)));
+    closeSheet(() => toast(`Starting from ${name}`, undo));
+  };
+  const numbers = (x: Params) => `${grams(x.dose)}, ${grams(x.water)}, ${x.grind === null ? grindText(x, recipe()!.grindWord).toLowerCase() : `grind ${grindText(x, '')}`}`;
+  /** What a coffee nobody has brewed yet would get. */
+  const base = () => startFor(null, { ...recipe()!, seeds: [] }, [], Date.now(), grinder(), brewer()?.brewing).params;
+  openSheet({
+    title: 'Start from',
+    done: 'Cancel',
+    tall: true,
+    view: () => (
+      <div class="finder">
+        <Show when={past().length}>
+          <div class="search">
+            <Icon name="search" size={20} />
+            <input type="text" aria-label="Search your past beans" placeholder="Name, roaster, origin, process…" value={text()} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => setText(e.currentTarget.value)} />
+          </div>
+        </Show>
+        <div class="results">
+          <Show when={!text().trim()}>
+            <button type="button" class="result" onClick={() => take('the recipe', base(), recipe()!.steps)}>
+              <span>
+                <strong>The recipe</strong>
+                <small>{recipe()!.name}</small>
+                <small>{numbers(base())}</small>
+              </span>
+            </button>
+          </Show>
+          <For each={found()}>
+            {(x) => (
+              <button type="button" class="result" onClick={() => take(x.c.coffee, x.s.params, x.s.steps ?? recipe()!.steps)}>
+                <span>
+                  <strong>{x.c.coffee}</strong>
+                  <small>{x.about.join(' · ')}</small>
+                  <small>{numbers(x.s.params)}</small>
+                </span>
+                <Show when={x.c.rating}>
+                  <Beans value={x.c.rating} />
+                </Show>
+              </button>
+            )}
+          </For>
+          <Show when={!found().length && text().trim()}>
+            <p class="lead">No coffee you’ve brewed this way matches that.</p>
+          </Show>
+          <Show when={!past().length}>
+            <p class="lead">Other coffees show up here once you’ve brewed them this way.</p>
+          </Show>
+        </div>
+      </div>
+    ),
+  });
+}
+
 /** `at`: what was tapped, ready to be typed over. */
 export function openDialIn(at: Spot) {
   if (!params() || !recipe()) return;
   const p = () => params()!;
   const fahrenheit = () => settings().temp === 'F';
-  /** A grind in the recipe only counts on the grinder it's for. Without one, the coffee's own stays. */
-  const grindOf = () => (recipe()!.grind !== null && recipe()!.grinderId === (grinder()?.id ?? null) ? { grind: recipe()!.grind, nudge: 0 } : {});
-  const likeRecipe = () => {
-    const r = recipe()!;
-    const { grind = p().grind } = grindOf();
-    return p().dose === r.dose && p().temp === r.temp && p().grind === grind && sameSteps(steps(), r.steps);
-  };
-  const asRecipe = () => {
-    const r = plain(recipe()!);
-    tweak({ dose: r.dose, temp: r.temp, water: waterOf(r.steps), ...grindOf() }, r.steps);
-  };
   openSheet({
     title: 'Dial in',
     watch: () => [params(), steps()],
@@ -36,6 +92,9 @@ export function openDialIn(at: Spot) {
         <p class="lead">
           {bag() ? `For ${bag()!.name}, from its next cup on.` : 'For your next cup.'} The recipe, {recipe()!.name}, stays as it is.
         </p>
+        <button type="button" class="btn" onClick={openStartFrom}>
+          <Icon name="search" size={20} /> Start from another coffee
+        </button>
         <div class="grid">
           <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" by={0.5} focus={at === 'dose'} value={p().dose} onChange={(n) => n && tweak({ dose: within(n, 0.5, 200) })} />}</Field>
           <Field label="Grind">
@@ -79,11 +138,6 @@ export function openDialIn(at: Spot) {
             tweak({ water: waterOf(its) }, its);
           }}
         />
-        <Show when={!likeRecipe()}>
-          <button type="button" class="btn" onClick={asRecipe}>
-            <Icon name="swap" size={20} /> Use the recipe’s numbers
-          </button>
-        </Show>
         <Show when={tweaked()}>
           <button type="button" class="btn" onClick={untweak}>
             <Icon name="undo" size={20} /> Undo these changes

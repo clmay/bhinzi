@@ -517,6 +517,26 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   };
 }
 
+/** The latest cup of every other coffee brewed with this recipe, most recent first. */
+export function pastCoffees(cups: Cup[], recipe: Recipe, bag: Bag | null | undefined): Cup[] {
+  const out: Cup[] = [];
+  const key = (c: Cup) => coffeeKey({ roaster: c.roaster, name: c.coffee });
+  for (const c of [...cups].sort((a, b) => b.at - a.at))
+    if (c.coffee && !c.tossed && informs(c, recipe) && !cupOf(c, bag) && !out.some((o) => sameCoffee(key(o), key(c)))) out.push(c);
+  return out;
+}
+
+/** Every word typed is in there somewhere, in any order. */
+export const mentions = (texts: string[], typed: string) => {
+  const flat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const all = flat(texts.join(' '));
+  return flat(typed).split(/\s+/).every((w) => all.includes(w));
+};
+
+/** Where a coffee stands after this cup, on this grinder. */
+export const standing = (c: Cup, recipe: Recipe, grinder: Gear | null, brewing?: Brewing): Start =>
+  startFor({ id: c.bagId ?? '', roaster: c.roaster, name: c.coffee, roasted: '' } as Bag, recipe, [c], c.at, grinder, brewing);
+
 // ---------- The brew clock ----------
 
 export interface Live {

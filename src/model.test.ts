@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
   ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
-  parseClock, parseNumber, phaseOf, poured, repour, resize, sameSteps, scaleSteps, startFor, startOn, suggestion, tagged, timeUp, waterOf,
+  parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES } from './presets';
@@ -359,4 +359,17 @@ test("a coffee's own pours come back with its next cup, and reach no other coffe
   expect(from(bag({ name: 'Other' })).steps).toBeUndefined();
   // Another recipe for the same brewer has steps of its own.
   expect(startFor(bag(), recipe(), [{ ...made, recipeId: '' }], noon('2026-12-12')).steps).toBeUndefined();
+});
+
+test('starting from another coffee: its latest cup, pours and suggested change included', () => {
+  const r = recipe();
+  const mine = bag();
+  const kenya = bag({ name: 'Mito' });
+  const steps = repour(r.steps, 0, 60);
+  const last = cup(kenya, r, 9, { steps, taste: -1, params: { ...baseParams(r), water: 300, grind: 10 } });
+  const all = [cup(kenya, r, 5), last, cup(mine, r, 8), cup(bag({ name: 'Bad' }), r, 7, { tossed: true }), cup(bag({ name: 'Elsewhere' }), recipe(), 6), cup(bag({ name: 'Old' }), r, 1)];
+  expect(pastCoffees(all, r, mine).map((c) => c.coffee)).toEqual(['Mito', 'Old']);
+  expect(standing(last, r, null)).toMatchObject({ steps, params: { water: 300, grind: 9 } });
+  expect(['kenya wash', 'WASHED mito', ''].every((t) => mentions(['Mito', 'Kenya', 'washed'], t))).toBe(true);
+  expect(mentions(['Mito', 'Kenya'], 'kenya natural')).toBe(false);
 });

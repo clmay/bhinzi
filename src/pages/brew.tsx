@@ -4,14 +4,14 @@ import { createMemo, For, Show } from 'solid-js';
 import { cups, find, gear, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, PLAIN, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, PLAIN, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, tweak, tweaked, untweak } from '../next';
 import { Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openNewBag } from './beans';
-import { openDialIn, type Spot } from './dialin';
+import { openDialIn, openStartFrom, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { openGrinders, WayIcon } from './gear';
@@ -207,6 +207,9 @@ function Because() {
       <span>{text()}</span>
       <Show when={tweaked()}>
         <button type="button" onClick={untweak}>Reset</button>
+      </Show>
+      <Show when={!tweaked() && bag() && !start()?.cup && !start()?.seeded && pastCoffees(cups(), recipe()!, bag()).length}>
+        <button type="button" onClick={openStartFrom}>Start from another</button>
       </Show>
     </p>
   );
