@@ -1,6 +1,8 @@
 // Where a coffee grew, as its owner wrote it, and which country's wildlife that brings to the brew screen.
 // Only ever read from the Origin field: a coffee's name says nothing reliable about where it's from.
 
+import { PLACES } from './places';
+
 export interface Fact {
   in: string[];
   text: string;
@@ -17,60 +19,70 @@ export function factsFor(facts: Fact[], scene: SceneId, seed: number): string[] 
   return out;
 }
 
-export type SceneId = 'savanna' | 'highlands' | 'cloudforest' | 'andes' | 'cerrado' | 'rainforest' | 'asia' | 'newguinea';
-
-/** Country, scene, and regions people write instead of the country. */
-const PLACES: [string, SceneId, string[]?][] = [
-  ['Bolivia', 'andes', ['Caranavi']],
-  ['Brazil', 'cerrado', ['Minas Gerais', 'Cerrado', 'Mogiana', 'Bahia', 'Espírito Santo']],
-  ['Burundi', 'savanna'],
-  ['China', 'asia', ['Yunnan']],
-  ['Colombia', 'andes', ['Huila', 'Nariño', 'Tolima', 'Antioquia', 'Risaralda', 'Cauca', 'Quindío']],
-  ['Costa Rica', 'cloudforest', ['Tarrazú']],
-  ['DR Congo', 'savanna', ['Kivu']],
-  ['Dominican Republic', 'savanna'],
-  ['Ecuador', 'andes', ['Loja']],
-  ['El Salvador', 'cloudforest'],
-  ['Ethiopia', 'highlands', ['Guji', 'Sidamo', 'Sidama', 'Yirgacheffe', 'Harrar', 'Limu', 'Jimma', 'Kochere', 'Shakiso']],
-  ['Guatemala', 'cloudforest', ['Antigua', 'Huehuetenango', 'Atitlán', 'Cobán']],
-  ['Haiti', 'savanna'],
-  ['Hawaii', 'savanna', ['Kona']],
-  ['Honduras', 'cloudforest'],
-  ['India', 'asia', ['Karnataka', 'Kerala']],
-  ['Indonesia', 'rainforest', ['Sumatra', 'Java', 'Sulawesi', 'Aceh', 'Flores', 'Bali']],
-  ['Jamaica', 'savanna'],
-  ['Kenya', 'savanna', ['Nyeri', 'Kirinyaga', 'Kiambu']],
-  ['Laos', 'asia'],
-  ['Malawi', 'savanna'],
-  ['Mexico', 'cloudforest', ['Oaxaca', 'Chiapas', 'Veracruz']],
-  ['Myanmar', 'asia'],
-  ['Nicaragua', 'cloudforest'],
-  ['Panama', 'cloudforest', ['Boquete']],
-  ['Papua New Guinea', 'newguinea'],
-  ['Peru', 'andes', ['Cajamarca']],
-  ['Rwanda', 'savanna'],
-  ['Tanzania', 'savanna', ['Kilimanjaro', 'Mbeya']],
-  ['Thailand', 'asia'],
-  ['Timor-Leste', 'savanna'],
-  ['Uganda', 'savanna'],
-  ['Venezuela', 'andes'],
-  ['Vietnam', 'asia', ['Đắk Lắk']],
-  ['Yemen', 'savanna'],
-  ['Zambia', 'savanna'],
-  ['Zimbabwe', 'savanna', ['Honde Valley', 'Chipinge']],
-];
+export type SceneId =
+  | 'savanna' | 'congo' | 'highlands' | 'arabia' | 'madagascar'
+  | 'cloudforest' | 'caribbean' | 'andes' | 'cerrado'
+  | 'indonesia' | 'wallacea' | 'asia' | 'newguinea' | 'hawaii';
 
 /** Offered while the field is typed in. */
-export const COUNTRIES = PLACES.map((p) => p[0]);
+export const COUNTRIES = PLACES.map((p) => p.name).sort((a, b) => a.localeCompare(b));
 
-const fold = (s: string) => ` ${s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `;
+/** Plain lowercase words with a space on either side, so only whole words match. "Kaʻū" and "Ka'u" are one word: "kau". */
+const fold = (s: string) =>
+  ` ${s.normalize('NFD').replace(/[\u0300-\u036f'\u2018\u2019\u02bb\u02bc`]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `;
 
-/** The scene for an origin. Nothing written, somewhere unknown, or a blend of countries: the savanna. */
+/** One thing a name can mean. */
+interface Meaning {
+  country: string;
+  scene: SceneId;
+  /** The name is the country's own, not a region's. */
+  whole: boolean;
+}
+
+/** Every name, longest first, so "Papua New Guinea" is read before the "Guinea" inside it. */
+const NAMES = (() => {
+  const all = new Map<string, Meaning[]>();
+  const add = (names: string, m: Meaning) => {
+    for (const n of names.split(',')) {
+      const key = fold(n);
+      const known = all.get(key);
+      if (!known) all.set(key, [m]);
+      else if (!known.some((k) => k.country === m.country)) known.push(m);
+    }
+  };
+  for (const { name, scene, aka = '', regions = '', except = {} } of PLACES) {
+    add([name, aka].filter(Boolean).join(), { country: name, scene, whole: true });
+    if (regions) add(regions, { country: name, scene, whole: false });
+    for (const [other, some] of Object.entries(except)) add(some, { country: name, scene: other as SceneId, whole: false });
+  }
+  return [...all].sort((a, b) => b[0].length - a[0].length);
+})();
+
+/**
+ * The scene for an origin. Names shared by several countries (Santa Bárbara, La Libertad) are settled by the rest of
+ * what's written. Nothing written, somewhere unknown, or places that don't look alike: the savanna.
+ */
 export function sceneFor(origin: string): SceneId {
-  const text = fold(origin);
-  const hits = PLACES.filter(([country, , regions = []]) => [country, ...regions].some((n) => text.includes(fold(n))));
-  // A country by name beats a region that happens to share a word with another.
-  const named = hits.filter(([country]) => text.includes(fold(country)));
-  const from = named.length ? named : hits;
-  return from.length === 1 ? from[0][1] : 'savanna';
+  let text = fold(origin);
+  const found: Meaning[][] = [];
+  for (const [name, meanings] of NAMES) {
+    if (!text.includes(name)) continue;
+    found.push(meanings);
+    text = text.replaceAll(name, ' | ');
+  }
+  // A country that's named settles it. Otherwise, the countries that every region written could be in.
+  let countries = new Set(found.flatMap((ms) => ms.filter((m) => m.whole).map((m) => m.country)));
+  if (!countries.size) {
+    const each = found.map((ms) => new Set(ms.map((m) => m.country)));
+    countries = each.length ? each.reduce((a, b) => new Set([...a].filter((c) => b.has(c)))) : new Set();
+    if (!countries.size) countries = new Set(each.flatMap((s) => [...s]));
+  }
+  const scenes = new Set<SceneId>();
+  for (const c of countries) {
+    const here = found.flat().filter((m) => m.country === c);
+    // A region says more than its country does.
+    const regions = here.filter((m) => !m.whole);
+    for (const m of regions.length ? regions : here) scenes.add(m.scene);
+  }
+  return scenes.size === 1 ? [...scenes][0] : 'savanna';
 }

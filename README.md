@@ -22,7 +22,7 @@ npm run build
 | `src/nav.ts` | Tabs, sheets, and the Back button. `#/colophon` opens the Colophon |
 | `src/keep.ts` | Whether this device will keep the data, and installing |
 | `catalogue/` | Brewers, grinders, and kettles with the page each figure came from. `npm run gear` checks them and writes `src/data/` |
-| `src/world.tsx`, `src/land.ts`, `src/scenes/`, `src/animals/` | The country behind a brew: eight places, chosen by the bag's Origin field (`src/origin.ts`) |
+| `src/world.tsx`, `src/land.ts`, `src/scenes/`, `src/animals/` | The country behind a brew: fourteen places, chosen by the bag's Origin field (`src/origin.ts`, with every region it knows in `src/places.ts`) |
 | `src/tilt.ts` | Water that stays level when the phone doesn't |
 | `src/install.ts` | How to install, per browser |
 | `scripts/credits.mjs` | `npm run credits` rebuilds the Colophon's package list and `public/licences.txt`. Run it after changing dependencies |

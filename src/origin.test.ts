@@ -5,7 +5,7 @@ import { COUNTRIES, factsFor, sceneFor } from './origin';
 
 test('a scene comes from the origin that was written, however it was written', () => {
   expect(['Ethiopia', 'guji, ethiopia', 'Yirgacheffe', 'Nariño, Colombia', 'narino', 'OAXACA', 'Sumatra', 'Papua New Guinea', 'Costa Rica', 'Brazil'].map(sceneFor)).toEqual([
-    'highlands', 'highlands', 'highlands', 'andes', 'andes', 'cloudforest', 'rainforest', 'newguinea', 'cloudforest', 'cerrado',
+    'highlands', 'highlands', 'highlands', 'andes', 'andes', 'cloudforest', 'indonesia', 'newguinea', 'cloudforest', 'cerrado',
   ]);
 });
 
@@ -18,9 +18,44 @@ test('a word inside another word is not a place', () => {
   expect(sceneFor('Peruse')).toBe('savanna');
 });
 
+const all = (scene: string, ...origins: string[]) => {
+  for (const o of origins) expect(sceneFor(o), o).toBe(scene);
+};
+
+test('regions and localities are enough on their own', () => {
+  all('highlands', 'Shakiso', 'Harar', 'Harrar', 'Bench Maji', 'Gedeb', 'Limmu');
+  all('hawaii', 'Kona', 'Maui', "Hawai'i", 'Hawaiʻi', 'Kaʻū', "Ka'u", 'Kau', 'Kauaʻi');
+  all('caribbean', 'Blue Mountain', 'Puerto Rico', 'Yauco', 'Sierra Maestra', 'Jarabacoa', 'Cuba', 'Haïti');
+  all('cloudforest', 'Marcala', 'Jinotega', 'Apaneca', 'Chiriquí', 'Huehuetenango', 'Tarrazú');
+  all('andes', 'Chanchamayo', 'Cusco', 'Cuzco', 'Pitalito', 'Sierra Nevada de Santa Marta', 'Vilcabamba');
+  all('cerrado', 'Sul de Minas', 'Chapada Diamantina', 'Caparaó');
+  all('asia', 'Coorg', 'Chiang Mai', 'Burma', 'Nepal', 'Taiwan', "Pu'er", 'Da Lat', 'Đà Lạt');
+  all('indonesia', 'Gayo', 'Mandheling', 'Sumatra Lintong', 'West Java');
+  all('newguinea', 'Eastern Highlands', 'PNG', 'Wahgi Valley', 'Australia');
+  all('arabia', 'Haraaz', "Sana'a", 'Mocha', 'Yemen');
+  all('madagascar', 'Madagascar', 'Réunion');
+});
+
+test('one country can look like more than one place', () => {
+  all('congo', 'DR Congo', 'DRC', 'Democratic Republic of the Congo', 'Lake Kivu', 'Côte d’Ivoire', 'Ivory Coast', 'Cameroon', 'Guinea');
+  all('congo', 'Nyamasheke, Rwanda', 'Rwenzori, Uganda', 'Kayanza');
+  all('savanna', 'Huye, Rwanda', 'Rwanda', 'Mount Elgon, Uganda', 'Ngozi');
+  all('wallacea', 'Toraja, Sulawesi, Indonesia', 'Bali', 'Flores, Indonesia', 'East Timor', 'Philippines');
+  all('newguinea', 'Wamena, Papua, Indonesia');
+});
+
+test('a name several countries share is settled by the rest, and a country inside a longer name is not that country', () => {
+  all('cloudforest', 'Santa Bárbara, Honduras', 'Santa Barbara, Marcala', 'Flores, Guatemala', 'La Libertad, El Salvador', 'Guatemala, Honduras', 'San Marcos');
+  all('andes', 'Santa Bárbara, Antioquia', 'La Libertad, Peru', 'La Unión, Nariño');
+  all('hawaii', 'Santa Barbara, California');
+  all('caribbean', 'Dominican Republic', 'Dominica', 'Trinidad de Cuba');
+  all('newguinea', 'Papua New Guinea');
+  all('savanna', 'Santa Bárbara', 'La Paz');
+});
+
 test('every country has a scene, and every scene has things to read', () => {
   const scenes = new Set(COUNTRIES.map(sceneFor));
-  expect(scenes.size).toBe(8);
+  expect(scenes.size).toBe(14);
   for (const s of scenes) expect(facts.filter((f) => f.in.includes(s)).length, s).toBeGreaterThanOrEqual(20);
   for (const f of facts) expect(f.text.length, f.text).toBeLessThanOrEqual(110);
 });
