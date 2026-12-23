@@ -7,7 +7,7 @@ SolidJS 2 and TypeScript. An installable web app: works offline, keeps everythin
 
 ```sh
 npm install
-npm run dev          # http://localhost:1432
+npm run dev          # http://localhost:1434
 npm test
 npm run build
 ```
@@ -22,11 +22,14 @@ npm run build
 | `src/nav.ts` | Tabs, sheets and the Back button |
 | `src/keep.ts` | Whether this device will keep the data, and installing |
 | `catalogue/` | Brewers, grinders and kettles with the page each figure came from. `npm run gear` checks them and writes `src/data/` |
-| `src/world.tsx`, `src/land.ts`, `src/animals.ts` | The savanna and the lake behind a brew |
+| `src/world.tsx`, `src/land.ts`, `src/scenes/`, `src/animals/` | The country behind a brew: eight places, chosen by the bag's Origin field (`src/origin.ts`) |
+| `src/tilt.ts` | Water that stays level when the phone doesn't |
+| `src/install.ts` | How to install, per browser |
+| `scripts/credits.mjs` | `npm run credits` rebuilds the Colophon's package list and `public/licences.txt`. Run it after changing dependencies |
 | `src/sample.ts` | Sample beans and cups, added after setup while this is a prototype. `?empty` in the address starts without them |
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
 
-Pushing `prototype-3` publishes it at https://www.clm.dev/bhinzi/prototype-3/, beside the other prototypes.
+Pushing `prototype-4` publishes it at https://www.clm.dev/bhinzi/prototype-4/, beside the other prototypes.
 
 Animal silhouettes are from [PhyloPic](https://www.phylopic.org), all CC0 or public domain.
