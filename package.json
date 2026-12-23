@@ -5,22 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:desktop": "vite --port 1431 --bypass-lock",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run",
-    "tauri": "tauri"
+    "test": "vitest run"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@solidjs/web": "^2.0.6",
-    "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tauri-apps/plugin-fs": "^2.8.0",
     "solid-js": "^2.0.6"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",
-    "@tauri-apps/cli": "^2.13.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0",

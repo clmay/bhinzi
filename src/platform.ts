@@ -1,6 +1,4 @@
-// The few things that depend on where the app runs.
-export const inTauri = () => '__TAURI_INTERNALS__' in window;
-
+// Screen, sound and files.
 /** Keep the screen on until the returned function is called. */
 export function keepAwake(): () => void {
   let lock: WakeLockSentinel | undefined;
@@ -87,23 +85,14 @@ export function cancelChimes() {
 
 export const buzz = (pattern: number | number[]) => void navigator.vibrate?.(pattern);
 
-// ---------- Files and links ----------
+// ---------- Files ----------
 
-/** Let the user keep text as a file. Resolves false if they backed out. */
-export async function saveFile(name: string, text: string): Promise<boolean> {
-  if (inTauri()) {
-    const { save } = await import('@tauri-apps/plugin-dialog');
-    const { writeTextFile } = await import('@tauri-apps/plugin-fs');
-    const path = await save({ defaultPath: name, filters: [{ name: 'Bhinzi backup', extensions: ['json'] }] });
-    if (!path) return false;
-    await writeTextFile(path, text);
-    return true;
-  }
+/** Hand the user text as a file. */
+export function saveFile(name: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return true;
 }
