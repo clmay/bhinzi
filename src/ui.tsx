@@ -91,6 +91,7 @@ export interface Offer {
   value: string;
   name: string;
   beside: string;
+  note?: string;
 }
 
 /** A text field that offers answers as it's typed in. Anything else that's typed is just as good. */
@@ -162,7 +163,7 @@ export function SearchField(props: { label: string; value: string; onChange: (v:
                   <button type="button" role="option" tabindex="-1" id={`${list}-${i()}`} aria-selected={at() === i() ? 'true' : 'false'} class="offer" onClick={() => take(o)}>
                     <strong>{o.name}</strong>
                     <Show when={o.beside}>
-                      <small>{o.beside}</small>
+                      <small>{o.note ? `${o.beside}, ${o.note}` : o.beside}</small>
                     </Show>
                   </button>
                 )}

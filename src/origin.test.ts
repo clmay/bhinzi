@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import coffees from './data/coffees.json';
 import facts from './data/facts.json';
 import { COUNTRIES, factsFor, sceneFor, searchPlaces } from './origin';
+import { PLACES } from './places';
 
 test('a scene comes from the origin that was written, however it was written', () => {
   expect(['Ethiopia', 'guji, ethiopia', 'Yirgacheffe', 'Nariño, Colombia', 'narino', 'OAXACA', 'Sumatra', 'Papua New Guinea', 'Costa Rica', 'Brazil'].map(sceneFor)).toEqual([
@@ -113,4 +114,30 @@ test('whatever is offered brings a scene of its own country', () => {
   const every = [...'abcdefghijklmnopqrstuvwxyz'].flatMap((c) => searchPlaces(c, [], 1e4));
   const farms = new Set(COUNTRIES.filter((c) => sceneFor(c) === 'farm'));
   for (const p of every) expect(sceneFor(p.value) === 'farm', p.value).toBe(farms.has(p.value) || farms.has(p.beside));
+});
+
+test('names the map has left behind are still found, and say what became of them', () => {
+  const first = (typed: string) => searchPlaces(typed)[0];
+  expect(first('orissa')).toEqual({ value: 'Orissa, India', name: 'Orissa', beside: 'India', note: 'now Odisha' });
+  expect(offered('orissa')).toContain('Odisha, India');
+  expect(first('odisha').note).toBeUndefined();
+  expect(first('kayanza')).toEqual({ value: 'Kayanza, Burundi', name: 'Kayanza', beside: 'Burundi', note: 'now in Butanyerera' });
+  expect(first('snnpr').note).toBe('now South Ethiopia, Central Ethiopia, South West Ethiopia, and Sidama');
+  // The new province, then the places in it.
+  expect(offered('butanyerera')[0]).toBe('Butanyerera, Burundi');
+  expect(offered('butanyerera')).toEqual(expect.arrayContaining(['Tangara, Burundi', 'Ngozi, Burundi', 'Kayanza, Burundi']));
+  expect(offered('tangara butanyerera')).toEqual(['Tangara, Burundi']);
+});
+
+test('a place in a redrawn province keeps its own scene', () => {
+  all('savanna', 'Tangara, Butanyerera, Burundi', 'Tangara, Butanyerera', 'Butanyerera', 'Buhumuza', 'Burunga');
+  all('congo', 'Kayanza, Butanyerera, Burundi', 'Kayanza, Butanyerera');
+  all('newguinea', 'Wamena, Highland Papua, Indonesia', 'Central Papua');
+});
+
+test('every name said to have changed is a place that can be found', () => {
+  for (const { name, aka = '', regions = '', except = {}, within = '', renamed = '' } of PLACES) {
+    const known = new Set([aka, regions, ...Object.values(except)].join().split(',').map((n) => n.trim()));
+    for (const n of `${within};${renamed}`.split(/[:;,]/)) if (n.trim()) expect(known.has(n.trim()), `${n.trim()}, ${name}`).toBe(true);
+  }
 });
