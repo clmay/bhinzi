@@ -175,3 +175,29 @@ test('what’s left can be weighed in grams, whatever the bag is in', async ({ p
   await open();
   await expect(left).toHaveValue('35');
 });
+
+test('the chart holds a bag that was marked empty, then found to have more', async ({ page }) => {
+  await withSample(page);
+  await tab(page, 'Settings');
+  const now = Date.now();
+  const hour = 3_600_000;
+  const base = { updatedAt: now, deletedAt: null };
+  const records = [
+    // Empty from the start; 15 g turned up; and then that was brewed.
+    { ...base, id: 'bag-x', type: 'bag', createdAt: now - 16 * hour, name: 'Last Scoop', size: 340, gone: 325, fixes: [{ at: now - 6 * hour, by: -15 }], hue: 'cobalt', finishedAt: null },
+    { ...base, id: 'cup-x', type: 'cup', createdAt: now - 6 * hour + 1000, at: now - 6 * hour + 1000, bagId: 'bag-x', coffee: 'Last Scoop', params: { dose: 15, water: 240, temp: 93, grind: 14, nudge: 0 }, steps: [] },
+  ];
+  await page.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ bhinzi: 5, exportedAt: now, records })) });
+  await expect(page.getByRole('status').filter({ hasText: /^Brought in/ })).toBeVisible();
+  await tab(page, 'Beans');
+  await page.getByRole('main').getByRole('button', { name: /Last Scoop/ }).click();
+  const chart = sheet(page).getByRole('img', { name: /^From .* in 1 cup$/ });
+  await expect(chart).toHaveAttribute('aria-label', 'From 0.5 oz to 0 oz in 1 cup');
+  const { top, bottom, room } = await chart.evaluate((svg: SVGSVGElement) => {
+    const line = svg.querySelector<SVGPathElement>('.over')!.getBBox();
+    return { top: line.y, bottom: line.y + line.height, room: svg.viewBox.baseVal.height };
+  });
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(bottom).toBeLessThanOrEqual(room);
+  expect(bottom - top).toBeGreaterThan(room * 0.8);
+});
