@@ -25,6 +25,8 @@ export function keepAwake(): () => void {
 // ---------- Sound ----------
 
 let audio: AudioContext | undefined;
+/** With nothing to play on this never comes about, and Firefox says so when the page closes. The brew goes on in silence. */
+const wake = (ctx: AudioContext) => void ctx.resume().catch(() => {});
 let planned: OscillatorNode[] = [];
 
 /** Browsers only allow sound that begins from a tap, so call this from one. True if it was locked until now. */
@@ -32,7 +34,7 @@ export function unlockSound(): boolean {
   const first = audio?.state !== 'running';
   try {
     audio ??= new AudioContext();
-    void audio.resume();
+    wake(audio);
   } catch {
     /* no audio here */
   }
@@ -61,7 +63,7 @@ export function planChimes(changes: { at: number; last: boolean }[]) {
   cancelChimes();
   const ctx = audio;
   if (!ctx) return;
-  void ctx.resume();
+  wake(ctx);
   for (const { at, last } of changes) {
     const when = ctx.currentTime + (at - Date.now()) / 1000;
     for (const s of [3, 2, 1]) if (when - s > ctx.currentTime) note(ctx, 440, when - s, 0.09, 0.12);
