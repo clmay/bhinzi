@@ -129,6 +129,8 @@ export function LivePage(props: { live: Live }) {
     let frame = 0;
     let shown = momentAt(props.live, Date.now()).progress;
     let base = props.live.startAt === null ? 0 : 0.06;
+    /** Of the ripples. */
+    let height = 0;
     const draw = (t: number) => {
       const p = momentAt(props.live, Date.now()).progress;
       // Ease towards the true level, so skipping a step pours rather than jumps.
@@ -140,10 +142,12 @@ export function LivePage(props: { live: Live }) {
       const level = base + shown * (1 - base);
       // Permission can come while the screen is open.
       if (!water && untrack(tiltWanted)) water = slosher();
-      const { angle, height: slosh } = water && !calm.matches ? water.step(t, w, h, level) : STILL;
+      // The ripples there always are.
+      const ripple = (x: number) => Math.sin(x / 95 + t / 480) * height + Math.sin(x / 41 - t / 610) * height * 0.35;
+      const { angle, height: slosh, lift: raised, shape } = water && !calm.matches ? water.step(t, w, h, level, (k) => -ripple(k + w / 2)) : STILL;
       /** Level with the ground, whichever way the screen leans. */
       const s = surface(w, h, level, angle);
-      const height = calm.matches ? 0 : Math.min(8, s.above / 2, s.depth / 2);
+      height = calm.matches ? 0 : Math.min(8, s.above / 2, s.depth / 2);
       const point = (k: number, d: number) => `${(s.x + s.along.x * k + s.down.x * d).toFixed(1)}px ${(s.y + s.along.y * k + s.down.y * d).toFixed(1)}px`;
       const far = Math.hypot(w, h);
       const points: string[] = [];
@@ -154,13 +158,13 @@ export function LivePage(props: { live: Live }) {
         const k = (i / 48 - 1) * far;
         const x = k + w / 2;
         const up = lift(k);
-        // The waves of the slosh, and the ripples there always are.
-        points.push(point(k, Math.sin(x / 95 + t / 480) * height + Math.sin(x / 41 - t / 610) * height * 0.35 - up));
+        points.push(point(k, ripple(x) - up));
         behind.push(point(k, Math.sin(x / 80 - t / 560 + 2) * height * 1.3 - height - up * 0.8));
       }
       const bed = `${point(far, far * 2)},${point(-far, far * 2)}`;
-      fill.style.clipPath = `polygon(${points.join(',')},${bed})`;
-      swell.style.clipPath = `polygon(${behind.join(',')},${bed})`;
+      // While it's splashing about, it's whatever shape it has got into.
+      fill.style.clipPath = shape ? `path('${shape.water}')` : `polygon(${points.join(',')},${bed})`;
+      swell.style.clipPath = shape ? `path('${shape.rim}')` : `polygon(${behind.join(',')},${bed})`;
       // Coming up takes the whole brew, far slower than the water. Going down, it's gone by the time the water reaches the ridge.
       const low = rising ? 1 - level : Math.min(1, level / 0.56);
       page.style.setProperty('--low', low.toFixed(4));
@@ -169,7 +173,7 @@ export function LivePage(props: { live: Live }) {
         shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.82 - level) * 8, 4 * Math.cos(angle) - 2.6)));
       }
       const mid = (s.from + s.to) / 2;
-      const up = Math.sin(t / 480) * height * 0.5 - lift(mid);
+      const up = Math.sin(t / 480) * height * 0.5 - raised;
       const slope = Math.atan2(lift(mid + 40) - lift(mid - 40), 80);
       const bob = `translate(${(s.middle.x - w / 2 + s.down.x * up).toFixed(1)}px, ${(s.middle.y + s.down.y * up).toFixed(1)}px) rotate(${(-angle - slope).toFixed(4)}rad)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.

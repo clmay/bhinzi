@@ -8,7 +8,7 @@ export const test = base.extend<{ quiet: void }>({
       page.on('pageerror', (e) => said.push(e.message));
       page.on('console', (m) => {
         // Firefox says this of any page that asks which way is up.
-        if (/orientation sensor is deprecated/.test(m.text())) return;
+        if (/(orientation|motion) sensor is deprecated/.test(m.text())) return;
         if (m.type() === 'error' || m.type() === 'warning') said.push(m.text());
       });
       await use();
