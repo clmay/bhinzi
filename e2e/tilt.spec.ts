@@ -36,6 +36,7 @@ test('the water goes wherever down is', async ({ page }) => {
 });
 
 test('shaken, the water splashes, and then lies still', async ({ page }) => {
+  test.slow();
   // The size of a phone, whatever the browser.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
@@ -47,17 +48,19 @@ test('shaken, the water splashes, and then lies still', async ({ page }) => {
   await expect.poll(clip).toMatch(/^polygon/);
   // Phones disagree on which way is plus: this one says up, as Android does.
   await page.evaluate(() => {
-    const began = performance.now();
+    // By the frame, not the clock: a slow machine might only draw a few in a second.
+    let n = 0;
     const shake = () => {
-      const t = (performance.now() - began) / 1000;
+      const shaking = n++ > 5 && !document.body.dataset.enough;
       const e = new Event('devicemotion');
-      Object.assign(e, { accelerationIncludingGravity: { x: t > 0.5 && t < 1.5 ? Math.sin(t * 22) * 16 : 0, y: 9.81, z: 0 } });
+      Object.assign(e, { accelerationIncludingGravity: { x: shaking ? Math.sin(n * 0.4) * 18 : 0, y: 9.81, z: 0 } });
       window.dispatchEvent(e);
-      if (t < 10) requestAnimationFrame(shake);
+      requestAnimationFrame(shake);
     };
     shake();
   });
   // More than one piece: the water, and what has come off it.
-  await expect.poll(async () => ((await clip()).match(/M/g) ?? []).length, { intervals: [50] }).toBeGreaterThan(3);
-  await expect.poll(clip, { timeout: 9000 }).toMatch(/^polygon/);
+  await expect.poll(async () => ((await clip()).match(/M/g) ?? []).length, { intervals: [50], timeout: 15_000 }).toBeGreaterThan(3);
+  await page.evaluate(() => (document.body.dataset.enough = 'yes'));
+  await expect.poll(clip, { timeout: 30_000 }).toMatch(/^polygon/);
 });

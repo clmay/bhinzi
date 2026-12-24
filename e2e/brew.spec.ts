@@ -77,7 +77,7 @@ test('two methods for one AeroPress are told apart everywhere, and neither is to
   for (const way of ['inverted', 'upright']) await expect(sheet(page).getByText(`AeroPress Original, ${way}`)).toBeVisible();
   // A new one is upright or inverted, and that's all there is to choose.
   await sheet(page).getByRole('button', { name: 'Add a method', exact: true }).click();
-  await sheet(page).getByRole('button', { name: /AeroPress/ }).click();
+  await sheet(page, 'Add a method').getByRole('button', { name: /AeroPress/ }).click();
   await expect(sheet(page).locator('.pick strong')).toHaveText(['Upright', 'Inverted']);
   await expect(sheet(page).getByText(/top/i)).toHaveCount(0);
   await sheet(page).getByRole('button', { name: /^Inverted/ }).click();
