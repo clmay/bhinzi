@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, sheet, tab, test, withAeroPress, withSample } from './app';
 
 test('from nothing to a rated cup in the journal, still there after a reload', async ({ page }) => {
@@ -160,7 +161,8 @@ test('a machine that heats its own water asks for no kettle', async ({ page }) =
   await expect(main.getByRole('button', { name: /^Kettle / })).toHaveCount(0);
 });
 
-test('the method and the dial-in are chosen apart, and neither changes the other', async ({ page }) => {
+/** New beans and a pour-over with two methods, next to a coffee brewed on it and one brewed on something else. */
+async function withTwoMethods(page: Page) {
   await withAeroPress(page);
   await tab(page, 'Settings');
   const now = Date.now();
@@ -191,15 +193,19 @@ test('the method and the dial-in are chosen apart, and neither changes the other
   await expect(sheet(page).getByText('Kenya')).toHaveCount(0);
   await pick('Cone');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-
   const dialIn = main.getByRole('button', { name: /^Dial-in / });
-  const amounts = () => main.locator('.number').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
-  const steps = main.locator('.plan li:not(.total) strong');
-  const choose = async (from: typeof dialIn, name: string) => {
+  const choose = async (from: Locator, name: string) => {
     await from.click();
     await pick(name);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   };
+  return { main, method, dialIn, pick, choose };
+}
+
+test('the method and the dial-in are chosen apart, and neither changes the other', async ({ page }) => {
+  const { main, method, dialIn, pick, choose } = await withTwoMethods(page);
+  const amounts = () => main.locator('.number').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
+  const steps = main.locator('.plan li:not(.total) strong');
   await expect(dialIn).toHaveAccessibleName('Dial-in Method defaults. Change');
   await dialIn.click();
   // Nothing from the other brewers, nor a coffee only brewed on one of them, nor any method.
@@ -223,8 +229,10 @@ test('the method and the dial-in are chosen apart, and neither changes the other
   await expect(steps).toHaveText(['Slow pour']);
   await choose(method, 'Cone');
   await expect(main.getByRole('button', { name: /^Coffee, 15 g/ })).toBeVisible();
+});
 
-  // Changed by hand, which is all the sheet is for, and only once saved.
+test('a dial-in changed by hand is kept once saved, whichever method it’s brewed with', async ({ page }) => {
+  const { main, method, dialIn, choose } = await withTwoMethods(page);
   await main.getByRole('button', { name: /^Water, / }).click();
   const sheetOf = sheet(page, 'Dial in');
   await expect(sheetOf.getByRole('listitem')).toHaveCount(0);
