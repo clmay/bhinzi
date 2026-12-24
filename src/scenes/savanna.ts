@@ -23,10 +23,10 @@ import type { Scene } from './scene';
 export default {
   sky: { a: eagle, h: 40 },
   parade: { a: elephant, h: 42 },
-  ridge: [{ t: acacia, x: 0.12, h: 48, H: 70, seed: 11 }, { t: acacia, x: 0.93, X: 0.9, h: 54, H: 58, seed: 19 }],
+  ridge: [{ t: acacia, x: 0.12, X: null, h: 48, seed: 11 }, { t: acacia, x: 0.93, X: 0.9, h: 54, H: 58, seed: 19 }],
   mid: [
-    { a: giraffe, x: 0.16, X: 0.1, h: 112 },
-    { a: giraffe, x: 0.36, X: 0.17, h: 84, left: true },
+    { a: giraffe, x: 0.16, X: 0.1, h: 96 },
+    { a: giraffe, x: 0.36, X: 0.17, h: 72, left: true },
     { a: antelope, x: null, X: 0.34, h: 58 },
     { a: impala, x: 0.6, X: 0.42, h: 48 },
     { a: zebra, x: 0.87, X: 0.57, h: 48, left: true },

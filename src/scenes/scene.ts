@@ -16,6 +16,8 @@ export interface Standing {
   X?: number | null;
   h: number;
   left?: boolean;
+  /** Lying down: how much of its height is in the ground, so it's on its belly and not on a limb. */
+  lies?: number;
 }
 export interface Growing {
   t: Grow;
@@ -36,6 +38,7 @@ export interface Scene {
   mid: Standing[];
   midTrees: Growing[];
   near: Standing[];
+  /** Kept below the row behind, so their leaves don't cover what stands there. */
   nearTrees: Growing[];
   /** Hanging in the big tree: how far from its trunk and how high up it, as fractions of its height. */
   hanging?: { a: Animal; dx: number; up: number; h: number }[];

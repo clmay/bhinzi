@@ -26,7 +26,7 @@ export default {
   ],
   midTrees: [{ t: palm, x: 0.88, X: 0.95, h: 132, H: 200, seed: 5 }, { t: palm, x: 0.04, X: 0.26, h: 104, H: 150, seed: 3 }],
   near: [{ a: fossa, x: 0.29, X: 0.17, h: 50 }, { a: chameleon, x: 0.6, X: 0.37, h: 40, left: true }],
-  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 204, H: 370, seed: 18 }],
+  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 156, H: 290, seed: 18 }],
   hanging: [{ a: lemur, dx: -0.19, up: 0.71, h: 0.15 }, { a: sifaka, dx: 0.2, up: 0.7, h: 0.18 }],
   shoal: tang,
   swim: [

@@ -23,7 +23,7 @@ export default {
   ],
   midTrees: [{ t: giant, x: 0.87, X: 0.95, h: 138, H: 220, seed: 11 }, { t: palm, x: 0.04, X: 0.24, h: 112, H: 160, seed: 8 }],
   near: [{ a: cassowary, x: 0.27, X: 0.16, h: 98 }, { a: boar, x: 0.57, X: 0.38, h: 36, left: true }],
-  nearTrees: [{ t: giant, x: 0.81, X: 0.77, h: 204, H: 380, seed: 23 }, { t: palm, x: null, X: 0.93, h: 140, H: 200, seed: 2 }],
+  nearTrees: [{ t: giant, x: 0.81, X: 0.77, h: 156, H: 290, seed: 23 }, { t: palm, x: null, X: 0.93, h: 140, H: 200, seed: 2 }],
   shoal: clownfish,
   swim: [
     { a: manta, y: 292, h: 62, secs: 110, at: 0.66 },

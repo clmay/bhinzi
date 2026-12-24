@@ -27,7 +27,7 @@ export default {
     { t: giant, x: 0.92, X: 0.95, h: 128, H: 200, seed: 12 },
   ],
   near: [{ a: goat, x: 0.24, X: 0.13, h: 76 }, { a: hen, x: 0.46, X: 0.24, h: 32 }, { a: rooster, x: 0.6, X: 0.31, h: 44, left: true }, { a: cat, x: null, X: 0.42, h: 36, left: true }],
-  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 204, H: 370, seed: 7 }, { t: coffee, x: null, X: 0.93, h: 110, H: 150, seed: 2 }],
+  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 156, H: 290, seed: 7 }, { t: coffee, x: null, X: 0.93, h: 110, H: 150, seed: 2 }],
   shoal: goldfish,
   swim: [
     { a: carp, y: 285, h: 48, secs: 92, at: 0.64 },

@@ -26,7 +26,7 @@ export default {
   ],
   midTrees: [{ t: palm, x: 0.88, X: 0.95, h: 140, H: 210, seed: 12 }, { t: palm, x: 0.05, X: 0.25, h: 112, H: 160, seed: 3 }],
   near: [{ a: rockIguana, x: 0.29, X: 0.17, h: 46 }, { a: rockIguana, x: 0.6, X: 0.38, h: 28, left: true }],
-  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 204, H: 370, seed: 7 }, { t: palm, x: null, X: 0.93, h: 150, H: 220, seed: 2 }],
+  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 156, H: 290, seed: 7 }, { t: palm, x: null, X: 0.93, h: 150, H: 220, seed: 2 }],
   hanging: [{ a: parrot, dx: -0.2, up: 0.7, h: 0.14 }, { a: parrot, dx: 0.19, up: 0.7, h: 0.12 }],
   shoal: grunt,
   swim: [

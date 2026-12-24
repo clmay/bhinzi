@@ -3,7 +3,7 @@
 // and is settled once, when the brew opens: hence the untracked reads.
 import type { JSX } from '@solidjs/web';
 import { untrack } from 'solid-js';
-import { grass, land, peaks, rolling, type Tree, volcano, weed } from './land';
+import { grass, land, peaks, rolling, standing, type Tree, volcano, weed } from './land';
 import type { Animal, Growing, Scene, Standing } from './scenes/scene';
 
 type Line = (x: number) => number;
@@ -24,6 +24,12 @@ const PLACES: Record<'tall' | 'wide', Place> = {
 const Beast = (props: { a: Animal; x: number; y: number; h: number; left?: boolean }) => {
   const k = () => props.h / props.a.h;
   return <path d={props.a.d} transform={`translate(${props.x} ${props.y}) scale(${(props.left ? -k() : k()).toFixed(3)} ${k().toFixed(3)})`} />;
+};
+
+/** Feet on the ground, whatever the slope. */
+const OnFoot = (props: { a: Animal; x: number; h: number; line: Line; left?: boolean; lies?: number }) => {
+  const at = untrack(() => standing(props.a, props.x, props.h, props.line, props.left));
+  return <path d={props.a.d} transform={`translate(${at.x.toFixed(1)} ${(at.y + props.h * (props.lies ?? 0)).toFixed(1)}) rotate(${((at.turn * 180) / Math.PI).toFixed(2)}) scale(${(props.left ? -at.k : at.k).toFixed(3)} ${at.k.toFixed(3)})`} />;
 };
 
 /** Something crossing the scene for ever. `at` is how far along it is when the brew begins (0–1). */
@@ -67,11 +73,11 @@ const across = (p: Place, i: { x: number | null; X?: number | null }) => {
   return x === null ? null : x * p.w;
 };
 
-const Herd = (props: { p: Place; line: Line; items: Standing[]; sunk?: number }) => (
+const Herd = (props: { p: Place; line: Line; items: Standing[] }) => (
   <>
     {props.items.map((i) => {
       const x = across(props.p, i);
-      return x !== null && <Beast a={i.a} x={x} y={props.line(x) + (props.sunk ?? 1)} h={i.h * (props.p.w < props.p.h ? 1 : GROW)} left={i.left} />;
+      return x !== null && <OnFoot a={i.a} x={x} line={props.line} h={i.h * (props.p.w < props.p.h ? 1 : GROW)} left={i.left} lies={i.lies} />;
     })}
   </>
 );
@@ -109,7 +115,7 @@ const Horizon = (props: { p: Place; scene: Scene }) => {
     <>
       <Grove p={p} line={p.far} items={ridge} />
       {spots.map((x, i) => (
-        <Beast a={parade.a} x={p.w * x} y={p.far(p.w * x) + 1} h={parade.h * k * [1, 0.81, 0.52][i]} />
+        <OnFoot a={parade.a} x={p.w * x} line={p.far} h={parade.h * k * [1, 0.81, 0.52][i]} />
       ))}
       <path class="ridge" d={land(p.w, p.far, p.h)} />
     </>
@@ -148,7 +154,7 @@ export function Sun(props: { shape: Shape; scene: Scene }) {
           <stop offset="0.7" stop-color="#c93f2f" stop-opacity="0.13" />
           <stop offset="1" stop-color="#a62f3a" stop-opacity="0" />
         </radialGradient>
-        <linearGradient id="sun-dusk" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="sun-dusk" x1="0" y1="0" x2="0" y2="0.8">
           <stop offset="0" stop-color="#e0552c" stop-opacity="0" />
           <stop offset="0.6" stop-color="#e8622f" stop-opacity="0.34" />
           <stop offset="1" stop-color="#ffb14a" stop-opacity="0.72" />
@@ -161,8 +167,8 @@ export function Sun(props: { shape: Shape; scene: Scene }) {
           ))}
         </mask>
       </defs>
-      {/* The sky is warmest along the ridge. */}
-      <rect class="dusk" x="0" y={horizon - p.h * 0.34} width={p.w} height={p.h * 0.36} fill="url(#sun-dusk)" />
+      {/* The sky is warmest along the ridge, and reaches down behind its lowest dip. */}
+      <rect class="dusk" x="0" y={horizon - p.h * 0.34} width={p.w} height={p.h * 0.45} fill="url(#sun-dusk)" />
       <g class="sun">
         <circle cx={s.x} cy={s.y} r={s.r * 2.3} fill="url(#sun-glow)" />
         <g fill="none" stroke="#ffb84d">
@@ -222,11 +228,13 @@ export function Dry(props: { shape: Shape; scene: Scene }) {
         <Herd p={p} line={p.mid} items={s.mid} />
         <path d={land(p.w, p.mid, p.h)} />
       </g>
+      <g class="close">
       <Grove p={p} line={p.near} items={s.nearTrees} />
       {big && s.hanging?.map((i) => <Beast a={i.a} x={big.x + i.dx * big.h} y={big.y - i.up * big.h + i.h * big.h} h={i.h * big.h} left={i.dx > 0} />)}
       <Herd p={p} line={p.near} items={s.near} />
       <path d={grass(p.w, p.near, tall ? 17 : 26, 9)} fill="none" stroke="currentColor" stroke-width={tall ? 1.5 : 2.2} stroke-linecap="round" />
       <path d={land(p.w, p.near, p.h)} />
+      </g>
     </Frame>
   );
 }
@@ -270,7 +278,7 @@ export function Wet(props: { shape: Shape; scene: Scene }) {
         <path d={land(p.w, p.mid, p.h)} />
       </g>
       {swim(s.swim.filter((i) => i.y >= 400))}
-      <Herd p={p} line={p.near} items={s.bed} sunk={2} />
+      <Herd p={p} line={p.near} items={s.bed} />
       {/* Lighter than what lives on it: the buttons and "Then" sit here. */}
       <path d={land(p.w, p.near, p.h)} opacity="0.45" />
       <g fill="none" stroke="currentColor" stroke-width={1.6 * k}>

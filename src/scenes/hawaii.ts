@@ -23,8 +23,8 @@ export default {
     { a: nene, x: null, X: 0.56, h: 44, left: true },
   ],
   midTrees: [{ t: palm, x: 0.88, X: 0.95, h: 140, H: 210, seed: 5 }, { t: palm, x: 0.05, X: 0.27, h: 112, H: 160, seed: 8 }],
-  near: [{ a: monkSealLying, x: 0.27, X: 0.17, h: 30 }, { a: nene, x: 0.57, X: 0.36, h: 52, left: true }],
-  nearTrees: [{ t: palm, x: 0.82, X: 0.78, h: 214, H: 350, seed: 7 }, { t: palm, x: null, X: 0.92, h: 150, H: 220, seed: 2 }],
+  near: [{ a: monkSealLying, x: 0.27, X: 0.17, h: 30, lies: 0.3 }, { a: nene, x: 0.57, X: 0.36, h: 52, left: true }],
+  nearTrees: [{ t: palm, x: 0.82, X: 0.78, h: 164, H: 290, seed: 7 }, { t: palm, x: null, X: 0.92, h: 150, H: 220, seed: 2 }],
   shoal: butterflyfish,
   swim: [
     { a: dolphin, y: 280, h: 40, secs: 70, at: 0.66 },

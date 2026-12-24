@@ -255,3 +255,80 @@ export function coffee(x: number, y: number, h: number, seed: number): Tree {
   }
   return { limbs, crown };
 }
+
+interface Drawn {
+  w: number;
+  h: number;
+  d: string;
+}
+
+/** Points all round a drawing's outline. The drawings use only moves, lines, and curves. */
+export function outline(d: string): [number, number][] {
+  const points: [number, number][] = [];
+  let x = 0;
+  let y = 0;
+  let from = [0, 0];
+  for (const [, way, rest] of d.matchAll(/([a-z])([^a-z]*)/gi)) {
+    const n = (rest.match(/-?\d*\.?\d+/g) ?? []).map(Number);
+    const size = way.toLowerCase() === 'c' ? 6 : 2;
+    const own = way === way.toLowerCase();
+    if (way.toLowerCase() === 'z') [x, y] = from;
+    for (let i = 0; i + size <= n.length; i += size) {
+      const p = n.slice(i, i + size).map((v, k) => (own ? v + (k % 2 ? y : x) : v));
+      if (size === 6) {
+        for (const t of [0.25, 0.5, 0.75]) {
+          const at = (a: number, b: number, c: number, e: number) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c + t ** 3 * e;
+          points.push([at(x, p[0], p[2], p[4]), at(y, p[1], p[3], p[5])]);
+        }
+      }
+      [x, y] = p.slice(-2);
+      points.push([x, y]);
+      if (way.toLowerCase() === 'm' && i === 0) from = [x, y];
+    }
+  }
+  return points;
+}
+
+/** What touches the ground: everything near the foot of the drawing. */
+const soles = new Map<string, [number, number][]>();
+const solesOf = (a: Drawn) => {
+  let s = soles.get(a.d);
+  if (!s) {
+    const all = outline(a.d);
+    const low = Math.max(...all.map((p) => p[1]));
+    soles.set(a.d, (s = all.filter((p) => p[1] > low - a.h * 0.12)));
+  }
+  return s;
+};
+
+/** As far as an animal leans to suit its footing. More looks like falling over. */
+const STEEPEST = 0.14;
+
+/**
+ * How to stand something on a slope: turned and lowered until its feet are on the ground both in front and behind,
+ * and a little into it. Something on a narrow foot, such as a bird on one leg, stays upright.
+ */
+export function standing(a: Drawn, x: number, h: number, line: (x: number) => number, left = false): { x: number; y: number; k: number; turn: number } {
+  const k = h / a.h;
+  const feet = solesOf(a).map(([px, py]) => [px * k * (left ? -1 : 1), py * k]);
+  const xs = feet.map((p) => p[0]);
+  const back = Math.min(...xs);
+  const front = Math.max(...xs);
+  const middle = (back + front) / 2;
+  /** How far each foot could drop before it lands. */
+  const drop = feet.map(([px, py]) => [px, line(x + px) - py]);
+  /** How low its middle can come at this slope before a foot is on the ground. The lowest of all is resting on both. */
+  const low = (slope: number) => Math.min(...drop.map((p) => p[1] - slope * (p[0] - middle)));
+  let turn = 0;
+  if (front - back > a.w * k * 0.25) {
+    let [from, to] = [-STEEPEST, STEEPEST];
+    while (to - from > 0.001) {
+      const third = (to - from) / 3;
+      if (low(from + third) < low(to - third)) from += third;
+      else to -= third;
+    }
+    turn = (from + to) / 2;
+  }
+  const y = Math.min(...drop.map((p) => p[1] - turn * p[0]));
+  return { x, y: y + 0.6 + h * 0.018, k, turn: Math.atan(turn) };
+}

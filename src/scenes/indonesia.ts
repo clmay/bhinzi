@@ -28,7 +28,7 @@ export default {
   ],
   midTrees: [{ t: giant, x: 0.86, X: 0.95, h: 138, H: 220, seed: 5 }, { t: palm, x: 0.04, X: 0.24, h: 112, H: 160, seed: 8 }],
   near: [{ a: tiger, x: 0.27, X: 0.16, h: 68 }, { a: monitor, x: 0.57, X: 0.38, h: 32, left: true }],
-  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 204, H: 380, seed: 7 }, { t: palm, x: null, X: 0.93, h: 140, H: 200, seed: 2 }],
+  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 156, H: 290, seed: 7 }, { t: palm, x: null, X: 0.93, h: 140, H: 200, seed: 2 }],
   hanging: [{ a: orangutan, dx: -0.2, up: 0.7, h: 0.24 }, { a: gibbon, dx: 0.2, up: 0.7, h: 0.15 }],
   shoal: clownfish,
   swim: [

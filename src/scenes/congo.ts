@@ -31,7 +31,7 @@ export default {
   ],
   midTrees: [{ t: giant, x: 0.87, X: 0.95, h: 138, H: 220, seed: 17 }, { t: palm, x: 0.04, X: 0.24, h: 104, H: 150, seed: 6 }],
   near: [{ a: gorilla, x: 0.25, X: 0.15, h: 88 }, { a: riverHog, x: 0.57, X: 0.36, h: 40, left: true }, { a: giantPangolin, x: null, X: 0.94, h: 32, left: true }],
-  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 208, H: 380, seed: 13 }],
+  nearTrees: [{ t: giant, x: 0.8, X: 0.77, h: 156, H: 290, seed: 13 }],
   hanging: [{ a: chimp, dx: -0.2, up: 0.7, h: 0.2 }, { a: colobus, dx: 0.2, up: 0.7, h: 0.17 }],
   shoal: bottlenose,
   swim: [
