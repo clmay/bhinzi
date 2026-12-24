@@ -10,7 +10,7 @@ import {
 } from '../model';
 import { closeSheet, go, leave, leaveAll, openSheet } from '../nav';
 import { bag as chosen, brewedWith, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
-import { CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
+import { Choice, CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
 import { draftOf, editing } from '../draft';
@@ -199,18 +199,7 @@ export function openBag(id: string) {
           )}
         </Show>
         <Show when={leftIn(b(), cups()) !== null}>
-          <Field label="Left in the bag" hint="Counts down as you brew. If it’s off, type what’s really there.">
-            {(fid) => (
-              <NumberInput
-                id={fid}
-                unit={settings().bagUnit}
-                value={leftIn(b(), cups())! / (settings().bagUnit === 'oz' ? OZ : 1)}
-                onChange={(n) => {
-                  if (n !== null) edit(setLeft(draft.now(), n * (settings().bagUnit === 'oz' ? OZ : 1)));
-                }}
-              />
-            )}
-          </Field>
+          <LeftField bag={b()} set={(g) => edit(setLeft(draft.now(), g))} hint={() => 'Counts down as you brew. If it’s off, type what’s really there.'} />
         </Show>
         <Drunk bag={b()} />
         <Fields bag={b()} edit={edit} />
@@ -329,7 +318,58 @@ function renamedCoffee(was: Bag, is: Bag) {
   }
 }
 
-const per = () => (settings().bagUnit === 'oz' ? OZ : 1);
+type Unit = 'g' | 'oz';
+const KEY = 'bhinzi:weigh';
+const readUnit = (): Unit | null => {
+  try {
+    const was = localStorage.getItem(KEY);
+    return was === 'g' || was === 'oz' ? was : null;
+  } catch {
+    return null;
+  }
+};
+/** What this device's owner weighs beans in, which needn't be what bags are sold in. Null = the same. */
+const [weighedIn, setWeighedIn] = createSignal(readUnit());
+
+/** What's left, by the scale. It says what that is in the bag's own unit, if it's another. */
+function LeftField(props: { bag: Bag; set: (grams: number) => void; hint: (unit: Unit) => string }) {
+  const unit = () => weighedIn() ?? settings().bagUnit;
+  const per = (u: Unit) => (u === 'oz' ? OZ : 1);
+  const left = () => leftIn(props.bag, cups())!;
+  /** Typed since the unit was last chosen. A unit chosen after it is the one that was meant. */
+  let typed: number | null = null;
+  const choose = (u: Unit) => {
+    // iPhones leave the field open when a button is tapped.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    if (typed !== null) props.set(typed * per(u));
+    typed = null;
+    setWeighedIn(u);
+    try {
+      localStorage.setItem(KEY, u);
+    } catch {
+      /* lasts until the app closes */
+    }
+  };
+  return (
+    <Field label="Left in the bag" hint={`${unit() === settings().bagUnit ? '' : `That’s ${weight(left(), settings().bagUnit)}. `}${props.hint(unit())}`}>
+      {(id) => (
+        <div class="remaining">
+          <NumberInput
+            id={id}
+            unit={unit()}
+            value={left() / per(unit())}
+            onChange={(n) => {
+              if (n === null) return;
+              typed = n;
+              props.set(n * per(unit()));
+            }}
+          />
+          <Choice label="Weighed in" hideLabel options={[{ value: 'g', label: 'g' }, { value: 'oz', label: 'oz' }]} value={unit()} onChange={choose} />
+        </div>
+      )}
+    </Field>
+  );
+}
 
 /** Straight to the one number that's wrong. */
 export function correctLeft(id: string) {
@@ -341,9 +381,7 @@ export function correctLeft(id: string) {
     form: draft.form,
     view: () => (
       <>
-        <Field label="Left in the bag" hint={`Weigh it, or make a good guess. A full bag was ${weight(b().size!, settings().bagUnit)}.`}>
-          {(id) => <NumberInput id={id} unit={settings().bagUnit} value={leftIn(b(), cups())! / per()} onChange={(n) => n !== null && draft.edit(setLeft(draft.now(), n * per()))} />}
-        </Field>
+        <LeftField bag={b()} set={(g) => draft.edit(setLeft(draft.now(), g))} hint={(unit) => `Weigh it, or make a good guess. A full bag was ${weight(b().size!, unit)}.`} />
       </>
     ),
   });

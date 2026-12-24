@@ -147,3 +147,31 @@ test('every field with usual answers offers them, and takes a new one', async ({
   await expect(field('Name')).toHaveValue('Tanzania Aviv Estate');
   await expect(field('Roaster')).toHaveValue('Equiano Coffee');
 });
+
+test('what’s left can be weighed in grams, whatever the bag is in', async ({ page }) => {
+  await withSample(page);
+  await tab(page, 'Settings');
+  await page.getByRole('group', { name: 'Bag weight' }).getByRole('button', { name: 'Ounces' }).click();
+  await tab(page, 'Beans');
+  const open = () => page.getByRole('main').locator('button', { has: page.locator('.meter') }).first().click();
+  await open();
+  const left = sheet(page).getByLabel('Left in the bag');
+  const unit = (name: string) => sheet(page).getByRole('group', { name: 'Weighed in' }).getByRole('button', { name, exact: true });
+  await expect(unit('oz')).toHaveAttribute('aria-pressed', 'true');
+  // The number first and then its unit: it's the number that was on the scale, not to be converted.
+  await left.fill('35');
+  await unit('g').click();
+  await expect(left).toHaveValue('35');
+  await expect(sheet(page).getByText(/^That’s 1.2 oz\./)).toBeVisible();
+  // With nothing newly typed, it's the same beans in the other unit.
+  await unit('oz').click();
+  await expect(left).toHaveValue('1.2');
+  await unit('g').click();
+  await expect(left).toHaveValue('35');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('main').getByText(/^1.2 oz of/)).toBeVisible();
+  // Grams again next time.
+  await page.reload();
+  await open();
+  await expect(left).toHaveValue('35');
+});
