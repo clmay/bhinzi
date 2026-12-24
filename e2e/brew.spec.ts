@@ -253,7 +253,7 @@ test('a dial-in changed by hand is kept once saved, whichever method it’s brew
   await expect(main.locator('.plan li').first()).toContainText('to 300 g');
 
   // Once brewed, it starts from there, and the defaults are still to be had.
-  await main.getByRole('button', { name: /Log the cup/ }).click();
+  await main.getByRole('region', { name: 'Your next cup' }).getByRole('button', { name: /Log the cup/ }).click();
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(dialIn).toHaveAccessibleName('Dial-in Last cup. Change');

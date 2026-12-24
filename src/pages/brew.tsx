@@ -320,6 +320,9 @@ export function BrewPage() {
           <button type="button" class="btn start" disabled={problems().some((x) => x.stop)} onClick={startBrew}>
             {problems().length && !problems().some((x) => x.stop) ? 'Brew anyway' : 'Start brewing'}
           </button>
+          <button type="button" class="text-btn small center" onClick={() => { const cup = logCup(); if (cup) openCup(cup.id, true, () => toast('Cup logged', cup.undo)); }}>
+            Already brewed it? Log the cup
+          </button>
         </section>
 
         <aside class="beside">
@@ -360,9 +363,6 @@ export function BrewPage() {
             </ol>
           </section>
           </Show>
-          <button type="button" class="text-btn center" onClick={() => { const cup = logCup(); if (cup) openCup(cup.id, true, () => toast('Cup logged', cup.undo)); }}>
-            Already brewed it? Log the cup
-          </button>
         </aside>
       </Show>
     </main>
