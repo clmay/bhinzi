@@ -4,14 +4,14 @@ import { createMemo, For, Show } from 'solid-js';
 import { cups, gear, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, degrees, type Gear, grams, fineOf, fixFor, grindText, heatsItself, leftIn, lengthOf, phaseOf, plural, stepName, suggestion, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, degrees, type Gear, grams, fineOf, fixFor, grindText, heatsItself, leftIn, lengthOf, phaseOf, plural, poured, poursIn, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { aged, bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, source, start, startBrew, steps, titleOf, tweak } from '../next';
+import { aged, bag, brewer, dial, edited, estimated, follow, own, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, start, startBrew, steps, titleOf, tweak } from '../next';
 import { Beans, coffee, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
-import { openDialIn, pickDialIn, pickMethod, type Spot } from './dialin';
+import { openAmounts, pickMethod, type Spot } from './amounts';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { GearIcon, openTools, WayIcon } from './gear';
@@ -101,12 +101,12 @@ const p = () => params()!;
 
 const espresso = () => brewer()?.brewing === 'espresso';
 
-/** A number on the card. Tapping it opens the dial-in there. */
+/** A number on the card. Tapping it opens the next cup's numbers there. */
 function Amount(props: { label: string; value: string; unit?: string; at: Spot }) {
   return (
     <div class="tile">
       <span class="tile-top">{props.label}</span>
-      <button type="button" class={['number', { word: !/^[\d.¼½¾]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openDialIn(props.at)}>
+      <button type="button" class={['number', { word: !/^[\d.¼½¾]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openAmounts(props.at)}>
         {props.value}
         <Show when={props.unit}>
           {' '}
@@ -160,32 +160,53 @@ const title = () => {
   return [all.slice(0, all.length - way.length), way];
 };
 
-/** Whose numbers these are, and what the last review changed in them. Tapping it offers others. */
-function DialIn() {
-  const name = () => {
-    const s = source();
-    return typeof s === 'object' ? s.coffee : { defaults: 'Method defaults', last: 'Last cup', kept: 'Saved dial-in', custom: 'Custom' }[s];
-  };
+/** What the last review changed. */
+function Because() {
   const change = createMemo(() => {
     const s = start();
-    if (source() !== 'last' || !s?.cup || s.moved) return '';
+    if (dial() || !s?.cup || s.moved) return '';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
     return wanted ? changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine, settings().temp, settings().spoon) : '';
   });
   return (
-    <>
-      <button type="button" class="tool method dialin" aria-label={`Dial-in ${name()}. Change`} onClick={pickDialIn}>
-        <Icon name="gear" size={24} />
-        <span class="method-name">
-          <strong>Dial-in</strong> <small>{name()}</small>
-        </span>
-      </button>
-      <Show when={change()}>
-        <p class="because">{change()}</p>
-      </Show>
-    </>
+    <Show when={change()}>
+      <p class="because">{change()}</p>
+    </Show>
   );
 }
+
+/** The method was edited since this coffee's last cup. It goes along with that, unless it's told to keep what it had. */
+const Edited = () => (
+  <Show when={edited()}>
+    {(was) => {
+      const lines = () => {
+        const { pours, ...numbers } = was();
+        const now = own()!;
+        const to = Object.fromEntries(Object.keys(numbers).map((k) => [k, now[k as keyof typeof numbers]]));
+        return [
+          changeText({ ...now, ...numbers }, to, fineOf(grinder()), settings().temp, settings().spoon),
+          ...recipe()!.steps.flatMap((s, i) => (s.id && pours?.[s.id] ? [`${stepName(s, i)}, ${grams(pours[s.id]).replace(' g', '')} → ${grams(poured(recipe()!.steps, i) ?? 0)}`] : [])),
+        ].filter(Boolean);
+      };
+      return (
+        <div class="aged" role="group" aria-label="Method changed">
+          <p>Method changed</p>
+          <p>
+            <For each={lines()}>{(x) => <strong>{x}</strong>}</For>
+          </p>
+          <div>
+            <button type="button" class="pill" onClick={() => toast('Numbers changed', undoable(() => follow()))}>
+              Use it
+            </button>
+            <button type="button" class="pill" onClick={() => { const mine = plain(was()); toast('Numbers kept', undoable(() => follow(mine))); }}>
+              Keep mine
+            </button>
+          </div>
+        </div>
+      );
+    }}
+  </Show>
+);
 
 /** The beans have reached another stage of freshness: what that asks for, to be taken or left. */
 const Aged = () => (
@@ -197,7 +218,7 @@ const Aged = () => (
         </p>
         <p>
           <strong>{changeText(p(), a().change, fineOf(grinder()), settings().temp, settings().spoon)}</strong>
-          <small>{{ cups: 'From your past cups', 'dial-in': 'From your saved dial-in', rule: 'Rule of thumb' }[a().why]}</small>
+          <small>{{ cups: 'From your past cups', before: 'From before', rule: 'Rule of thumb' }[a().why]}</small>
         </p>
         <div>
           <button type="button" class="pill" onClick={() => { const { change } = a(); toast('Numbers changed', undoable(() => settle(change))); }}>
@@ -292,18 +313,21 @@ export function BrewPage() {
                 </Show>
               </span>
             </button>
-            <DialIn />
           </div>
+          <Because />
           <Amounts />
-          <Show when={problems().length} fallback={<Aged />}>
+          <Show when={problems().length} fallback={<Show when={edited()} fallback={<Aged />}><Edited /></Show>}>
             <div class="trouble" role="status">
               <For each={problems()}>{(x) => <p>{x.text}</p>}</For>
               <div>
                 <Show when={fixFor(problems())}>
                   {(fix) => (
-                    <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
-                      {coffee(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
-                    </button>
+                    // With one pour there's no question of where the change goes. With more, that's for them to say.
+                    <Show when={poursIn(steps()).length === 1} fallback={<button type="button" class="pill" onClick={() => openAmounts('water')}>Change the pours</button>}>
+                      <button type="button" class="pill" onClick={() => { const { dose, water } = fix(); tweak({ dose, pours: { [steps()[poursIn(steps())[0]].id!]: water } }); }}>
+                        {coffee(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
+                      </button>
+                    </Show>
                   )}
                 </Show>
                 <Show when={problems().some((x) => x.what === 'beans')}>

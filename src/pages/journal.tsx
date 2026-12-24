@@ -7,11 +7,12 @@ import {
   ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, heatsItself, isoDay, onDial, parseClock, plural, ratio, suggestion, timeOfDay,
 } from '../model';
 import { closeSheet, go, leaveAll, openSheet } from '../nav';
-import { aboutCoffee, brewedWith, deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
+import { aboutCoffee, brewedWith, corrected, deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
 import { CupNumbers, Choice, DoseInput, Field, NumberInput, now, Beans, PickField, Rate, TempInput, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
 import { editing } from '../draft';
 import { holdable, PickBar, RowEnd, SelectButton } from '../picking';
+import { Pours } from './amounts';
 import { openBag } from './beans';
 import { whichBeans } from './brew';
 import { whichBrewer } from './gear';
@@ -40,7 +41,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
     // Picking the one it already has changes nothing: its method and steps stay.
     if ((g?.id ?? null) === (draft.now().brewerId ?? null) && inverted === !!draft.now().inverted) return;
     const shot = g?.brewing === 'espresso';
-    edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: inverted || undefined, recipeId: '', steps: undefined, espresso: shot || undefined });
+    edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: inverted || undefined, recipeId: '', tweaks: {}, steps: undefined, espresso: shot || undefined });
   };
   const setBeans = (b: Bag | null) =>
     (b?.id ?? null) !== draft.now().bagId &&
@@ -99,16 +100,23 @@ export function openCup(id: string, justMade = false, then?: () => void) {
             </summary>
             <div class="grid">
               <Field label="Coffee">
-                {(fid) => <DoseInput id={fid} value={c().params.dose} onChange={(dose) => edit({ params: { ...draft.now().params, dose } })} />}
-              </Field>
-              <Field label={c().espresso ? 'Out' : 'Water'}>
-                {(fid) => <NumberInput id={fid} unit="g" value={c().params.water} onChange={(n) => n && edit({ params: { ...draft.now().params, water: n } })} />}
+                {(fid) => <DoseInput id={fid} value={c().params.dose} onChange={(dose) => edit(corrected(draft.now(), { dose }))} />}
               </Field>
               <Field label="Grind">
-                {(fid) => <NumberInput id={fid} digits={2} value={c().params.grind} placeholder={c().grindWord} onChange={(grind) => edit({ params: { ...draft.now().params, grind } })} />}
+                {(fid) => <NumberInput id={fid} digits={2} value={c().params.grind} placeholder={c().grindWord} onChange={(grind) => edit(corrected(draft.now(), { grind }))} />}
               </Field>
               <Show when={hadTemp || c().params.temp !== null || !heatsItself(itsBrewer()?.brewing)}>
-                <Field label="Temp">{(fid) => <TempInput id={fid} value={c().params.temp} onChange={(temp) => edit({ params: { ...draft.now().params, temp } })} />}</Field>
+                <Field label="Temp">{(fid) => <TempInput id={fid} value={c().params.temp} onChange={(temp) => edit(corrected(draft.now(), { temp }))} />}</Field>
+              </Show>
+              <Show
+                when={c().steps}
+                fallback={
+                  <Field label={c().espresso ? 'Out' : 'Water'}>
+                    {(fid) => <NumberInput id={fid} unit="g" value={c().params.water} onChange={(water) => water && edit(corrected(draft.now(), { water }))} />}
+                  </Field>
+                }
+              >
+                {(its) => <Pours steps={its()} espresso={c().espresso} onPour={(step, amount) => edit(corrected(draft.now(), { pour: { step, amount } }))} />}
               </Show>
               <PickField label="Brewer" whole value={brewedWith(c()) || 'Not set'} open={() => whichBrewer({ ways: true, on: () => c().brewerId ?? null, inverted: () => !!c().inverted, pick: setBrewer })} />
               <Field label="Time">

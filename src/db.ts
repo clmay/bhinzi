@@ -2,7 +2,7 @@
 import { createSignal, createStore, flush } from 'solid-js';
 import type { Bag, Cup, Gear, GearKind, Rec, Recipe, Settings } from './model';
 import { ageOn, fineOf } from './model';
-import { upgrade } from './upgrade';
+import { inTweaks, upgrade } from './upgrade';
 
 export interface Disk {
   load(): Promise<Rec[]>;
@@ -56,10 +56,11 @@ export async function startDb(open: () => Promise<Disk>) {
     disk = await open();
     const old = Date.now() - 30 * 86_400_000;
     for (const r of await disk.load()) raw.set(r.id, r);
-    for (const r of upgrade([...raw.values()]) as Rec[]) {
-      raw.set(r.id, r);
-      disk.put(r);
-    }
+    for (const bring of [upgrade, inTweaks])
+      for (const r of bring([...raw.values()]) as Rec[]) {
+        raw.set(r.id, r);
+        disk.put(r);
+      }
     for (const r of [...raw.values()]) if (r.deletedAt !== null && r.deletedAt < old) drop(r.id);
     mirror((s) => {
       s.recs = Object.fromEntries([...raw].map(([id, r]) => [id, plain(r)]));

@@ -73,13 +73,9 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   'a cup': on('Journal', open(/out of 5/)),
   'a recipe': on('Settings', open(/AeroPress Original.*2:30/)),
   'some gear': on('Settings', open(/Baratza Encore/)),
-  'dial in': async (page) => {
+  'next cup': async (page) => {
     await withSample(page);
     await open(/^Water, /)(page);
-  },
-  'which dial-in': async (page) => {
-    await withSample(page);
-    await open(/^Dial-in /)(page);
   },
   'which method': async (page) => {
     await withSample(page);

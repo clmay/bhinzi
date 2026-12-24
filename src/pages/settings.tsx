@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js';
-import { stepFacts } from './dialin';
+import { methodFacts } from './amounts';
 import { restoreBackup, exportText } from '../backup';
 import { eraseAll, eraseSample, find, hasSample, patchSettings, purge, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
@@ -147,7 +147,7 @@ export function SettingsPage() {
                 <span class="row-text">
                   <strong>{titleOf(r)}</strong>
                   <small>
-                    {stepFacts(r).filter(Boolean).join(' · ')}
+                    {methodFacts(r).filter(Boolean).join(' · ')}
                   </small>
                 </span>
                 <RowEnd list="recipe" />

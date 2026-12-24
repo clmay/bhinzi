@@ -1,14 +1,14 @@
 // Backup files, and the way in for data from prototype 1.
 import { adoptGrinds, current, keepsakes, put, undoable } from './db';
-import { brewingOf, upgrade } from './upgrade';
+import { brewingOf, inTweaks, upgrade } from './upgrade';
 import { type Hue, HUES, isHue } from './colour';
-import { ageOn, BREWS, coffeeKey, isoDay, type Axis, type Base, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step } from './model';
+import { ageOn, BREWS, coffeeKey, isoDay, type Axis, type Base, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step, type Tweaks } from './model';
 
 /**
  * Raise this when a backup gains something that an older app would drop or change without a word: a field, or a new
  * choice for one. Older apps then say to update first. Every number up to this one must go on being read.
  */
-const FORMAT = 5;
+const FORMAT = 6;
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
@@ -33,7 +33,22 @@ const params = (v: Raw = {}): Params => ({
   nudge: Number.isInteger(v?.nudge) ? Math.max(-9, Math.min(9, v.nudge)) : 0,
 });
 
-const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500), ...(typeof s?.elsewhere === 'boolean' && { elsewhere: s.elsewhere }) });
+const step = (s: Raw): Step => ({ ...(okId(s?.id) ? { id: s.id } : {}), name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500), ...(typeof s?.elsewhere === 'boolean' && { elsewhere: s.elsewhere }) });
+
+const tweaks = (v: Raw): Tweaks => {
+  const { dose, temp, grind } = v;
+  const pours = v.pours && typeof v.pours === 'object' ? Object.entries(v.pours).filter(([id, n]) => okId(id) && num(n)) : [];
+  return {
+    ...(num(dose) ? { dose } : {}),
+    ...(num(temp) === null ? {} : { temp }),
+    ...(num(grind) === null ? {} : { grind }),
+    ...(v.nudge && params(v).nudge ? { nudge: params(v).nudge } : {}),
+    ...(pours.length ? { pours: Object.fromEntries(pours) as Tweaks['pours'] } : {}),
+  };
+};
+const isObject = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v);
+/** What a cup was brewed with, from before it was kept as tweaks. `inTweaks` takes it from there, so it mustn't be lost here. */
+const whole = (s: Raw) => ({ params: params(s?.params), ...(Array.isArray(s?.steps) && s.steps.length ? { steps: s.steps.map(step) } : {}) });
 
 /** Rebuild a record field by field, so a damaged or hostile file can only ever yield whole records. */
 export function clean(r: Raw): Rec | null {
@@ -76,14 +91,13 @@ export function clean(r: Raw): Rec | null {
         grindWord: str(r.grindWord, 80),
         steps,
         seeds: (Array.isArray(r.seeds) ? r.seeds : []).map(
-          (s: Raw): Seed => ({
+          (s: Raw) => ({
             coffee: str(s?.coffee, 400),
             phase: ['Resting', 'Peak', 'Fading', 'Stale'].includes(s?.phase) ? s.phase : null,
             at: num(s?.at) ?? 0,
-            params: params(s?.params),
-            ...(Array.isArray(s?.steps) && s.steps.length ? { steps: s.steps.map(step) } : {}),
+            ...(isObject(s?.tweaks) ? { tweaks: tweaks(s.tweaks) } : whole(s)),
           }),
-        ),
+        ) as Seed[],
       };
     }
     case 'cup':
@@ -100,8 +114,9 @@ export function clean(r: Raw): Rec | null {
         ...(r.inverted === true ? { inverted: true } : {}),
         at: num(r.at) ?? base.createdAt,
         day: num(r.day),
-        params: params(r.params),
-        ...(Array.isArray(r.steps) && r.steps.length ? { steps: r.steps.map(step) } : {}),
+        ...whole(r),
+        // Without them, `inTweaks` works them out.
+        ...(isObject(r.tweaks) ? { tweaks: tweaks(r.tweaks) } : ({} as { tweaks: Tweaks })),
         grindWord: str(r.grindWord, 80),
         grinderId: okId(r.grinderId) ? r.grinderId : null,
         fine: typeof r.fine === 'number' && Number.isFinite(r.fine) && r.fine ? r.fine : -1,
@@ -176,7 +191,8 @@ export function readBackup(text: string): Rec[] {
   const rows = file.bhinzi >= 3 ? file.records : fromPrototype1(file.records);
   // Upgraded rows come later and win over the ones they replace.
   const latest = new Map([...rows, ...upgrade(rows)].filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));
-  return [...latest.values()].map(clean).filter((r: Rec | null) => r !== null);
+  const whole = [...latest.values()].map(clean).filter((r: Rec | null) => r !== null);
+  return [...new Map([...whole, ...inTweaks(whole)].map((r) => [r.id, r])).values()];
 }
 
 const KINDS: [Rec['type'], string, string][] = [['bag', 'bag', 'bags'], ['recipe', 'method', 'methods'], ['cup', 'cup', 'cups'], ['gear', 'piece of gear', 'pieces of gear']];
@@ -241,7 +257,7 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
     nudge: 0,
   });
 
-  const recipeOf = (m: Raw, v: Raw, its: Step[], seeds: Seed[]) => ({
+  const recipeOf = (m: Raw, v: Raw, its: Step[], seeds: Raw[]) => ({
     ...base(m),
     type: 'recipe',
     name: m.name,
@@ -280,7 +296,7 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
     };
   });
   const recipes = live('method').flatMap((m) => {
-    const seeds: Seed[] = [];
+    const seeds: Raw[] = [];
     const own: Raw[] = [];
     const usual = steps(m.steps, m.values?.steps);
     const coffees = new Set(live('dialin').filter((d) => d.methodId === m.id).map((d) => d.coffeeId));
@@ -292,7 +308,7 @@ export function fromPrototype1(rows: Raw[]): Raw[] {
       // Other pours or times than the method's make it a recipe of its own.
       const its = steps(m.steps, d.values?.steps);
       const differs = JSON.stringify(scaleSteps(usual, values.water)) !== JSON.stringify(its);
-      const into: Seed[] = differs ? [] : seeds;
+      const into: Raw[] = differs ? [] : seeds;
       if (differs) own.push({ ...recipeOf(m, d.values, its, into), ...base(d), name: `${m.name}, ${name}` });
       for (const [phase, day] of PHASE_DAY) {
         const stage = (d.stages ?? []).find((s: Raw) => day >= s.fromDay && (s.toDay == null || day <= s.toDay));

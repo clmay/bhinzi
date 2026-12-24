@@ -10,7 +10,7 @@ import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../preset
 import { FILTERS, STEPS, suggest } from '../suggest';
 import { Choice, Combo, DoseInput, Field, IconButton, NumberInput, Pick, PickField, SearchField, TempInput, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
-import { stepFacts } from './dialin';
+import { methodFacts } from './amounts';
 import { openGearSearch, WayIcon, whichBrewer } from './gear';
 import { Ways } from './welcome';
 
@@ -82,7 +82,7 @@ function openTechniques(g: Gear, then: (id: string) => void) {
         <For each={ways}>
           {(t) => {
             const r = recipeFor(g, t, null);
-            return <Pick name={t.how} facts={[t.blurb, ...stepFacts(r)]} end="plus" pick={() => pick(t)} />;
+            return <Pick name={t.how} facts={[t.blurb, ...methodFacts(r)]} end="plus" pick={() => pick(t)} />;
           }}
         </For>
         <button type="button" class="btn" onClick={() => pick(ways[0], true)}>
@@ -134,7 +134,7 @@ function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn: (all: 
           )}
         </For>
       </ol>
-      <button type="button" class="btn" onClick={() => props.change((all) => [...all, { name: '', to: null, secs: null, note: '' }])}>
+      <button type="button" class="btn" onClick={() => props.change((all) => [...all, { id: fresh().id, name: '', to: null, secs: null, note: '' }])}>
         <Icon name="plus" size={20} /> Add a step
       </button>
     </>
@@ -193,14 +193,6 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
         </Show>
         <SearchField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} search={(typed) => suggest(typed, itsBrewer()?.filters.length ? itsBrewer()!.filters : FILTERS, recipes().map((x) => x.filter).filter(Boolean))} />
 
-        <div class="section-head">
-          <h2>Steps</h2>
-          <span>
-            {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(' · ')}
-          </span>
-        </div>
-        <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => edit({ steps: fn(draft.now().steps) })} />
-        <h2>Defaults</h2>
         <div class="grid">
           <Field label="Coffee">{(f) => <DoseInput id={f} value={r().dose} onChange={(dose) => edit({ dose })} />}</Field>
           <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => edit({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
@@ -208,6 +200,14 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
             <Field label="Temp">{(f) => <TempInput id={f} value={r().temp} onChange={(temp) => edit({ temp })} />}</Field>
           </Show>
         </div>
+
+        <div class="section-head">
+          <h2>Steps</h2>
+          <span>
+            {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(' · ')}
+          </span>
+        </div>
+        <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => edit({ steps: fn(draft.now().steps) })} />
         <Show when={!added}>
           <div class="actions">
             <button type="button" class="btn" onClick={() => leave(() => editRecipe(newRecipe({ ...current<Recipe>(id)!, seeds: [] }), () => {}))}>

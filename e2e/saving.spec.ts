@@ -64,7 +64,7 @@ const EDITORS: Record<string, { open: (page: Page) => Promise<void>; change: (pa
     },
     change: type('Name', 'Renamed'),
   },
-  'a dial-in': {
+  'the next cup': {
     open: async (page) => {
       await page.getByRole('button', { name: /^Water, / }).click();
     },

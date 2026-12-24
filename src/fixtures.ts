@@ -1,6 +1,6 @@
 // Records for tests.
 import { fresh } from './db';
-import { ageOn, type Bag, baseParams, isInverted, type Cup, type Gear, type Recipe } from './model';
+import { ageOn, type Bag, baseParams, isInverted, type Cup, type Gear, type Recipe, tweaksFrom } from './model';
 import { recipeFor } from './presets';
 
 export const gear = (x: Partial<Gear> = {}): Gear => ({
@@ -22,7 +22,8 @@ export const bag = (x: Partial<Bag> = {}): Bag => ({
   ...fresh(), type: 'bag', name: 'Aviv', roaster: 'Equiano', origin: '', roasted: '2026-12-01', size: 340, gone: 0, roast: null, process: '', notes: [], link: '', hue: 'sunrise', finishedAt: null, ...x,
 });
 export const noon = (d: string) => new Date(`${d}T12:00:00`).getTime();
+/** Its tweaks are however its numbers differ from the recipe's. */
 export const cup = (b: Bag | null, r: Recipe, at: number, x: Partial<Cup> = {}): Cup => ({
   ...fresh(), type: 'cup', bagId: b?.id ?? null, coffee: b?.name ?? '', roaster: b?.roaster ?? '', hue: 'sunrise', recipeId: r.id, brewerId: r.brewerId, method: 'AeroPress', inverted: isInverted(r) || undefined, at,
-  day: b ? ageOn(b.roasted, at) : null, params: baseParams(r), grindWord: '', grinderId: null, fine: -1, secs: 150, tossed: false, rating: 0, taste: null, body: null, adjust: true, note: '', ...x,
+  day: b ? ageOn(b.roasted, at) : null, params: baseParams(r), tweaks: tweaksFrom({ ...baseParams(r), ...x.params }, x.steps, r, baseParams(r)), grindWord: '', grinderId: null, fine: -1, secs: 150, tossed: false, rating: 0, taste: null, body: null, adjust: true, note: '', ...x,
 });

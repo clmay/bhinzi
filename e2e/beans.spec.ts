@@ -215,7 +215,7 @@ test('coffee is measured in tablespoons everywhere once that’s chosen, and pri
   await expect(page.getByLabel('Grams in a tablespoon')).toHaveValue('5');
   await tab(page, 'Brew');
   await page.getByRole('button', { name: /^Coffee, .* tbsp. Change/ }).click();
-  const dose = sheet(page, 'Dial in').getByLabel('Coffee');
+  const dose = sheet(page, 'Next cup').getByLabel('Coffee', { exact: true });
   await dose.fill('3 1/2');
   await dose.press('Enter');
   await expect(dose).toHaveValue('3½');

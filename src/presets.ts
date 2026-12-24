@@ -4,7 +4,7 @@
 // is what ends it, or sets its pace: letting it settle after a flip is one of those,
 // and so is a drain, which counts towards how long the brew takes.
 // One that's over when it's done, like a stir, waits for a tap. If what's on the scale has to change, the step says so.
-import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
+import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf, withIds } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
@@ -213,7 +213,7 @@ export function recipeFor(g: Gear, t: Technique, grinderId: string | null): NewR
     grind: null,
     grinderId,
     grindWord: t.grindWord,
-    steps: scaleSteps(t.steps, water),
+    steps: withIds(scaleSteps(t.steps, water)),
     seeds: [],
   };
 }

@@ -1,5 +1,5 @@
 // Tags weren't always lower case, and a roast was one of three words. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import { type Brewing, isInverted, scaleSteps, tagged } from './model';
+import { type Bag, type Brewing, type Cup, type Gear, isInverted, numbersOf, type Params, type Rec, type Recipe, scaleSteps, type Settings, samePours, startFor, type Step, tagged, type Tweaks, tweaksFrom, withIds } from './model';
 
 type Raw = Record<string, any>;
 
@@ -201,4 +201,75 @@ export function upgrade(rows: Raw[]): Raw[] {
     if (now !== r) own.set(id, now);
   }
   return [...made.values(), ...own.values()];
+}
+
+/**
+ * A coffee's numbers used to be kept whole, apart from the method's. Now only what differs from the method is kept, so each
+ * step has an id, and cups, numbers from prototype 1, and changes not brewed yet say how they differ from the method as it is
+ * now. What a cup was brewed with stays as it is. Takes whole records, and returns the ones that changed.
+ */
+export function inTweaks(records: Rec[]): Rec[] {
+  const all = new Map<string, Rec>(records.map((r) => [r.id, r]));
+  const out = new Map<string, Rec>();
+  const keep = (r: Rec) => void (all.set(r.id, r), out.set(r.id, r));
+  const get = <T extends Rec>(type: T['type'], id: string | null | undefined) => {
+    const r = id ? all.get(id) : undefined;
+    return r?.type === type ? (r as T) : undefined;
+  };
+  /** A cup's steps go by the ids of the method's, where they're the same ones. */
+  const known = (steps: Step[], r: Recipe | null | undefined): Step[] => {
+    const ids = new Map((r && samePours(steps, r.steps))?.map(([i, n]) => [i, r!.steps[n].id]));
+    return steps.map((s, i) => ({ ...s, id: s.id ?? ids.get(i) ?? `was${i}` }));
+  };
+  const own = (r: Recipe, grinderId: string | null) => numbersOf(r, get<Gear>('gear', grinderId) ?? null, get<Gear>('gear', r.brewerId)?.brewing).params;
+  const recipes = () => [...all.values()].filter((r) => r.type === 'recipe' && r.deletedAt === null) as Recipe[];
+
+  for (const r of records) {
+    if (r.type !== 'recipe') continue;
+    const steps = withIds(r.steps);
+    const was = r.seeds as (Recipe['seeds'][number] & { params?: Params; steps?: Recipe['steps'] })[];
+    if (steps === r.steps && !was.some((s) => s.params)) continue;
+    const now = { ...r, steps };
+    keep({ ...now, seeds: was.map(({ params, steps: its, ...s }) => (params ? { ...s, tweaks: tweaksFrom(params, its, now, own(now, now.grinderId)) } : s)) });
+  }
+
+  for (const c of records) {
+    if (c.type !== 'cup' || (c.tweaks as Tweaks | undefined)) continue;
+    // Its numbers counted for every method of the brewer. If its own is gone, they're the one's that took its place.
+    const mine = get<Recipe>('recipe', c.recipeId);
+    const r = mine?.deletedAt === null ? mine : (recipes().find((x) => !!c.brewerId && x.brewerId === c.brewerId && isInverted(x) === !!c.inverted) ?? mine);
+    keep({
+      ...c,
+      ...(r ? { recipeId: r.id } : {}),
+      ...(c.steps ? { steps: known(c.steps, r) } : {}),
+      tweaks: r ? tweaksFrom(c.params, c.steps, r, own(r, c.grinderId)) : {},
+    });
+  }
+
+  const s = get<Settings>('settings', 'settings');
+  if (!s) return [...out.values()];
+  type Old = { params?: Partial<Params>; defaults?: boolean; grinderId: string | null; stage?: Settings['dials'][string]['stage'] };
+  const old = Object.entries((s.dials ?? {}) as unknown as Record<string, Old>);
+  const dials: Settings['dials'] = {};
+  for (const [key, d] of old) {
+    if (!d.params) {
+      dials[key] = s.dials[key];
+      continue;
+    }
+    // They belonged to a brewer, or to a recipe before that.
+    const [bagId, id] = key.split('|');
+    const using = get<Recipe>('recipe', s.recipeId);
+    const r = get<Recipe>('recipe', id) ?? (using?.brewerId === id ? using : recipes().find((x) => x.brewerId === id));
+    if (!r) continue;
+    const mill = get<Gear>('gear', d.grinderId) ?? null;
+    const cups = d.defaults ? [] : ([...all.values()].filter((x) => x.type === 'cup' && x.deletedAt === null) as Cup[]);
+    const from = startFor(get<Bag>('bag', bagId) ?? null, d.defaults ? { ...r, seeds: [] } : r, cups, Date.now(), mill, get<Gear>('gear', r.brewerId)?.brewing);
+    const params = { ...from.params, ...d.params };
+    dials[`${bagId}|${r.id}`] = { tweaks: tweaksFrom(params, scaleSteps(from.steps, params.water), r, own(r, d.grinderId)), grinderId: d.grinderId, ...(d.stage ? { stage: d.stage } : {}) };
+  }
+  const live = s.live && !(s.live.tweaks as Tweaks | undefined) ? s.live : null;
+  const its = live && get<Recipe>('recipe', live.recipeId);
+  if (live || old.some(([, d]) => d.params))
+    keep({ ...s, dials, live: live ? { ...live, steps: known(live.steps, its), tweaks: its ? tweaksFrom(live.params, live.steps, its, own(its, s.grinderId)) : {} } : s.live });
+  return [...out.values()];
 }

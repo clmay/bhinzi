@@ -65,17 +65,16 @@ test('cups follow their beans and brewer, and keep the names once those are gone
   expect(cups()[0]).toMatchObject(expected);
 });
 
-test('no cup points at a deleted recipe, and its numbers still help the next recipe for that brewer', () => {
+test('no cup points at a deleted recipe, and undoing that gives it back what was changed for it', () => {
   const g = gearOf();
   const r = recipe({ brewerId: g.id });
   const c = cup(null, r, 5, { params: { dose: 16, water: 210, temp: 88, grind: null, nudge: 1 } });
   [g, r, c].forEach((x) => put(x));
   const undo = undoable(() => remove(r.id));
   expect(cups()[0].recipeId).toBe('');
-  const next = recipe({ brewerId: g.id });
-  expect(startFor(null, next, cups(), 10).params).toMatchObject({ dose: 16, water: 210 });
   undo();
   expect(cups()[0].recipeId).toBe(r.id);
+  expect(startFor(null, r, cups(), 10).params).toMatchObject({ dose: 16, temp: 88 });
   remove(r.id);
   purge(trash().map((r) => r.id));
   expect(current<Cup>(c.id)?.recipeId).toBe('');

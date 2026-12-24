@@ -3,8 +3,8 @@ import { clean, exportText, fromPrototype1, readBackup, restoreBackup, tally } f
 import { HUES } from './colour';
 import { cups, current, eraseAll, patch, put, remove } from './db';
 import { bag, cup, noon, recipe } from './fixtures';
-import { upgrade } from './upgrade';
-import { type Bag, BREWS, type Cup, type Recipe, freshen, startFor } from './model';
+import { inTweaks, upgrade } from './upgrade';
+import { type Bag, BREWS, type Cup, type Rec, type Recipe, freshen, startFor } from './model';
 
 beforeEach(eraseAll);
 
@@ -35,6 +35,12 @@ test('damaged files are refused or repaired, never stored as they are', () => {
   expect(clean({ id: 'x', type: 'cup', params: null, rating: 99, taste: 7 })).toMatchObject({ rating: 5, taste: null, params: { dose: 15 } });
 });
 
+/** As a file with these in it is read. */
+const inTweaked = (rows: object[]) => {
+  const all = rows.map((r) => clean(r)!);
+  return [...new Map([...all, ...inTweaks(all)].map((r) => [r.id, r])).values()];
+};
+
 test('prototype 1 data becomes bags, recipes, and cups', () => {
   const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
   const rows = [
@@ -54,7 +60,7 @@ test('prototype 1 data becomes bags, recipes, and cups', () => {
       stages: [{ name: 'Fading', fromDay: 22, toDay: 35, overrides: { dose: 18 } }],
     },
   ];
-  const all = fromPrototype1(rows).map(clean);
+  const all = inTweaked(fromPrototype1(rows));
   const b = all.find((x) => x?.type === 'bag') as Bag;
   const r = all.find((x) => x?.type === 'recipe') as Recipe;
   expect(b).toMatchObject({ name: 'Tanzania Aviv Estate', roaster: 'Equiano Coffee', notes: ['peach'], roasted: '2026-12-03' });
@@ -65,13 +71,13 @@ test('prototype 1 data becomes bags, recipes, and cups', () => {
   expect(startFor(b, r, [], noon('2026-12-10')).params.dose).toBe(17);
   expect(startFor(b, r, [], noon('2026-12-28')).params.dose).toBe(18);
   // Once it's being brewed, the next stage is offered instead.
-  expect(freshen({ bag: b, recipe: r, cups: [], params: { dose: 17, water: 280, temp: 90, grind: 12, nudge: 0 }, from: 'Peak', to: 'Fading', grinder: null })).toEqual({ change: { dose: 18 }, why: 'dial-in' });
+  expect(freshen({ bag: b, recipe: r, cups: [], params: { dose: 17, water: 280, temp: 90, grind: 12, nudge: 0 }, from: 'Peak', to: 'Fading', grinder: null })).toEqual({ change: { dose: 18 }, why: 'before' });
   // A coffee without a bag comes along as a finished one, and different pours become a recipe of their own.
-  const more = fromPrototype1([
+  const more = inTweaked(fromPrototype1([
     ...rows,
     { ...t, id: 'c2', table: 'coffee', roasterId: 'ro', origin: 'Oaxaca', tagIds: [] },
     { ...t, id: 'd2', table: 'dialin', methodId: 'me', coffeeId: 'c2', version: 1, values: { dose: 24, temp: 93, grind: 12, steps: [{ water: 50, duration: 30 }, { water: 170, duration: 90 }, { water: null, duration: 30 }, { water: 355, duration: null }] } },
-  ]).map(clean);
+  ]));
   expect(more.find((x) => x?.id === 'c2')).toMatchObject({ name: 'Oaxaca', finishedAt: 6 });
   const own = more.find((x) => x?.id === 'd2') as Recipe;
   expect(own.name).toBe('AeroPress inverted, Oaxaca');
@@ -124,7 +130,7 @@ test('cups that named a recipe name its brewer instead', () => {
 });
 
 test('older cups and dial-ins get their own copy of the pours, once', () => {
-  const r = { ...recipe(), seeds: [{ coffee: '|x', phase: null, at: 1, params: { dose: 17, water: 280, temp: 90, grind: 9, nudge: 0 } }] };
+  const r: Recipe = { ...recipe(), seeds: [{ coffee: '|x', phase: null, at: 1, params: { dose: 17, water: 280, temp: 90, grind: 9, nudge: 0 } }] as unknown as Recipe['seeds'] };
   const c = cup(bag(), r, 1);
   const now = upgrade([r, c]);
   expect(now.find((x) => x.id === c.id)?.steps).toEqual(r.steps);
@@ -186,7 +192,7 @@ test('a backup from a newer app is refused, and an older one is not', () => {
 // If this fails, backups have changed. Would an older app lose or alter something? Then raise FORMAT in backup.ts,
 // and either way make sure older backups are still read. Then update this with: npx vitest run -u
 test('what is in a backup, at this format', () => {
-  const steps = [{ name: 'Pour', to: 50, secs: 10, note: '', elsewhere: true }];
+  const steps = [{ id: 'a', name: 'Pour', to: 50, secs: 10, note: '', elsewhere: true }];
   const params = { dose: 15 };
   const base = { id: 'x', createdAt: 1, updatedAt: 1, deletedAt: null, sample: true, inverted: true };
   const fields = (r: object) => Object.keys(clean({ ...base, ...r })!).sort().join(' ');
@@ -194,11 +200,12 @@ test('what is in a backup, at this format', () => {
     format: JSON.parse(exportText().text).bhinzi,
     bag: fields({ type: 'bag', fixes: [] }),
     recipe: fields({ type: 'recipe', steps }),
-    cup: fields({ type: 'cup', steps, espresso: true }),
+    cup: fields({ type: 'cup', steps, espresso: true, tweaks: {} }),
     gear: fields({ type: 'gear', kind: 'brewer' }),
     settings: fields({ type: 'settings', id: 'settings' }),
     step: Object.keys((clean({ ...base, type: 'recipe', steps }) as Recipe).steps[0]).sort().join(' '),
-    seed: Object.keys((clean({ ...base, type: 'recipe', steps, seeds: [{ params, steps }] }) as Recipe).seeds[0]).sort().join(' '),
+    seed: Object.keys((clean({ ...base, type: 'recipe', steps, seeds: [{ tweaks: { dose: 15 } }] }) as Recipe).seeds[0]).sort().join(' '),
+    tweaks: Object.keys((clean({ ...base, type: 'cup', tweaks: { dose: 1, temp: 1, grind: 1, nudge: 1, pours: { a: 1 } } }) as Cup).tweaks).sort().join(' '),
     params: Object.keys((clean({ ...base, type: 'cup', params }) as Cup).params).sort().join(' '),
     colours: HUES.join(' '),
     brewing: BREWS.join(' '),
@@ -207,14 +214,15 @@ test('what is in a backup, at this format', () => {
       "bag": "createdAt deletedAt finishedAt fixes gone hue id link name notes origin price process roast roasted roaster sample size type updatedAt",
       "brewing": "pourover drip espresso aeropress french release moka other",
       "colours": "sunrise lake clay savanna indigo caramel dusk latte cobalt mist paper charcoal cherry rose plum leaf",
-      "cup": "adjust at bagId body brewerId coffee createdAt day deletedAt espresso fine grindWord grinderId hue id inverted method note params rating recipeId roaster sample secs steps taste tossed type updatedAt",
-      "format": 5,
+      "cup": "adjust at bagId body brewerId coffee createdAt day deletedAt espresso fine grindWord grinderId hue id inverted method note params rating recipeId roaster sample secs steps taste tossed tweaks type updatedAt",
+      "format": 6,
       "gear": "brewing createdAt deletedAt filters finer holds id inverted kind max min name sample start step type updatedAt",
       "params": "dose grind nudge temp water",
       "recipe": "brewerId createdAt deletedAt dose filter grind grindWord grinderId id inverted name sample seeds steps temp type updatedAt",
-      "seed": "at coffee params phase steps",
+      "seed": "at coffee phase tweaks",
       "settings": "bagId bagUnit createdAt deletedAt dials facts grinderId id kettleId live lowBy lowCups lowWeight recipeId sample sampled sound spoon temp type updatedAt welcomed",
-      "step": "elsewhere name note secs to",
+      "step": "elsewhere id name note secs to",
+      "tweaks": "dose grind nudge pours temp",
     }
   `);
 });
@@ -280,4 +288,29 @@ test('nonsense where words should be doesn’t stop the rest of a file', () => {
   const kept = readBackup(JSON.stringify({ bhinzi: 3, records }));
   expect(kept.map((r) => r.id)).toEqual(expect.arrayContaining(['a', 'b', 'c']));
   expect(kept.find((r) => r.id === 'b')).toMatchObject({ name: 'Fine', roast: 5 });
+});
+
+test('numbers kept whole become what differs from the method, once, and what was brewed stays', () => {
+  const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
+  const step = (name: string, to: number | null) => ({ name, to, secs: null, note: '' });
+  const r = { ...t, id: 'r', type: 'recipe', name: 'Mine', brewerId: 'g', dose: 17, temp: 93, grind: null, steps: [step('Bloom', 40), step('Pour', 200), step('Swap', null), step('Top off', 280)], seeds: [] };
+  const params = { dose: 15, water: 240, temp: 93, grind: null, nudge: 0 };
+  // From before there was a step without water in between.
+  const c = { ...t, id: 'c', type: 'cup', recipeId: 'r', brewerId: 'g', method: 'Mine', at: 7, bagId: 'b', coffee: 'Aviv', params, steps: [step('Bloom', 40), step('Pour', 180), step('Top off', 240)] };
+  // Its method is gone, so it counts for the one that took its place.
+  const lost = { ...c, id: 'd', recipeId: '', steps: [step('All of it', 240)] };
+  const g = { ...t, id: 'g', type: 'gear', kind: 'brewer', name: 'AeroPress', brewing: 'aeropress' };
+  const all = readBackup(JSON.stringify({ bhinzi: 5, records: [g, r, c, lost] }));
+  const get = <T,>(id: string) => all.find((x) => x.id === id) as T;
+  expect(get<Cup>('c')).toMatchObject({ params, tweaks: { dose: 15, pours: { 1: 140, 3: 60 } }, steps: [{ id: '0', to: 40 }, { id: '1', to: 180 }, { id: '3', to: 240 }] });
+  expect(get<Cup>('d')).toMatchObject({ recipeId: 'r', tweaks: { dose: 15 }, steps: [{ to: 240 }] });
+  expect(startFor(null, get<Recipe>('r'), [{ ...get<Cup>('c'), bagId: null, coffee: '' }], 9).params).toMatchObject({ dose: 15, water: 240 });
+  expect(inTweaks(all)).toEqual([]);
+
+  // Changes that weren't brewed yet come along too, from the brewer they were kept by.
+  const dials = { '|g': { params: { water: 300 }, grinderId: null } };
+  const settings = { ...t, id: 'settings', type: 'settings', recipeId: 'r', grinderId: null, dials, live: null };
+  const kept = inTweaks([...all.filter((x) => x.type !== 'cup'), settings as unknown as Rec]);
+  expect(kept).toMatchObject([{ dials: { '|r': { grinderId: null, tweaks: { pours: expect.any(Object) } } } }]);
+  expect(inTweaks([...all, ...kept])).toEqual([]);
 });

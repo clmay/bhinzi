@@ -63,6 +63,8 @@ export interface Bag extends Base {
 }
 
 export interface Step {
+  /** What a coffee's own pours hold on to, so a method's steps can be renamed or moved about. */
+  id?: string;
   name: string;
   /** What the scale should read when this step is done. null = no water in this step. */
   to: number | null;
@@ -73,7 +75,7 @@ export interface Step {
   elsewhere?: boolean;
 }
 
-/** The numbers that are dialled in for each coffee. */
+/** The numbers of one cup. */
 export interface Params {
   dose: number;
   water: number;
@@ -83,15 +85,27 @@ export interface Params {
   nudge: number;
 }
 
-/** Numbers known to work for a coffee before any cup was logged here (from prototype 1's dial-ins). */
+/**
+ * What's different about a method for one coffee, and nothing else: whatever isn't here follows the method, even when the
+ * method is edited later.
+ */
+export interface Tweaks {
+  dose?: number;
+  temp?: number;
+  /** A setting on the grinder it was brewed with. */
+  grind?: number;
+  nudge?: number;
+  /** Grams poured in a step, by the step's id. */
+  pours?: Record<string, number>;
+}
+
+/** What was changed for a coffee before any cup was logged here (from prototype 1). */
 export interface Seed {
   coffee: string;
   phase: Phase | null;
   at: number;
-  params: Params;
-  steps?: Step[];
+  tweaks: Tweaks;
 }
-
 
 export interface Recipe extends Base {
   type: 'recipe';
@@ -123,11 +137,13 @@ export interface Cup extends Base {
   inverted?: boolean;
   /** Never shown: the recipe it was brewed by. '' once that recipe is deleted. */
   recipeId: string;
+  /** How it differed from that recipe. The next cup starts from these. */
+  tweaks: Tweaks;
   at: number;
   /** Days since roast when brewed. */
   day: number | null;
   params: Params;
-  /** The pours and times it was brewed with. A record: the next cup's come from its recipe. */
+  /** The pours and times it was brewed with. A record: the next cup's come from its recipe and its tweaks. */
   steps?: Step[];
   grindWord: string;
   grinderId: string | null;
@@ -168,7 +184,7 @@ export interface Settings extends Base {
   lowCups: number;
   /** Grams; null until they've said how much. */
   lowWeight: number | null;
-  /** What has been changed for a coffee's next cup but not brewed yet, by bag and recipe. */
+  /** What has been changed for a coffee's next cup but not brewed yet, by bag and method. */
   dials: Record<string, Dial>;
   /** Setup is over, even if every recipe is deleted later. */
   welcomed?: boolean;
@@ -180,15 +196,14 @@ export interface Settings extends Base {
 }
 
 export interface Dial {
-  params: Partial<Params>;
-  /** Begin from the recipe's defaults, though there's a cup to begin from. */
-  defaults?: boolean;
-  /** The coffee these numbers were taken from, until one is changed by hand. */
-  from?: string;
+  /** All of them, those of the last cup too. */
+  tweaks: Tweaks;
   /** The grinder a changed grind was for. */
   grinderId: string | null;
   /** How fresh the beans were when these numbers were settled on, if that wasn't at the last cup. */
   stage?: Phase;
+  /** The method as of when (its `updatedAt`) it was last asked whether this coffee goes along with it. */
+  seen?: number;
 }
 
 export type Rec = Bag | Recipe | Cup | Gear | Settings;
@@ -420,8 +435,6 @@ export function saysWay(r: Pick<Recipe, 'name' | 'inverted'>): string {
 }
 export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${c.method}${c.inverted ? ', inverted' : ''}` : '');
 
-/** A coffee's numbers belong to the brewer, whichever method they were brewed by. Methods only differ in their steps. */
-const informs = (c: Cup, r: Recipe) => (c.brewerId || r.brewerId ? c.brewerId === r.brewerId : c.recipeId === r.id);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
@@ -467,6 +480,22 @@ export function repour(steps: Step[], i: number, amount: number | null): Step[] 
   });
 }
 
+/** Every step with an id of its own. One without gets its place, so the same steps always get the same ids. */
+export function withIds(steps: Step[]): Step[] {
+  if (steps.every((s) => s.id)) return steps;
+  const used = new Set(steps.map((s) => s.id));
+  return steps.map((s, i) => {
+    if (s.id) return s;
+    let n = i;
+    while (used.has(String(n))) n += steps.length;
+    used.add(String(n));
+    return { id: String(n), ...s };
+  });
+}
+
+/** The steps that pour something, by their place. */
+export const poursIn = (steps: Step[]) => steps.flatMap((_, i) => ((poured(steps, i) ?? 0) > 0 ? [i] : []));
+
 const half = (n: number) => Math.round(n * 2) / 2;
 
 /** A bigger or smaller cup of the same strength. */
@@ -478,7 +507,62 @@ export const resize = (p: Params, water: number): Params => ({
 
 export const ratio = (p: Params) => (p.dose > 0 ? `1:${Math.round((p.water / p.dose) * 10) / 10}` : '');
 
-// ---------- Dialling in ----------
+// ---------- One method, many coffees ----------
+
+/** The method's own numbers on this grinder: its setting if it has one there, or else where the grinder's chart says to begin. */
+export function numbersOf(recipe: Recipe, grinder: Gear | null = null, brewing: Brewing = 'other'): { params: Params; estimated: boolean } {
+  const used = recipe.grinderId === (grinder?.id ?? null) ? recipe.grind : null;
+  const first = used === null ? startOn(grinder, brewing, recipe.grindWord) : undefined;
+  return { params: { ...baseParams(recipe), grind: used ?? first?.at ?? null }, estimated: !!first?.estimated };
+}
+
+/** The method as it's brewed for one coffee. Only the pours that were changed differ; none is ever worked out from a total. */
+export function tweaked(recipe: Recipe, own: Params, t: Tweaks, grinder: Gear | null = null): { params: Params; steps: Step[] } {
+  let steps = recipe.steps.map((s) => ({ ...s }));
+  steps.forEach((s, i) => {
+    const amount = s.id !== undefined ? t.pours?.[s.id] : undefined;
+    if (amount && s.to !== null) steps = repour(steps, i, amount);
+  });
+  // "A touch finer" means a step on the dial once the method has a number there.
+  const grind = t.grind !== undefined ? onDial(grinder, t.grind) : own.grind !== null && t.nudge ? onDial(grinder, own.grind - t.nudge * fineOf(grinder)) : own.grind;
+  return {
+    params: { dose: t.dose ?? own.dose, water: waterOf(steps), temp: t.temp ?? own.temp, grind, nudge: grind === null ? (t.nudge ?? 0) : 0 },
+    steps,
+  };
+}
+
+/** Only what really differs from the method. */
+export function pruned(t: Tweaks, recipe: Recipe, own: Params): Tweaks {
+  const pours = Object.entries(t.pours ?? {}).filter(([id, amount]) => {
+    const i = recipe.steps.findIndex((s) => s.id === id);
+    return i >= 0 && amount > 0 && recipe.steps[i].to !== null && poured(recipe.steps, i) !== amount;
+  });
+  return {
+    ...(t.dose !== undefined && t.dose !== own.dose ? { dose: t.dose } : {}),
+    ...(t.temp !== undefined && t.temp !== own.temp ? { temp: t.temp } : {}),
+    ...(t.grind !== undefined ? (t.grind !== own.grind ? { grind: t.grind } : {}) : t.nudge ? { nudge: t.nudge } : {}),
+    ...(pours.length ? { pours: Object.fromEntries(pours) } : {}),
+  };
+}
+
+/** How a cup with these numbers and pours differs from the method. `own`: the method's numbers on the grinder that was used. */
+export function tweaksFrom(p: Params, steps: Step[] | undefined, recipe: Recipe, own: Params): Tweaks {
+  const its = recipe.steps;
+  const pairs = steps && samePours(its, steps);
+  const [only, ...more] = poursIn(its);
+  // Other steps altogether: the method has been rewritten since, and there's no telling which pour was which.
+  const pours: [string | undefined, number | null][] = pairs ? pairs.map(([i, n]) => [its[i].id, poured(steps!, n)]) : only !== undefined && !more.length ? [[its[only].id, p.water]] : [];
+  return pruned(
+    {
+      dose: p.dose,
+      ...(p.temp === null ? {} : { temp: p.temp }),
+      ...(p.grind === null ? { nudge: p.nudge } : { grind: p.grind }),
+      pours: Object.fromEntries(pours.flatMap(([id, n]) => (id !== undefined && n !== null && n > 0 ? [[id, n]] : []))),
+    },
+    recipe,
+    own,
+  );
+}
 
 /** The change a review asks for, and nothing but the review. One grind step for flavour, about 6% more or less coffee for strength. */
 export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | 'espresso' | 'spoon'>): Partial<Params> | null {
@@ -501,62 +585,90 @@ export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | '
   return Object.keys(out).length ? out : null;
 }
 
-export const nextParams = (c: Cup): Params => ({ ...c.params, ...(c.adjust ? suggestion(c) : null) });
+/** This cup's tweaks, with what its review asked for. */
+export function nextTweaks(c: Cup): Tweaks {
+  const asked = c.adjust ? suggestion(c) : null;
+  if (!asked) return c.tweaks;
+  const { water, grind, nudge, dose } = asked;
+  const { grind: _, nudge: __, ...rest } = c.tweaks;
+  const shot = c.steps && poursIn(c.steps).at(-1);
+  const id = shot === undefined ? undefined : c.steps![shot].id;
+  return {
+    ...(grind == null && nudge === undefined ? c.tweaks : rest),
+    ...(grind == null ? {} : { grind }),
+    ...(nudge === undefined ? {} : { nudge }),
+    ...(dose === undefined ? {} : { dose }),
+    // Only a shot is made longer or shorter, and all of it comes out in one step.
+    ...(water !== undefined && id !== undefined ? { pours: { ...c.tweaks.pours, [id]: tidy(poured(c.steps!, shot!)! + water - c.params.water) } } : {}),
+  };
+}
 
 export interface Start {
+  tweaks: Tweaks;
   params: Params;
-  /** Which cup the numbers come from; undefined = the recipe, or numbers brought in with it. */
+  steps: Step[];
+  /** Which cup the tweaks come from; undefined = none yet, or ones brought in with the recipe. */
   cup?: Cup;
-  seeded: boolean;
   /** The cup was ground on another grinder, so its setting doesn't count here. */
   moved: boolean;
   /** The grind is worked out from other settings on this grinder's chart, not one published for this or used before. */
   estimated: boolean;
 }
 
-/**
- * The numbers to begin the next cup from: this coffee's last cup with this brewer, with the change its review asked for,
- * or else the recipe's defaults. Never the steps: those are always the recipe's.
- */
+/** The next cup: the method, with what was different about this coffee's last cup by it, and the change its review asked for. */
 export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number, grinder: Gear | null = null, brewing: Brewing = 'other'): Start {
   const mill = grinder?.id ?? null;
-  /** A setting only means something on the grinder it was made with. */
-  const dial = (p: Params, on: string | null): Params => (p.grind === null ? p : on === mill ? { ...p, grind: onDial(grinder, p.grind) } : { ...p, grind: null, nudge: 0 });
-  /** With somewhere to begin on the grinder, if there's no setting yet. */
-  const settled = (p: Params, byRecipe = true): { params: Params; estimated: boolean } => {
-    if (p.grind !== null || p.nudge) return { params: p, estimated: false };
-    const used = byRecipe && recipe.grinderId === mill ? recipe.grind : null;
-    const first = used === null ? startOn(grinder, brewing, recipe.grindWord) : undefined;
-    return { params: { ...p, grind: used ?? first?.at ?? null }, estimated: !!first?.estimated };
-  };
-  const mine = cups.filter((c) => !c.tossed && informs(c, recipe)).sort((a, b) => b.at - a.at);
-  // Dial-ins from prototype 1 could be given for a stage of freshness. They count until there's a cup.
+  const own = numbersOf(recipe, grinder, brewing);
+  const mine = cups.filter((c) => !c.tossed && c.recipeId === recipe.id && cupOf(c, bag)).sort((a, b) => b.at - a.at);
+  // Those from prototype 1 could be given for a stage of freshness. They count until there's a cup.
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
-  const seeds = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).sort((a, b) => +(b.phase === phase) - +(a.phase === phase) || b.at - a.at);
-  const known: { params: Params; cup?: Cup }[] = [
-    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ params: dial(nextParams(cup), cup.grinderId), cup })),
-    ...seeds.map((s) => ({ params: dial(s.params, recipe.grinderId) })),
-  ];
-  const best = known[0];
-  if (!best) {
-    return { ...settled({ ...baseParams(recipe), grind: null }), seeded: false, moved: false };
-  }
-  let params = { ...best.params };
-  // This coffee's own setting on this grinder, even from before a spell on another one.
-  if (params.grind === null && !params.nudge) params = { ...params, grind: known.find((k) => k.params.grind !== null)?.params.grind ?? null };
-  // Brewed by the recipe's word on this very grinder: a number put in the recipe since isn't this coffee's.
+  const [seed] = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).sort((a, b) => +(b.phase === phase) - +(a.phase === phase) || b.at - a.at);
+  const cup = mine.at(0);
+  const { grind, nudge, ...rest } = cup ? nextTweaks(cup) : (seed?.tweaks ?? {});
+  // A setting only means something on the grinder it was made with: this coffee's last one there, even from before a spell on another.
+  const there = mine.find((c) => c.grinderId === mill && c.params.grind !== null);
+  const ground: Tweaks = there ? nextTweaks(there) : { nudge, ...((cup ? cup.grinderId : recipe.grinderId) === mill ? { grind } : {}) };
+  const tweaks = pruned({ ...rest, ...(ground.grind === undefined ? {} : { grind: ground.grind }), ...(ground.nudge ? { nudge: ground.nudge } : {}) }, recipe, own.params);
   return {
-    ...settled(params, best.cup?.grinderId !== mill),
-    cup: best.cup,
-    seeded: !best.cup,
-    moved: !!best.cup && best.cup.params.grind !== null && best.cup.grinderId !== mill,
+    tweaks,
+    ...tweaked(recipe, own.params, tweaks, grinder),
+    cup,
+    moved: !!cup && cup.params.grind !== null && cup.grinderId !== mill,
+    estimated: own.estimated && !there && tweaks.grind === undefined && !tweaks.nudge,
   };
 }
 
-/** Dial-ins from prototype 1, when some of them were made for one stage of freshness and not another. */
+/** Which pour of one is which of the other, by place. Steps without water may differ. null = they're poured another way altogether. */
+export function samePours(a: Step[], b: Step[]): [number, number][] | null {
+  const watered = (steps: Step[]) => steps.flatMap((s, i) => (s.to === null ? [] : [i]));
+  const [x, y] = [watered(a), watered(b)];
+  return x.length === y.length && x.every((i, n) => a[i].name === b[y[n]].name) ? x.map((i, n) => [i, y[n]]) : null;
+}
+
+/**
+ * What this cup took from the method as it was then, where the method says something else now. As tweaks, so that a coffee
+ * can keep them. null = nothing has changed that isn't this coffee's own already.
+ */
+export function outdated(c: Cup, recipe: Recipe, own: Params, grinder: Gear | null): Tweaks | null {
+  const { params: p, tweaks: t } = c;
+  const pairs = (c.steps && samePours(recipe.steps, c.steps)) ?? [];
+  const was = pruned(
+    {
+      ...(t.dose === undefined ? { dose: p.dose } : {}),
+      ...(t.temp === undefined && p.temp !== null && own.temp !== null ? { temp: p.temp } : {}),
+      ...(t.grind === undefined && !t.nudge && p.grind !== null && own.grind !== null && c.grinderId === (grinder?.id ?? null) ? { grind: p.grind } : {}),
+      pours: Object.fromEntries(pairs.flatMap(([i, n]) => { const { id } = recipe.steps[i]; return id !== undefined && t.pours?.[id] === undefined ? [[id, poured(c.steps!, n) ?? 0]] : []; })),
+    },
+    recipe,
+    own,
+  );
+  return Object.keys(was).length ? was : null;
+}
+
+/** What came from prototype 1, when some of it was for one stage of freshness and not another. */
 function stagedSeeds(recipe: Recipe, bag: Bag | null | undefined): Seed[] {
   const all = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag)));
-  const print = (s: Seed) => (['dose', 'temp', 'grind', 'nudge'] as const).map((k) => s.params[k]).join();
+  const print = (s: Seed) => (['dose', 'temp', 'grind', 'nudge'] as const).map((k) => s.tweaks[k]).join();
   return new Set(all.map(print)).size > 1 ? all : [];
 }
 
@@ -564,9 +676,9 @@ function stagedSeeds(recipe: Recipe, bag: Bag | null | undefined): Seed[] {
 const FINER: Record<Phase, number> = { Resting: 0, Peak: 0, Fading: 1, Stale: 2 };
 
 export interface Freshen {
-  change: Partial<Params>;
+  change: Tweaks;
   /** What it goes by: what was done with this coffee before, or only a rule of thumb. */
-  why: 'cups' | 'dial-in' | 'rule';
+  why: 'cups' | 'before' | 'rule';
 }
 
 /**
@@ -587,7 +699,7 @@ export function freshen(a: { bag: Bag; recipe: Recipe; cups: Cup[]; params: Para
   });
   const known = (): { by: Partial<Params>; why: Freshen['why'] } => {
     const mine = a.cups
-      .filter((c) => c.bagId && !c.tossed && informs(c, recipe) && cupOf(c, a.bag) && c.grinderId === mill && (c.params.grind !== null) === byNumber)
+      .filter((c) => c.bagId && !c.tossed && c.recipeId === recipe.id && cupOf(c, a.bag) && c.grinderId === mill && (c.params.grind !== null) === byNumber)
       .sort((x, y) => y.at - x.at);
     // The last cup at each stage is where it was left. Both from one bag, so nothing else had changed.
     for (const id of new Set(mine.map((c) => c.bagId))) {
@@ -597,40 +709,21 @@ export function freshen(a: { bag: Bag; recipe: Recipe; cups: Cup[]; params: Para
     }
     const seeds = stagedSeeds(recipe, a.bag);
     const [x, y] = [from, to].map((stage) => seeds.find((s) => s.phase === stage));
-    if (x && y) return { by: between(x.params, y.params, recipe.grinderId === mill), why: 'dial-in' };
+    const own = numbersOf(recipe, grinder).params;
+    if (x && y) return { by: between(tweaked(recipe, own, x.tweaks, grinder).params, tweaked(recipe, own, y.tweaks, grinder).params, recipe.grinderId === mill), why: 'before' };
     const finer = FINER[to] - FINER[from];
     return { by: byNumber ? { grind: finer * fineOf(grinder) } : { nudge: -finer }, why: 'rule' };
   };
   const { by, why } = known();
-  const change: Partial<Params> = {
+  const change: Tweaks = {
     ...(by.dose ? { dose: Math.max(0.5, tidy(p.dose + by.dose)) } : {}),
     ...(by.temp && p.temp !== null ? { temp: Math.min(100, Math.max(0, p.temp + by.temp)) } : {}),
     ...(by.grind && p.grind !== null ? { grind: onDial(grinder, p.grind + by.grind) } : {}),
     ...(by.nudge ? { nudge: p.nudge + by.nudge } : {}),
   };
-  for (const k of Object.keys(change) as (keyof Params)[]) if (change[k] === p[k]) delete change[k];
+  for (const k of ['dose', 'temp', 'grind', 'nudge'] as const) if (change[k] === p[k]) delete change[k];
   return Object.keys(change).length ? { change, why } : null;
 }
-
-/** The latest cup of every other coffee brewed with this recipe, most recent first. */
-export function pastCoffees(cups: Cup[], recipe: Recipe, bag: Bag | null | undefined): Cup[] {
-  const out: Cup[] = [];
-  const key = (c: Cup) => coffeeKey({ roaster: c.roaster, name: c.coffee });
-  for (const c of [...cups].sort((a, b) => b.at - a.at))
-    if (c.coffee && !c.tossed && informs(c, recipe) && !cupOf(c, bag) && !out.some((o) => sameCoffee(key(o), key(c)))) out.push(c);
-  return out;
-}
-
-/** Every word typed is in there somewhere, in any order. */
-export const mentions = (texts: string[], typed: string) => {
-  const flat = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const all = flat(texts.join(' '));
-  return flat(typed).split(/\s+/).every((w) => all.includes(w));
-};
-
-/** Where a coffee stands after this cup, on this grinder. */
-export const standing = (c: Cup, recipe: Recipe, grinder: Gear | null, brewing?: Brewing): Start =>
-  startFor({ id: c.bagId ?? '', roaster: c.roaster, name: c.coffee, roasted: '' } as Bag, recipe, [c], c.at, grinder, brewing);
 
 // ---------- The brew clock ----------
 
@@ -640,6 +733,7 @@ export interface Live {
   recipeId: string;
   params: Params;
   steps: Step[];
+  tweaks: Tweaks;
   /** Everything is laid out; until then the prep list shows. */
   ready?: boolean;
   /** What has been ticked off that list. */

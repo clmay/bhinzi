@@ -200,9 +200,6 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .tool span { min-width: 0; }
 /* The filter is there if there's room for it beside the name; if not, it drops out of sight below. */
 .method .method-name { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 10px; height: 1.4em; font-size: 1.0625rem; line-height: 1.4; }
-.dialin .method-name { flex-wrap: nowrap; }
-.dialin strong { flex: none; }
-.dialin small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .method strong { max-width: 100%; font-weight: 700; letter-spacing: -0.02em; }
 .method strong:has(span) { display: flex; }
 .method strong span:last-child { flex: none; white-space: pre; }
@@ -279,6 +276,9 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ---------- Forms ---------- */
 .field { display: grid; gap: 6px; min-width: 0; }
+.own { display: grid; align-self: start; align-content: start; justify-items: start; min-width: 0; }
+.own > .field { width: 100%; }
+.own > .text-btn.small { margin-block: 0 -8px; }
 label, .label { font-size: 0.9375rem; font-weight: 600; }
 .label { display: flex; justify-content: space-between; align-items: baseline; }
 .label.sr-only { display: block; }

@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, coffeeText, cupsLeft, fineOf, fixFor, freshen, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
-  parseClock, parseNumber, parseSpoons, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, spoonsText, standing, startFor, startOn, suggestion, tagged, timedSoFar, timeUp, waterOf,
+  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, coffeeText, cupsLeft, fineOf, fixFor, freshen, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextTweaks, numbersOf, onDial, outdated, paceOf, problemsWith, saysWay,
+  parseClock, parseNumber, parseSpoons, phaseOf, poured, repour, resize, roastWord, sameSteps, scaleSteps, spoonsText, startFor, startOn, suggestion, tagged, timedSoFar, timeUp, waterOf,
 } from './model';
-import type { Cup, Gear, Step } from './model';
+import type { Cup, Gear, Recipe, Step } from './model';
 import { prepFor } from './prep';
 import { recipeFor, TECHNIQUES, usualFor } from './presets';
 import { upgrade } from './upgrade';
 
-const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
+const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, tweaks: {}, startAt: 0, took: {}, ...x });
 
 test('every technique is sound, and fits any brewer it is sized to', () => {
   for (const t of TECHNIQUES.filter((x) => x.brewing !== 'espresso'))
@@ -59,13 +59,13 @@ test('a review becomes one change for next time', () => {
   const r = recipe();
   const sour = cup(null, r, 1, { taste: -1 });
   expect(suggestion(sour)).toEqual({ grind: 11 });
-  expect(nextParams(sour).grind).toBe(11);
-  expect(nextParams({ ...sour, adjust: false }).grind).toBe(12);
+  expect(nextTweaks(sour)).toEqual({ grind: 11 });
+  expect(nextTweaks({ ...sour, adjust: false })).toEqual({});
   expect(suggestion(cup(null, r, 1, { taste: 0, body: 0 }))).toBeNull();
   expect(suggestion(cup(null, r, 1, { body: -1 }))).toEqual({ dose: 18 });
   const word = cup(null, r, 1, { taste: 1, params: { ...baseParams(r), grind: null } });
-  expect(nextParams(word).nudge).toBe(1);
-  expect(grindText(nextParams(word), 'Medium')).toBe('Medium, a touch coarser');
+  expect(nextTweaks(word)).toEqual({ nudge: 1 });
+  expect(grindText({ grind: null, nudge: 1 }, 'Medium')).toBe('Medium, a touch coarser');
   expect(changeText(sour.params, { grind: 11, dose: 18 })).toBe('Grind finer, 12 → 11 and more coffee, 17 → 18 g');
 });
 
@@ -156,21 +156,36 @@ test('a coffee keeps its numbers when its roaster is filled in or left out', () 
   expect(startFor(bag({ roaster: 'X' }), r, [{ ...made, roaster: 'Y' }], at).cup).toBeUndefined();
 });
 
-test('a new coffee starts from the recipe’s defaults, never quietly from another coffee', () => {
+test('a new coffee starts from the method, never quietly from another coffee', () => {
   const r = recipe({ grind: null });
   const other = cup(bag({ name: 'Other' }), r, 5, { params: { ...baseParams(r), grind: 21 } });
   expect(startFor(bag(), r, [other], noon('2026-12-12'))).toMatchObject({ params: { grind: null } });
 });
 
-test('editing a recipe’s defaults reaches new coffees, never the numbers of one already brewed', () => {
+test('a coffee follows its method, but for what was changed for it', () => {
   const r = recipe();
-  const made = cup(bag(), r, noon('2026-12-10'), { steps: r.steps, params: { dose: 18, water: 280, temp: 95, grind: 9, nudge: 0 } });
+  const mine = bag();
+  const made = cup(mine, r, noon('2026-12-10'), { steps: repour(r.steps, 1, 140), params: { ...baseParams(r), water: 300, grind: 9 } });
+  expect(made.tweaks).toEqual({ grind: 9, pours: { [r.steps[1].id!]: 140 } });
   const edited = { ...r, dose: 30, temp: 80, grind: 20, steps: repour(r.steps, 0, 90) };
-  const from = (b: ReturnType<typeof bag>, cups = [made]) => startFor(b, edited, cups, noon('2026-12-12'));
-  expect(from(bag())).toMatchObject({ params: made.params });
-  expect(from(bag({ name: 'Other' }))).toMatchObject({ params: { dose: 30, water: 330, temp: 80, grind: 20 } });
-  // Brewed by the recipe's word: a number added to the recipe later isn't this coffee's.
-  expect(from(bag(), [{ ...made, params: { ...made.params, grind: null } }]).params.grind).toBeNull();
+  const from = (b: Bag, m: Recipe = edited) => startFor(b, m, [made], noon('2026-12-12'));
+  expect(from(mine).params).toEqual({ dose: 30, water: 350, temp: 80, grind: 9, nudge: 0 });
+  expect(from(mine).steps.map((s, i) => [s.name, poured(from(mine).steps, i)])).toEqual([['Bloom', 90], ['Steep', 140], ['Press', null], ['Top up', 120]]);
+  expect(from(bag({ name: 'Other' })).params).toEqual({ dose: 30, water: 330, temp: 80, grind: 20, nudge: 0 });
+  // Its steps may be renamed or moved about, and a pour that's gone takes its change with it.
+  const [bloom, steep, press, top] = r.steps;
+  expect(from(mine, { ...r, steps: [bloom, press, { ...steep, name: 'Fill' }, top] }).steps.map((s) => s.to)).toEqual([40, null, 180, 300]);
+  expect(from(mine, { ...r, steps: [bloom, press, { ...top, to: 160 }] })).toMatchObject({ params: { water: 160 }, tweaks: { grind: 9 } });
+});
+
+test('a coffee can keep what an edited method used to say, and is only asked about that', () => {
+  const r = recipe();
+  const made = cup(bag(), r, 1, { steps: r.steps, params: { ...baseParams(r), grind: 9 } });
+  const ask = (x: Partial<typeof r>) => outdated(made, { ...r, ...x }, numbersOf({ ...r, ...x }).params, null);
+  expect(ask({})).toBeNull();
+  expect(ask({ name: 'Renamed', grind: 20 })).toBeNull();
+  expect(ask({ dose: 18 })).toEqual({ dose: 17 });
+  expect(ask({ steps: repour(r.steps, 1, 150) })).toEqual({ pours: { [r.steps[1].id!]: 120 } });
 });
 
 test('a setting belongs to its grinder', () => {
@@ -400,23 +415,10 @@ test('pouring less in one step leaves every other pour alone', () => {
   expect(sameSteps(repour(less, 0, 40), inverted.steps)).toBe(true);
 });
 
-test('a coffee keeps its numbers whichever method it is brewed by', () => {
+test('each method of a brewer has its own numbers for a coffee', () => {
   const r = recipe();
-  const made = cup(bag(), r, noon('2026-12-10'), { params: { dose: 18, water: 250, temp: 95, grind: 9, nudge: 0 } });
-  const other = recipe({ dose: 30, temp: 80, grind: 20, inverted: false, steps: repour(r.steps, 1, 90) });
-  expect(startFor(bag(), other, [made], noon('2026-12-12'))).toMatchObject({ params: made.params, cup: made });
-});
-
-test('the dial-in of another coffee: its latest cup from the same brewer, by any method, with the suggested change', () => {
-  const r = recipe();
-  const mine = bag();
-  const kenya = bag({ name: 'Mito' });
-  const last = cup(kenya, r, 9, { taste: -1, params: { ...baseParams(r), water: 300, grind: 10 } });
-  const all = [cup(kenya, r, 5), last, cup(mine, r, 8), cup(bag({ name: 'Bad' }), r, 7, { tossed: true }), cup(bag({ name: 'Elsewhere' }), recipe({ brewerId: 'another' }), 6), cup(bag({ name: 'Other way' }), recipe(), 4), cup(bag({ name: 'Old' }), r, 1)];
-  expect(pastCoffees(all, r, mine).map((c) => c.coffee)).toEqual(['Mito', 'Other way', 'Old']);
-  expect(standing(last, r, null)).toMatchObject({ params: { water: 300, grind: 9 } });
-  expect(['kenya wash', 'WASHED mito', ''].every((t) => mentions(['Mito', 'Kenya', 'washed'], t))).toBe(true);
-  expect(mentions(['Mito', 'Kenya'], 'kenya natural')).toBe(false);
+  const made = cup(bag(), r, noon('2026-12-10'), { params: { ...baseParams(r), dose: 18 } });
+  expect(startFor(bag(), recipe({ dose: 30, brewerId: r.brewerId }), [made], noon('2026-12-12'))).toMatchObject({ params: { dose: 30 }, cup: undefined });
 });
 
 test('water from elsewhere is in the cup, but not asked of the kettle', () => {
