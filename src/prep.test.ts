@@ -16,7 +16,7 @@ test('every method has a list that names its coffee and grind, each thing once',
     expect(tasks.map((x) => x.what).join()).toContain(`Weigh ${t.dose} g`);
     expect(tasks.map((x) => x.id)).toContain('grind');
     expect(new Set(tasks.map((x) => x.id)).size, t.how).toBe(tasks.length);
-    expect(tasks.length, t.how).toBeLessThanOrEqual(6);
+    expect(tasks.length, t.how).toBeLessThanOrEqual(7);
   }
 });
 

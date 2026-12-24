@@ -1,12 +1,13 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
+  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, isTopUp, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
 import { prepFor } from './prep';
 import { recipeFor, TECHNIQUES, usualFor } from './presets';
+import { upgrade } from './upgrade';
 
 const live = (steps = inverted.steps, x: Partial<Live> = {}): Live => ({ cupId: 'c', bagId: null, recipeId: 'r', params: baseParams(recipe()), steps, startAt: 0, took: {}, ...x });
 
@@ -398,29 +399,30 @@ test('starting from another coffee: its latest cup, pours and suggested change i
 });
 
 test('water from elsewhere is in the cup, but not asked of the kettle', () => {
-  const [bloom, steep, press, top] = inverted.steps;
-  const cold = [bloom, steep, press, { ...top, elsewhere: true }];
-  expect(fromKettle(inverted.steps)).toBe(280);
+  const cold = inverted.steps;
+  const [bloom, steep, press, top] = cold;
+  const hot = [bloom, steep, press, { ...top, elsewhere: false }];
+  expect(fromKettle(hot)).toBe(280);
   expect(fromKettle(cold)).toBe(160);
   // Part-way through too, not only at the end.
-  expect(fromKettle([{ ...bloom, elsewhere: true }, steep, press, top])).toBe(240);
+  expect(fromKettle([{ ...bloom, elsewhere: true }, steep, press, { ...top, elsewhere: false }])).toBe(240);
   expect(waterOf(cold)).toBe(280);
-  expect(needs(cold)).toBe(needs(inverted.steps));
-  expect(sameSteps(cold, inverted.steps)).toBe(false);
-  expect(sameSteps(cold.map((s) => ({ ...s, elsewhere: false })), inverted.steps)).toBe(true);
+  expect(needs(cold)).toBe(needs(hot));
+  expect(sameSteps(cold, hot)).toBe(false);
+  expect(sameSteps(cold.map((s) => ({ ...s, elsewhere: false })), hot)).toBe(true);
 
   const params = { dose: 17, water: 280, temp: 90, grind: null, nudge: 0 };
   const kettle = { name: 'Small', holds: 200 } as Gear;
   const small = (steps: Step[]) => problemsWith({ params, steps, kettle, left: null });
   expect(small(cold)).toEqual([]);
-  const [one] = small(inverted.steps);
+  const [one] = small(hot);
   expect(one).toMatchObject({ what: 'kettle', stop: false });
   expect(one.fix!.water).toBe(200);
 
   const prep = (steps: Step[]) => prepFor({ params, steps, brewing: 'aeropress', filter: 'metal', temp: '90 °C', grind: 'Medium' });
   expect(prep(cold)[0].detail).toBe('At least 160 g');
   expect(prep(cold)[1]).toMatchObject({ what: 'Have 120 g of other water ready', detail: 'For Top up, not from the kettle' });
-  expect(prep(inverted.steps)[0].detail).toBe('At least 280 g');
+  expect(prep(hot)[0].detail).toBe('At least 280 g');
 });
 
 test('only a step that the clock ends or paces has a time', () => {
@@ -429,4 +431,14 @@ test('only a step that the clock ends or paces has a time', () => {
     'aeropress Bloom', 'aeropress Press', 'aeropress Steep', 'espresso Shot', 'french Bloom', 'french Settle', 'french Steep',
     'other Bloom', 'other Steep', 'pourover Bloom', 'pourover First pour', 'pourover Second pour', 'release Bloom', 'release Steep',
   ]);
+});
+
+test('a top-up is never from the kettle to begin with, and what we wrote is already in today’s words', () => {
+  for (const t of TECHNIQUES) {
+    for (const s of t.steps) expect(!!s.elsewhere, `${t.how} ${s.name}`).toBe(isTopUp(s));
+    const r = { id: 'r', type: 'recipe', brewerId: null, dose: t.dose, steps: t.steps, seeds: [] };
+    expect(upgrade([r]), t.how).toEqual([]);
+  }
+  expect(['Top off', 'top-up', 'Bypass', 'Topping up'].every((name) => isTopUp({ name }))).toBe(true);
+  expect(['Stop', 'Pour', 'Top of the pour', ''].some((name) => isTopUp({ name }))).toBe(false);
 });

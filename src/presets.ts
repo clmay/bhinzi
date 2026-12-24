@@ -7,6 +7,7 @@ import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type S
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 const step = (name: string, to: number | null, secs: number | null, note = ''): Step => ({ name, to, secs, note });
+const topUp = (to: number): Step => ({ ...step('Top up', to, null, 'Add water to the cup.'), elsewhere: true });
 
 export interface Technique {
   brewing: Brewing;
@@ -31,10 +32,10 @@ export const TECHNIQUES: Technique[] = [
     temp: 95,
     grindWord: 'Medium-fine',
     steps: [
-      step('Bloom', 45, 45, 'Wet all the coffee, then swirl.'),
-      step('First pour', 150, 45, 'Slow circles, from the middle out.'),
-      step('Second pour', 250, 40, 'Keep it gentle, then give one last swirl.'),
-      step('Drain', null, null, 'Let it run through. About 50 seconds is usual.'),
+      step('Bloom', 45, 45, 'Wet all the grounds, then swirl.'),
+      step('First pour', 150, 45, 'Pour in slow circles from the centre outward.'),
+      step('Second pour', 250, 40, 'Pour in slow circles, then swirl once.'),
+      step('Drain', null, null, 'Let the water drain through, about 50 seconds.'),
     ],
   },
   {
@@ -46,10 +47,10 @@ export const TECHNIQUES: Technique[] = [
     temp: 95,
     grindWord: 'Medium',
     steps: [
-      step('Bloom', 60, 40, 'Wet all the coffee.'),
-      step('First pour', 190, 40, 'Small circles in the middle.'),
-      step('Second pour', 330, 40, 'Small circles again.'),
-      step('Drain', null, null, 'Let it run through. About a minute is usual.'),
+      step('Bloom', 60, 40, 'Wet all the grounds.'),
+      step('First pour', 190, 40, 'Pour in small circles near the centre.'),
+      step('Second pour', 330, 40, 'Pour in small circles near the centre.'),
+      step('Drain', null, null, 'Let the water drain through, about a minute.'),
     ],
   },
   {
@@ -61,10 +62,10 @@ export const TECHNIQUES: Technique[] = [
     temp: 95,
     grindWord: 'Medium-coarse',
     steps: [
-      step('Bloom', 80, 45, 'Wet all the coffee.'),
-      step('First pour', 280, 60, 'Slow circles, from the middle out.'),
-      step('Second pour', 500, 60, 'Keep the level steady.'),
-      step('Drain', null, null, 'Let it run through. A little over a minute is usual.'),
+      step('Bloom', 80, 45, 'Wet all the grounds.'),
+      step('First pour', 280, 60, 'Pour in slow circles from the centre outward.'),
+      step('Second pour', 500, 60, 'Pour steadily, keeping the water level constant.'),
+      step('Drain', null, null, 'Let the water drain through, about 75 seconds.'),
     ],
   },
   {
@@ -76,9 +77,9 @@ export const TECHNIQUES: Technique[] = [
     temp: 92,
     grindWord: 'Medium-fine',
     steps: [
-      step('Bloom', 40, 30, 'Wet all the coffee, then swirl.'),
-      step('Steep', 200, 90, 'Pour it all in and set the plunger on top to seal. Swirl at the end.'),
-      step('Press', null, 30, 'Slow and steady. Stop at the hiss.'),
+      step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
+      step('Steep', 200, 90, 'Pour in the water, then insert the plunger to seal. Swirl just before pressing.'),
+      step('Press', null, 30, 'Press slowly and steadily. Stop when it hisses.'),
     ],
   },
   {
@@ -91,11 +92,11 @@ export const TECHNIQUES: Technique[] = [
     temp: 92,
     grindWord: 'Medium-fine',
     steps: [
-      step('Bloom', 30, 30, 'Wet all the coffee, then swirl.'),
-      step('Steep', 145, 50, 'Pour in smooth, gentle circles. Screw the cap and filter on, then wait.'),
-      step('Flip', null, null, 'Turn it over onto the cup, and let it settle.'),
-      step('Press', null, 20, 'Press gently. Stop at the hiss.'),
-      step('Top up', 200, null, 'Add water to the cup until it’s full.'),
+      step('Bloom', 30, 30, 'Wet all the grounds, then swirl.'),
+      step('Steep', 145, 50, 'Pour in slow circles, then screw on the cap and filter.'),
+      step('Flip', null, null, 'Hold the cup against the cap and turn both over.'),
+      step('Press', null, 20, 'Press gently. Stop when it hisses.'),
+      topUp(200),
     ],
   },
   {
@@ -108,10 +109,10 @@ export const TECHNIQUES: Technique[] = [
     temp: 92,
     grindWord: 'Medium-fine',
     steps: [
-      step('Bloom', 40, 30, 'Stir to wet all the coffee.'),
-      step('Steep', 160, 60, 'Stir once, gently. Screw the cap on.'),
-      step('Press', null, 30, 'Flip onto the cup and press gently. Stop at the hiss.'),
-      step('Top up', 280, null, 'Add water to the cup.'),
+      step('Bloom', 40, 30, 'Wet all the grounds, then stir.'),
+      step('Steep', 160, 60, 'Pour in the water and stir once, then screw on the cap and filter.'),
+      step('Press', null, 30, 'Turn it over onto the cup, then press slowly. Stop when it hisses.'),
+      topUp(280),
     ],
   },
   {
@@ -122,7 +123,7 @@ export const TECHNIQUES: Technique[] = [
     dose: 45,
     temp: null,
     grindWord: 'Medium',
-    steps: [step('Brew', 750, null, 'The machine does the rest.')],
+    steps: [step('Brew', 750, null, 'Wait for the machine to finish.')],
   },
   {
     brewing: 'espresso',
@@ -132,7 +133,7 @@ export const TECHNIQUES: Technique[] = [
     dose: 18,
     temp: 93,
     grindWord: 'Very fine',
-    steps: [step('Shot', 36, 28, 'Start the pump and the clock together. Stop when the scale gets there.')],
+    steps: [step('Shot', 36, 28, 'Start the pump and the timer together. Stop at the target weight.')],
   },
   {
     brewing: 'espresso',
@@ -142,7 +143,7 @@ export const TECHNIQUES: Technique[] = [
     dose: 18,
     temp: 94,
     grindWord: 'Very fine',
-    steps: [step('Shot', 54, 30, 'Start the pump and the clock together. Stop when the scale gets there.')],
+    steps: [step('Shot', 54, 30, 'Start the pump and the timer together. Stop at the target weight.')],
   },
   {
     brewing: 'french',
@@ -153,11 +154,11 @@ export const TECHNIQUES: Technique[] = [
     temp: 95,
     grindWord: 'Medium-coarse',
     steps: [
-      step('Bloom', 90, 30, 'Wet all the coffee, then stir gently.'),
-      step('Steep', 500, 210, 'Pour it all in, then lid on, plunger up.'),
-      step('Stir', null, null, 'Break the crust, and skim the foam.'),
-      step('Settle', null, 300, 'Let the grounds sink.'),
-      step('Press', null, null, 'Only as far as the surface, then pour.'),
+      step('Bloom', 90, 30, 'Wet all the grounds, then stir gently.'),
+      step('Steep', 500, 210, 'Pour in the water, then put the lid on with the plunger up.'),
+      step('Stir', null, null, 'Stir the crust, then skim off the foam.'),
+      step('Settle', null, 300, 'Wait for the grounds to sink.'),
+      step('Press', null, null, 'Lower the plunger to the surface of the coffee, then pour.'),
     ],
   },
   {
@@ -169,10 +170,10 @@ export const TECHNIQUES: Technique[] = [
     temp: 95,
     grindWord: 'Medium',
     steps: [
-      step('Bloom', 55, 30, 'Valve shut. Wet all the coffee, then swirl.'),
-      step('Steep', 300, 120, 'Pour it all in, then lid on.'),
-      step('Stir', null, null, 'Three times, gently.'),
-      step('Release', null, null, 'Set it on the cup and let it drain. About a minute is usual.'),
+      step('Bloom', 55, 30, 'With the valve closed, wet all the grounds, then swirl.'),
+      step('Steep', 300, 120, 'Pour in the water, then put the lid on.'),
+      step('Stir', null, null, 'Stir gently three times.'),
+      step('Release', null, null, 'Open the valve over the cup and let it drain, about a minute.'),
     ],
   },
   {
@@ -184,8 +185,8 @@ export const TECHNIQUES: Technique[] = [
     temp: 95,
     grindWord: 'Fine',
     steps: [
-      step('Brew', 150, null, 'Medium-low heat, lid open. Wait for a steady, honey-coloured stream.'),
-      step('Stop', null, null, 'Off the heat as it turns pale, and cool the base under the tap.'),
+      step('Brew', 150, null, 'Heat on medium-low with the lid open until the coffee flows steadily.'),
+      step('Stop', null, null, 'When the stream turns pale, take it off the heat and cool the base under the tap.'),
     ],
   },
   {
@@ -196,7 +197,7 @@ export const TECHNIQUES: Technique[] = [
     dose: 15,
     temp: 95,
     grindWord: 'Medium',
-    steps: [step('Bloom', 45, 30, 'Wet all the coffee.'), step('Steep', 250, 165, 'Pour it all in, then leave it be.')],
+    steps: [step('Bloom', 45, 30, 'Wet all the grounds.'), step('Steep', 250, 165, 'Pour in the water, then wait.')],
   },
 ];
 

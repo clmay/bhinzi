@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
 import { cups, current, find, fresh, gear, patch, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, type Step, toC, toF, waterOf } from '../model';
+import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, settleTopUp, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
@@ -124,7 +124,7 @@ function openTechniques(g: Gear, then: (id: string) => void) {
 
 /** Every step with its pour, what the scale reads after it, and its time. Used for a recipe and for a coffee's dial-in. */
 export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn: (all: Step[]) => Step[]) => void }) {
-  const set = (i: number, change: Partial<Step>) => props.change((all) => all.map((s, k) => (k === i ? { ...s, ...change, ...(isTopUp({ ...s, ...change }) && { secs: null }) } : s)));
+  const set = (i: number, change: Partial<Step>) => props.change((all) => all.map((s, k) => (k === i ? settleTopUp({ ...s, ...change }) : s)));
   /** Machines and pots take their water in one go. */
   const pours = () => !['espresso', 'drip', 'moka'].includes(props.brewing ?? 'other');
   /** A scale only counts up. */

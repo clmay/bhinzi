@@ -1,5 +1,5 @@
 // Tags weren't always lower case, and a roast was one of three words. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import { type Brewing, isInverted, isTopUp, scaleSteps, tagged } from './model';
+import { type Brewing, isInverted, scaleSteps, settleTopUp, tagged } from './model';
 
 type Raw = Record<string, any>;
 
@@ -25,36 +25,83 @@ function withBloom(r: Raw): Raw {
   return { ...r, steps: [{ name: 'Bloom', to, secs: 30, note: 'Wet all the coffee, then swirl.' }, { ...first, note: seal }, ...r.steps.slice(1)] };
 }
 
-/** Steps we once gave a time they had no use for: what they said, how long it was, and what they say now. */
-const UNTIMED: [name: string, secs: number, was: string[], now: string][] = [
-  ['Drain', 50, ['Let it run through.'], 'Let it run through. About 50 seconds is usual.'],
-  ['Drain', 60, ['Let it run through.'], 'Let it run through. About a minute is usual.'],
-  ['Drain', 75, ['Let it run through.'], 'Let it run through. A little over a minute is usual.'],
-  ['Flip', 10, ['Turn it over onto the cup, then let it settle.'], 'Turn it over onto the cup, and let it settle.'],
-  ['Flip', 10, ['Then let it settle.'], 'Let it settle.'],
-  ['Stir', 30, ['Break the crust and skim the foam.'], 'Break the crust, and skim the foam.'],
-  ['Press', 20, ['Press only to the surface, then pour.'], 'Only as far as the surface, then pour.'],
-  ['Stir', 15, ['Three gentle stirs.'], 'Three times, gently.'],
-  ['Release', 60, ['Set it on the cup and let it drain.'], 'Set it on the cup and let it drain. About a minute is usual.'],
-  ['Stop', 15, ['Off the heat as it turns pale. Cool the base under the tap.'], 'Off the heat as it turns pale, and cool the base under the tap.'],
+/** Our old words for a step, and what it says now. With a time: one we once gave it that it had no use for, so that goes too. */
+const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
+  ['Bloom', 'Wet all the coffee.', 'Wet all the grounds.'],
+  ['Bloom', 'Wet all the coffee, then swirl.', 'Wet all the grounds, then swirl.'],
+  ['Bloom', 'Wet all the coffee, then stir gently.', 'Wet all the grounds, then stir gently.'],
+  ['Bloom', 'Stir to wet all the coffee.', 'Wet all the grounds, then stir.'],
+  ['Bloom', 'Valve shut. Wet all the coffee, then swirl.', 'With the valve closed, wet all the grounds, then swirl.'],
+  ['First pour', 'Slow circles, from the middle out.', 'Pour in slow circles from the centre outward.'],
+  ['First pour', 'Small circles in the middle.', 'Pour in small circles near the centre.'],
+  ['Second pour', 'Keep it gentle, then give one last swirl.', 'Pour in slow circles, then swirl once.'],
+  ['Second pour', 'Small circles again.', 'Pour in small circles near the centre.'],
+  ['Second pour', 'Keep the level steady.', 'Pour steadily, keeping the water level constant.'],
+  ['Pour', 'Slow circles.', 'Pour in slow circles.'],
+  ['Pour', 'Slow and steady.', 'Pour slowly and steadily.'],
+  ['Pour', 'Then screw the cap on.', 'Pour in the water, then screw on the cap and filter.'],
+  ['Pour', 'Then set the plunger on top to seal.', 'Pour in the water, then insert the plunger to seal.'],
+  ['Drain', 'Let it run through.', 'Let the water drain through, about 50 seconds.', 50],
+  ['Drain', 'Let it run through.', 'Let the water drain through, about a minute.', 60],
+  ['Drain', 'Let it run through.', 'Let the water drain through, about 75 seconds.', 75],
+  ['Drain', 'Let it run through.', 'Let the water drain through.'],
+  ['Drain', 'Let it run through. About 50 seconds is usual.', 'Let the water drain through, about 50 seconds.'],
+  ['Drain', 'Let it run through. About a minute is usual.', 'Let the water drain through, about a minute.'],
+  ['Drain', 'Let it run through. A little over a minute is usual.', 'Let the water drain through, about 75 seconds.'],
+  ['Steep', 'Pour it all in and set the plunger on top to seal. Swirl at the end.', 'Pour in the water, then insert the plunger to seal. Swirl just before pressing.'],
+  ['Steep', 'Pour it all in and screw the cap on. Swirl at the end.', 'Pour in the water, then screw on the cap and filter. Swirl just before pressing.'],
+  ['Steep', 'Pour in smooth, gentle circles. Screw the cap and filter on, then wait.', 'Pour in slow circles, then screw on the cap and filter.'],
+  ['Steep', 'Stir once, gently. Screw the cap on.', 'Pour in the water and stir once, then screw on the cap and filter.'],
+  ['Steep', 'Pour it all in, then lid on, plunger up.', 'Pour in the water, then put the lid on with the plunger up.'],
+  ['Steep', 'Pour it all in, then lid on.', 'Pour in the water, then put the lid on.'],
+  ['Steep', 'Pour it all in, then leave it be.', 'Pour in the water, then wait.'],
+  ['Steep', 'Leave it be. Swirl at the end.', 'Wait, then swirl just before pressing.'],
+  ['Steep', 'Lid on.', 'Put the lid on.'],
+  ['Steep', 'Lid on, plunger up.', 'Put the lid on with the plunger up.'],
+  ['Stir', 'Break the crust and skim the foam.', 'Stir the crust, then skim off the foam.', 30],
+  ['Stir', 'Break the crust and skim the foam.', 'Stir the crust, then skim off the foam.'],
+  ['Stir', 'Break the crust, and skim the foam.', 'Stir the crust, then skim off the foam.'],
+  ['Stir', 'Three gentle stirs.', 'Stir gently three times.', 15],
+  ['Stir', 'Three gentle stirs.', 'Stir gently three times.'],
+  ['Stir', 'Three times, gently.', 'Stir gently three times.'],
+  ['Settle', 'Let the grounds sink.', 'Wait for the grounds to sink.'],
+  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Hold the cup against the cap and turn both over.', 10],
+  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Hold the cup against the cap and turn both over.'],
+  ['Flip', 'Turn it over onto the cup, and let it settle.', 'Hold the cup against the cap and turn both over.'],
+  ['Flip', 'Then let it settle.', 'Let it settle.', 10],
+  ['Press', 'Slow and steady. Stop at the hiss.', 'Press slowly and steadily. Stop when it hisses.'],
+  ['Press', 'Press gently. Stop at the hiss.', 'Press gently. Stop when it hisses.'],
+  ['Press', 'Flip onto the cup and press gently. Stop at the hiss.', 'Turn it over onto the cup, then press slowly. Stop when it hisses.'],
+  ['Press', 'Press only to the surface, then pour.', 'Lower the plunger to the surface of the coffee, then pour.', 20],
+  ['Press', 'Press only to the surface, then pour.', 'Lower the plunger to the surface of the coffee, then pour.'],
+  ['Press', 'Only as far as the surface, then pour.', 'Lower the plunger to the surface of the coffee, then pour.'],
+  ['Top up', 'Add water to the cup to bring it to full.', 'Add water to the cup.'],
+  ['Top up', 'Add water to the cup until it’s full.', 'Add water to the cup.'],
+  ['Release', 'Set it on the cup and let it drain.', 'Open the valve over the cup and let it drain, about a minute.', 60],
+  ['Release', 'Set it on the cup and let it drain.', 'Open the valve over the cup and let it drain.'],
+  ['Release', 'Set it on the cup and let it drain. About a minute is usual.', 'Open the valve over the cup and let it drain, about a minute.'],
+  ['Brew', 'The machine does the rest.', 'Wait for the machine to finish.'],
+  ['Brew', 'Medium-low heat, lid open. Wait for a steady, honey-coloured stream.', 'Heat on medium-low with the lid open until the coffee flows steadily.'],
+  ['Stop', 'Off the heat as it turns pale. Cool the base under the tap.', 'When the stream turns pale, take it off the heat and cool the base under the tap.', 15],
+  ['Stop', 'Off the heat as it turns pale. Cool the base under the tap.', 'When the stream turns pale, take it off the heat and cool the base under the tap.'],
+  ['Stop', 'Off the heat as it turns pale, and cool the base under the tap.', 'When the stream turns pale, take it off the heat and cool the base under the tap.'],
+  ['Shot', 'Start the pump and the clock together. Stop when the scale gets there.', 'Start the pump and the timer together. Stop at the target weight.'],
 ];
 /**
- * A recipe, a cup, or a coffee's dial-in, without those times. Only steps still exactly as we wrote them: the new words tell
- * them apart, so a time given to one later stays. A top-up loses its time whoever wrote it.
+ * A recipe, a cup, or a coffee's dial-in, with its steps as we'd write them today. The user's own words stay. Once a step has
+ * the new words it's left alone, so a time given back to it stays too.
  */
-function untimed(r: Raw): Raw {
+function reworded(r: Raw): Raw {
   let changed = false;
   const steps = (Array.isArray(r?.steps) ? r.steps : []).map((s: Raw) => {
-    if (typeof s?.name === 'string' && isTopUp({ name: s.name }) && s.secs != null) {
-      changed = true;
-      return { ...s, secs: null };
-    }
-    const hit = UNTIMED.find(([name, secs, was]) => s?.name === name && s.secs === secs && was.includes(s.note));
-    if (!hit) return s;
+    if (typeof s?.name !== 'string') return s;
+    const hit = REWORDED.find(([name, was, , secs]) => s.name === name && s.note === was && (secs === undefined || secs === s.secs));
+    const now: Raw = settleTopUp({ ...s, name: s.name, ...(hit ? { note: hit[2], ...(hit[3] ? { secs: null } : {}) } : {}) });
+    if (!hit && now.secs === s.secs && now.elsewhere === s.elsewhere) return s;
     changed = true;
-    return { ...s, secs: null, note: hit[3] };
+    return now;
   });
-  const seeds = Array.isArray(r?.seeds) ? r.seeds.map(untimed) : [];
+  const seeds = Array.isArray(r?.seeds) ? r.seeds.map(reworded) : [];
   const reseed = seeds.some((s: Raw, i: number) => s !== r.seeds[i]);
   return changed || reseed ? { ...r, ...(changed ? { steps } : {}), ...(reseed ? { seeds } : {}) } : r;
 }
@@ -121,7 +168,7 @@ export function upgrade(rows: Raw[]): Raw[] {
   }
   for (const [id, r] of new Map([...all, ...own])) {
     if (r?.type !== 'recipe' && r?.type !== 'cup') continue;
-    const now = untimed(r);
+    const now = reworded(r);
     if (now !== r) own.set(id, now);
   }
   return [...made.values(), ...own.values()];

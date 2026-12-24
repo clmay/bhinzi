@@ -26,7 +26,7 @@ export function prepFor(a: {
   const out: Task[] = [];
   const add = (id: string, what: string, detail = '') => out.push({ id, what, detail });
 
-  if (b === 'espresso') add('machine', 'Switch the machine on', 'Portafilter in, so it heats up too');
+  if (b === 'espresso') add('machine', 'Switch the machine on', 'With the portafilter in, so it heats up too');
   else if (b === 'drip') add('tank', `Fill the tank to ${water}`, 'Fresh, cold water');
   else {
     const hot = grams(fromKettle(a.steps));
@@ -42,21 +42,21 @@ export function prepFor(a: {
   add('grind', p.grind === null ? `Grind it ${a.grind.toLowerCase()}` : `Set the grinder to ${a.grind}`, a.grinder);
 
   if (b === 'pourover' || b === 'release') {
-    if (paper) add('filter', 'Rinse the filter', 'It warms the brewer too. Tip the water out');
+    if (paper) add('filter', 'Rinse the filter', 'Then tip the water out');
     else add('filter', a.filter ? `Put the ${a.filter.toLowerCase()} filter in` : 'Set up the brewer');
   } else if (b === 'aeropress') {
     add('filter', paper ? 'Rinse the filter in its cap' : a.filter ? `Put the ${a.filter.toLowerCase()} filter in its cap` : 'Put the filter in its cap');
-    if (a.inverted) add('brewer', 'Stand it upside down', 'Plunger in just far enough to seal');
-    else add('brewer', 'Cap on, over a sturdy cup');
+    if (a.inverted) add('brewer', 'Stand it upside down', 'With the plunger in just far enough to seal');
+    else add('brewer', 'Screw on the cap and set it on a sturdy cup');
   } else if (b === 'french') add('brewer', 'Warm the press', 'Swirl some hot water round it, then tip it out');
-  else if (b === 'drip') add('filter', a.filter ? `Put the ${a.filter.toLowerCase()} filter in` : 'Put the filter in', 'Coffee in, shaken level');
-  else if (b === 'espresso') add('puck', 'Fill the basket and tamp', 'Level, and all the way round');
+  else if (b === 'drip') add('filter', a.filter ? `Put the ${a.filter.toLowerCase()} filter in` : 'Put the filter in', 'Add the coffee and shake it level');
+  else if (b === 'espresso') add('puck', 'Fill the basket and tamp', 'Press it level');
   // Recipes from before this list had filling the base as their first step.
   else if (b === 'moka' && !/^fill/i.test(a.steps[0]?.name ?? '')) add('base', `Fill the base with ${water}`, 'Up to just under the valve');
 
-  if (b === 'drip') add('go', 'Switch it on', 'It does the rest');
+  if (b === 'drip') add('go', 'Switch it on');
   else if (b === 'moka') add('basket', 'Fill the basket', 'Level it, but don’t press it down');
-  else if (b === 'espresso') add('scale', 'Cup on the scale, set to zero');
-  else add('scale', 'Coffee in, on the scale, set to zero');
+  else if (b === 'espresso') add('scale', 'Put the cup on the scale and set to zero');
+  else add('scale', 'Add the coffee, put it on the scale, and set to zero');
   return out;
 }

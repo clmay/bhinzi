@@ -399,8 +399,12 @@ export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${
 const informs = (c: Cup, r: Recipe) =>
   c.recipeId ? c.recipeId === r.id : !!c.brewerId && c.brewerId === r.brewerId && !!c.inverted === isInverted(r);
 
-/** Topping up a cup is over when the cup is full: it never has a time. */
-export const isTopUp = (s: { name: string }) => /^\s*top(ping)?[\s-]*(up|off)\b/i.test(s.name);
+/** Water that goes straight into the cup, after brewing. */
+export const isTopUp = (s: { name: string }) => /^\s*(top(ping)?[\s-]*(up|off)|bypass|dilute)\b/i.test(s.name);
+
+/** A top-up is over when the cup is full, so it never has a time. Its water isn't from the kettle, unless the user says so. */
+export const settleTopUp = <S extends { name: string; secs?: number | null; elsewhere?: boolean }>(s: S): S =>
+  isTopUp(s) && (s.secs != null || s.elsewhere === undefined) ? { ...s, secs: null, elsewhere: s.elsewhere ?? true } : s;
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
