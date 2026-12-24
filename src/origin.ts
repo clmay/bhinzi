@@ -86,6 +86,14 @@ function named(origin: string): Meaning[][] {
   return found;
 }
 
+/** Whether naming the country would say where this is: we don't know the place, or can't tell which one is meant. */
+export function lacksCountry(origin: string): boolean {
+  if (!fold(origin).trim()) return false;
+  const found = named(origin);
+  if (found.some((ms) => ms.some((m) => m.whole))) return false;
+  return !found.length || (sceneFor(origin) === 'farm' && found.some((ms) => ms.length > 1));
+}
+
 /**
  * The scene for an origin. Names shared by several countries (Santa Bárbara, La Libertad) are settled by the rest of
  * what's written. Nothing written, somewhere unknown, or places that don't look alike: a coffee farm that could be anywhere.

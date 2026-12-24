@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import coffees from './data/coffees.json';
 import facts from './data/facts.json';
-import { COUNTRIES, factsFor, sceneFor, searchPlaces } from './origin';
+import { COUNTRIES, factsFor, lacksCountry, sceneFor, searchPlaces } from './origin';
 import { PLACES } from './places';
 
 test('a scene comes from the origin that was written, however it was written', () => {
@@ -140,4 +140,9 @@ test('every name said to have changed is a place that can be found', () => {
     const known = new Set([aka, regions, ...Object.values(except)].join().split(',').map((n) => n.trim()));
     for (const n of `${within};${renamed}`.split(/[:;,]/)) if (n.trim()) expect(known.has(n.trim()), `${n.trim()}, ${name}`).toBe(true);
   }
+});
+
+test('the country is asked for only where it would help', () => {
+  expect(['Goat in the Headlights', 'Santa Bárbara', 'La Paz'].map(lacksCountry)).toEqual([true, true, true]);
+  expect(['', ' ', 'Guji', 'Azores', 'Nowhere, Kenya', 'Ethiopia, Colombia', 'Santa Bárbara, Honduras', 'Guji + Huila'].map(lacksCountry)).toEqual(Array(8).fill(false));
 });

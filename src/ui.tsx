@@ -95,7 +95,7 @@ export interface Offer {
 }
 
 /** A text field that offers answers as it's typed in. Anything else that's typed is just as good. */
-export function SearchField(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; search: (typed: string) => Offer[] }) {
+export function SearchField(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; hint?: string; search: (typed: string) => Offer[] }) {
   const list = createUniqueId();
   const [open, setOpen] = createSignal(false);
   /** The row Enter takes. None until the arrows are used, so Enter never swaps what was typed. */
@@ -116,7 +116,7 @@ export function SearchField(props: { label: string; value: string; onChange: (v:
     close();
   };
   return (
-    <Field label={props.label}>
+    <Field label={props.label} hint={open() ? undefined : props.hint}>
       {(id) => (
         <div class="suggest" ref={(el) => (box = el)}>
           <input
