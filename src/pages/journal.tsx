@@ -176,7 +176,7 @@ export function JournalPage() {
   return (
     <main class="page">
       <header class="page-head">
-        <Title text="Journal" weave={2} />
+        <Title text="Journal" weave={2} out={[0.05, 0.024]} />
         <SelectButton list="cup" count={cups().length} />
       </header>
       <Show

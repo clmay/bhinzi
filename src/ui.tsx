@@ -9,7 +9,7 @@ import { Bean, Weave } from './scene';
 
 // ---------- Brand ----------
 
-/** The name over two chevron courses, exactly as wide as it is. */
+/** The name over two chevron courses, a hair wider than it is. */
 export function Wordmark() {
   // Its own gradient each time: one inside a hidden copy would paint nothing.
   const id = createUniqueId();
@@ -528,9 +528,12 @@ export const CupNumbers = (props: { cup: Cup }) => {
   );
 };
 
-/** A page's name over a weave as wide as it is. */
-export const Title = (props: { text: string; weave: number }) => (
-  <h1 class="title">
+/**
+ * A page's name over a weave a hair wider than it is. `out` is how far the weave goes past the text's box, left and right,
+ * in ems: each first and last letter leaves its own gap there.
+ */
+export const Title = (props: { text: string; weave: number; out: [left: number, right: number] }) => (
+  <h1 class="title" style={{ '--left': `${-props.out[0]}em`, '--right': `${-props.out[1]}em` }}>
     {props.text}
     <Weave n={props.weave} />
   </h1>

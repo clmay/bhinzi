@@ -88,11 +88,12 @@ svg { flex: none; }
 
 /* ---------- Brand ---------- */
 .wordmark { display: inline-grid; justify-items: stretch; gap: 3px; font-weight: 800; font-size: 2.125rem; line-height: 0.95; letter-spacing: -0.045em; }
-.wordmark svg { display: block; width: 100%; height: 0.36em; }
+/* Letters don't fill their box to its edges, so what's under them is set by the letters: a hair past the first and the last. */
+.wordmark svg { display: block; width: calc(100% + 0.068em); height: 0.36em; }
 [hidden] { display: none; }
 .weave { display: block; height: 18px; background: currentColor; opacity: 0.45; }
 .title { display: inline-grid; gap: 6px; }
-.title .weave { height: 13px; opacity: 1; background: linear-gradient(90deg, var(--evening)); }
+.title .weave { margin: 0 var(--right) 0 var(--left); height: 13px; opacity: 1; background: linear-gradient(90deg, var(--evening)); }
 .beans { display: inline-flex; gap: 1px; }
 .bean { display: block; overflow: visible; }
 .bean path { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }

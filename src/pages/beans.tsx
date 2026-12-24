@@ -421,7 +421,7 @@ export function BeansPage() {
   return (
     <main class="page">
       <header class="page-head">
-        <Title text="Beans" weave={1} />
+        <Title text="Beans" weave={1} out={[0, 0.06]} />
         <Show when={bags().length}>
           <div class="head-btns">
             <SelectButton list="bag" count={bags().length} />

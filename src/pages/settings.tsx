@@ -121,7 +121,7 @@ export function SettingsPage() {
   return (
     <main class="page narrow">
       <header class="page-head">
-        <Title text="Settings" weave={5} />
+        <Title text="Settings" weave={5} out={[0.022, 0.057]} />
       </header>
 
       <GearList />
