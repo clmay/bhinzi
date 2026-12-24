@@ -51,8 +51,7 @@ export function prepFor(a: {
   } else if (b === 'french') add('brewer', 'Warm the press', 'Swirl hot water around inside, then tip the water out');
   else if (b === 'drip') add('filter', a.filter ? `Put the ${a.filter.toLowerCase()} filter in` : 'Put the filter in', 'Add the coffee and shake the basket level');
   else if (b === 'espresso') add('puck', 'Fill the basket and tamp', 'Press the coffee level');
-  // Recipes from before this list had filling the base as their first step.
-  else if (b === 'moka' && !/^fill/i.test(a.steps[0]?.name ?? '')) add('base', `Fill the base with ${water}`, 'Up to just under the valve');
+  else if (b === 'moka') add('base', `Fill the base with ${water}`, 'Up to just under the valve');
 
   if (b === 'drip') add('go', 'Switch the machine on');
   else if (b === 'moka') add('basket', 'Fill the basket', 'Level the coffee, but don’t press down');

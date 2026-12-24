@@ -15,12 +15,8 @@ import { allowTilt, mustAsk, offerTilt, slosher, STILL, surface, tiltWanted } fr
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
-/** A machine or a stove does the pouring. */
-const runs = (s: Step) => /^brew/i.test(s.name);
-const verb = (s: Step) => runs(s) ? 'Brew' : `${/^top/i.test(s.name) ? 'Top up' : /^fill/i.test(s.name) ? 'Fill' : /^(shot|pull)/i.test(s.name) ? 'Pull' : 'Pour'} to`;
-/** "Bloom: pour to", but just "Pour to" for a step called Pour. */
-const lead = (s: Step) => (!s.name.trim() || /pour|top|fill|shot|pull|brew/i.test(s.name) ? verb(s) : `${s.name.trim()}: ${verb(s).toLowerCase()}`);
-const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${lead(s)} ${grams(s.to)}`);
+/** "Bloom to 45 g": the step by its own name, and what the scale should read after it. */
+const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${stepName(s, i)} to ${grams(s.to)}`);
 /** What to do, and which water to do it with. */
 const advice = (s: Step) => [s.note.trim(), s.elsewhere && s.to !== null && 'Not from the kettle.'].filter(Boolean).join(/[\p{L}\p{N}]$/u.test(s.note.trim()) ? '. ' : ' ');
 
@@ -265,7 +261,7 @@ export function LivePage(props: { live: Live }) {
   // Laid out like the running step, so starting only sets it going.
   const Ready = () => (
     <>
-      <p class="live-name">{step().to === null ? 'First' : `First, ${lead(step())[0].toLowerCase()}${lead(step()).slice(1)}`}</p>
+      <p class="live-name">{step().to === null ? 'First' : `First, ${stepName(step(), 0)[0].toLowerCase()}${stepName(step(), 0).slice(1)} to`}</p>
       <h1>{step().to === null ? order(step(), 0) : grams(step().to!)}</h1>
       <Show when={step().secs}>{(secs) => <Clock text={clock(secs())} quiet />}</Show>
       <p class="live-note">{advice(step())}</p>
@@ -377,7 +373,7 @@ export function LivePage(props: { live: Live }) {
 
       <div class="live-main">
         <Show when={!ready()} fallback={<Ready />}>
-          <p class="live-name">{step().to === null ? '\u00a0' : lead(step())}</p>
+          <p class="live-name">{step().to === null ? '\u00a0' : `${stepName(step(), index())} to`}</p>
           <h1>{step().to === null ? order(step(), index()) : grams(step().to!)}</h1>
           {/* A step with no time has no clock. How long the brew has been going is at the top. */}
           <Show when={m().left !== null}>
