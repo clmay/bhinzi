@@ -2,7 +2,7 @@
 // A new recipe is one of these, sized to the brewer. Where the coffee steeps, all the water goes in at once, so pouring and
 // waiting are one step with one time; only a pour-over's pours are timed one by one. A step has a time only if the clock
 // is what ends it, or sets its pace: letting it settle after a flip is one of those.
-// One that's over when it's done, like a stir, waits for a tap.
+// One that's over when it's done, like a stir, waits for a tap. If what's on the scale has to change, the step says so.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
@@ -79,7 +79,7 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
       step('Steep', 200, 90, 'Pour in the water, then insert the plunger to seal. Swirl just before pressing.'),
-      step('Press', null, 30, 'Press slowly and steadily. Stop when you hear a hiss.'),
+      step('Press', null, 30, 'Take the cup and press off the scale, then press slowly and steadily. Stop when you hear a hiss.'),
     ],
   },
   {
@@ -94,7 +94,7 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
       step('Steep', 200, 50, 'Pour in slow circles, then screw on the cap and filter.'),
-      step('Flip', null, 10, 'Hold the cup against the cap and turn both over, then let it settle.'),
+      step('Flip', null, 10, 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.'),
       step('Press', null, 20, 'Press gently. Stop when you hear a hiss.'),
     ],
   },

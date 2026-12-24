@@ -1,5 +1,5 @@
 // What to do before the clock starts: slow things first, so nothing waits on the kettle.
-import { type Brewing, coffeeText, fromKettle, grams, poured, stepName, waterOf, type Params, type Step } from './model';
+import { type Brewing, coffeeText, fromKettle, grams, needs, poured, stepName, waterOf, type Params, type Step } from './model';
 
 export interface Task {
   id: string;
@@ -25,6 +25,8 @@ export function prepFor(a: {
   const { params: p, brewing: b } = a;
   const water = grams(waterOf(a.steps));
   const paper = a.filter.toLowerCase() === 'paper';
+  /** The grounds keep some of the water, so filling the cup takes more than the numbers differ by. */
+  const topUp = needs(a.steps) < waterOf(a.steps);
   const out: Task[] = [];
   const add = (id: string, what: string, detail = '') => out.push({ id, what, detail });
 
@@ -36,7 +38,7 @@ export function prepFor(a: {
     if (fromKettle(a.steps)) add('kettle', p.temp === null ? 'Heat the water' : `Set the kettle to ${a.temp}`, [a.kettle, more].filter(Boolean).join(' · '));
     a.steps.forEach((s, i) => {
       const some = poured(a.steps, i) ?? 0;
-      if (s.elsewhere && some > 0) add(`other-${i}`, `Have ${grams(some)} of other water ready`, `For ${stepName(s, i)}, not from the kettle`);
+      if (s.elsewhere && some > 0) add(`other-${i}`, `Have ${topUp && i === a.steps.length - 1 ? 'at least ' : ''}${grams(some)} of other water ready`, `For ${stepName(s, i)}, not from the kettle`);
     });
   }
 
@@ -58,6 +60,6 @@ export function prepFor(a: {
   if (b === 'drip') add('go', 'Switch the machine on');
   else if (b === 'moka') add('basket', 'Fill the basket', 'Level the coffee, but don’t press down');
   else if (b === 'espresso') add('scale', 'Put the cup on the scale and zero the scale');
-  else add('scale', `Add the coffee, put the ${b === 'aeropress' || b === 'french' ? 'press' : 'brewer'} on the scale, and zero the scale`);
+  else add('scale', `Add the coffee, put the ${b === 'french' || a.inverted ? 'press' : b === 'aeropress' ? 'cup and press' : b === 'pourover' ? 'cup and brewer' : 'brewer'} on the scale, and zero the scale`);
   return out;
 }

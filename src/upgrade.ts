@@ -65,8 +65,8 @@ const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
   ['Stir', 'Three gentle stirs.', 'Stir gently three times.'],
   ['Stir', 'Three times, gently.', 'Stir gently three times.'],
   ['Settle', 'Let the grounds sink.', 'Wait for the grounds to sink.'],
-  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Hold the cup against the cap and turn both over, then let it settle.'],
-  ['Press', 'Slow and steady. Stop at the hiss.', 'Press slowly and steadily. Stop when you hear a hiss.'],
+  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.'],
+  ['Press', 'Slow and steady. Stop at the hiss.', 'Take the cup and press off the scale, then press slowly and steadily. Stop when you hear a hiss.'],
   ['Press', 'Press gently. Stop at the hiss.', 'Press gently. Stop when you hear a hiss.'],
   ['Press', 'Flip onto the cup and press gently. Stop at the hiss.', 'Turn the press over onto the cup, then press slowly. Stop when you hear a hiss.'],
   ['Press', 'Press only to the surface, then pour.', 'Lower the plunger to the surface of the coffee, then pour.', 20],
@@ -83,8 +83,11 @@ const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
   ['Stop', 'Off the heat as it turns pale. Cool the base under the tap.', 'When the stream turns pale, take the pot off the heat and cool the base under the tap.'],
   ['Stop', 'Off the heat as it turns pale, and cool the base under the tap.', 'When the stream turns pale, take the pot off the heat and cool the base under the tap.'],
   ['Shot', 'Start the pump and the clock together. Stop when the scale gets there.', 'Start the pump and the timer together. Stop at the target weight.'],
+  // The scale is only for pouring on.
+  ['Flip', 'Hold the cup against the cap and turn both over, then let it settle.', 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.'],
+  ['Press', 'Press slowly and steadily. Stop when you hear a hiss.', 'Take the cup and press off the scale, then press slowly and steadily. Stop when you hear a hiss.'],
   // Clearer about what "it" was.
-  ['Press', 'Press slowly and steadily. Stop when it hisses.', 'Press slowly and steadily. Stop when you hear a hiss.'],
+  ['Press', 'Press slowly and steadily. Stop when it hisses.', 'Take the cup and press off the scale, then press slowly and steadily. Stop when you hear a hiss.'],
   ['Press', 'Press gently. Stop when it hisses.', 'Press gently. Stop when you hear a hiss.'],
   ['Press', 'Turn it over onto the cup, then press slowly. Stop when it hisses.', 'Turn the press over onto the cup, then press slowly. Stop when you hear a hiss.'],
   ['Release', 'Open the valve over the cup and let it drain, about a minute.', 'Open the valve over the cup and let the coffee drain, about a minute.'],
@@ -96,8 +99,8 @@ const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
  * and what it says with its time back.
  */
 const SETTLES: Record<string, string> = {
-  'Hold the cup against the cap and turn both over.': 'Hold the cup against the cap and turn both over, then let it settle.',
-  'Turn it over onto the cup, and let it settle.': 'Hold the cup against the cap and turn both over, then let it settle.',
+  'Hold the cup against the cap and turn both over.': 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.',
+  'Turn it over onto the cup, and let it settle.': 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.',
   'Let it settle.': 'Then let it settle.',
 };
 

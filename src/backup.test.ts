@@ -241,13 +241,15 @@ test('a flip gets back the time to settle that we took from it, once, and the ow
   const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
   const flip = (secs: number | null, note: string) => ({ name: 'Flip', to: null, secs, note });
   const of = (...steps: object[]) => ({ ...t, id: 'r', type: 'recipe', brewerId: null, dose: 14, steps, seeds: [{ coffee: 'x', params: { water: 272 }, steps }] });
-  const ours = 'Hold the cup against the cap and turn both over, then let it settle.';
+  const ours = 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.';
   const after = upgrade([of(flip(null, 'Let it settle.'), flip(null, 'Hold the cup against the cap and turn both over.'), flip(10, 'Turn it over onto the cup, then let it settle.'))]);
   const now = [flip(10, 'Then let it settle.'), flip(10, ours), flip(10, ours)];
   expect(after).toMatchObject([{ steps: now, seeds: [{ steps: now }] }]);
   expect(upgrade(after)).toEqual([]);
   // Never touched, a time of their own, and a time taken off on purpose.
   expect(upgrade([of(flip(10, 'Then let it settle.'), flip(25, 'Let it settle.'), flip(null, ours))])).toEqual([]);
+  // Our words from before the scale was mentioned, with whatever time they have.
+  expect(upgrade([of(flip(25, 'Hold the cup against the cap and turn both over, then let it settle.'))])).toMatchObject([{ steps: [flip(25, ours)] }]);
 });
 
 test('nonsense where words should be doesn’t stop the rest of a file', () => {

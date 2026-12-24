@@ -440,7 +440,7 @@ test('water from elsewhere is in the cup, but not asked of the kettle', () => {
 
   const prep = (steps: Step[]) => prepFor({ params, steps, brewing: 'aeropress', filter: 'metal', temp: '90 °C', grind: 'Medium' });
   expect(prep(cold)[0].detail).toBe('At least 160 g');
-  expect(prep(cold)[1]).toMatchObject({ what: 'Have 120 g of other water ready', detail: 'For Top up, not from the kettle' });
+  expect(prep(cold)[1]).toMatchObject({ what: 'Have at least 120 g of other water ready', detail: 'For Top up, not from the kettle' });
   expect(prep(hot)[0].detail).toBe('At least 280 g');
 });
 
