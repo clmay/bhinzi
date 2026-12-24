@@ -144,3 +144,8 @@ test('a backup remembers which water isn’t from the kettle', () => {
   const r = clean({ id: 'r', type: 'recipe', createdAt: 1, updatedAt: 1, deletedAt: null, brewerId: null, name: 'Mine', dose: 14, steps }) as Recipe;
   expect(r.steps).toEqual(steps);
 });
+
+test('a bag whose tasting notes are damaged keeps the ones that can be read', () => {
+  const text = JSON.stringify({ bhinzi: 3, records: [{ ...bag(), notes: ['Peach', 0, null, 'Honey'] }] });
+  expect((readBackup(text)[0] as Bag).notes).toEqual(['peach', 'honey']);
+});

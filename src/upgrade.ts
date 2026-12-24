@@ -37,7 +37,7 @@ export function upgrade(rows: Raw[]): Raw[] {
       const now = {
         ...r,
         origin: r.origin ?? '',
-        notes: Array.isArray(r.notes) ? tagged(r.notes) : [],
+        notes: Array.isArray(r.notes) ? tagged(r.notes.filter((n) => typeof n === 'string')) : [],
         roast: typeof r.roast === 'number' ? r.roast : (ROASTS[r.roast] ?? null),
       };
       if (r.origin === undefined || r.roast !== now.roast || String(now.notes) !== String(r.notes)) out.push(now);
