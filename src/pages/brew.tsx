@@ -1,6 +1,5 @@
 // Home: the next cup, ready to start.
 import { PLAIN, wear } from '../colour';
-import type { JSX } from '@solidjs/web';
 import { createMemo, For, Show } from 'solid-js';
 import { cups, find, gear, gearByName, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
@@ -8,14 +7,14 @@ import {
   ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak, recipesByName } from '../next';
+import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak, recipesByName } from '../next';
 import { Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
 import { openDialIn, openStartFrom, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
-import { openGrinders, WayIcon } from './gear';
+import { GearIcon, openTools, WayIcon } from './gear';
 import { openNewRecipe, openRecipe, turnOver } from './recipes';
 import { beginWith, Ways, whichWayUp } from './welcome';
 
@@ -166,13 +165,10 @@ const p = () => params()!;
 const espresso = () => brewer()?.brewing === 'espresso';
 
 /** A number on the card. Tapping it opens the dial-in there. */
-function Amount(props: { label: string; value: string; unit?: string; at: Spot; children?: JSX.Element }) {
+function Amount(props: { label: string; value: string; unit?: string; at: Spot }) {
   return (
     <div class="tile">
-      <span class="tile-top">
-        <span>{props.label}</span>
-        {props.children}
-      </span>
+      <span class="tile-top">{props.label}</span>
       <button type="button" class={['number', { word: !/^[\d.]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openDialIn(props.at)}>
         {props.value}
         <Show when={props.unit}>
@@ -184,16 +180,39 @@ function Amount(props: { label: string; value: string; unit?: string; at: Spot; 
   );
 }
 
+/** The grinder or kettle in use. Tapping it offers the others. */
+function Tool(props: { kind: 'grinder' | 'kettle'; gear: Gear | null }) {
+  const label = () => (props.kind === 'grinder' ? 'Grinder' : 'Kettle');
+  return (
+    <button type="button" class="tool" aria-label={props.gear ? `${label()} ${props.gear.name}. Change` : `Add a ${props.kind}`} onClick={() => openTools(props.kind)}>
+      <span class="tool-top">
+        <GearIcon gear={{ kind: props.kind, brewing: 'other' }} />
+        <Show when={props.gear} fallback={<strong>Add a {props.kind}</strong>}>
+          <span>{label()}</span>
+        </Show>
+        <Icon name={props.gear ? 'swap' : 'plus'} size={16} />
+      </span>{' '}
+      <Show when={props.gear}>{(g) => <strong>{g().name}</strong>}</Show>
+    </button>
+  );
+}
+
+/** What else the cup is made with. A machine that heats its own water has no use for a kettle. */
+const Tools = () => (
+  <div class="tools">
+    <Tool kind="grinder" gear={grinder()} />
+    <Show when={!heatsItself(brewer()?.brewing)}>
+      <Tool kind="kettle" gear={kettle()} />
+    </Show>
+  </div>
+);
+
 function Amounts() {
   return (
     <div class="tiles">
       <Amount label="Coffee" unit="g" at="dose" value={grams(p().dose).replace(' g', '')} />
       <Amount label={espresso() ? 'Out' : 'Water'} unit="g" at="steps" value={grams(p().water).replace(' g', '')} />
-      <Amount label="Grind" at="grind" value={grindText(p(), recipe()!.grindWord)}>
-        <button type="button" class="mill" aria-label={grinder() ? `On the ${grinder()!.name}. Change grinder` : 'Add your grinder'} onClick={openGrinders}>
-          <span>{grinder()?.name ?? 'Add grinder'}</span>
-        </button>
-      </Amount>
+      <Amount label="Grind" at="grind" value={grindText(p(), recipe()!.grindWord)} />
       <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
         <Amount label="Temp" at="temp" unit={p().temp === null ? undefined : `°${settings().temp}`} value={p().temp === null ? '–' : degrees(p().temp, settings().temp).replace(/°.*/, '')} />
       </Show>
@@ -306,6 +325,7 @@ export function BrewPage() {
               <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
             </div>
           </Show>
+          <Tools />
           <Amounts />
           <Show when={problems().length} fallback={<Because />}>
             <div class="trouble" role="status">

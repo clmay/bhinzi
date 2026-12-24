@@ -44,7 +44,7 @@ const TOOLS = {
   kettle: 'M10.500 11h11l2.500 15.500H8zM12.500 11a3.500 3 0 0 1 7 0M16 8V6M9 21L4.500 13.500H3M22.500 14h3a2 2 0 0 1 2 2.300l-1 6',
 };
 /** What a piece of gear looks like, wherever it's listed. */
-const GearIcon = (props: { gear: Pick<Gear, 'kind' | 'brewing'> }) => (
+export const GearIcon = (props: { gear: Pick<Gear, 'kind' | 'brewing'> }) => (
   <Show when={props.gear.kind !== 'brewer'} fallback={<WayIcon brewing={props.gear.brewing} />}>
     <Drawing path={TOOLS[props.gear.kind as 'grinder' | 'kettle']} />
   </Show>
@@ -281,23 +281,23 @@ const use = (g: Gear) => patchSettings(g.kind === 'grinder' ? { grinderId: g.id 
 /** Said the same way whatever was added, and as easily taken back. */
 const added = (g: Gear, undo: () => void) => toast(`${g.name} added`, undo);
 
-/** Choose between grinders, or add one. */
-export function openGrinders() {
-  if (!gear('grinder').length) return openGearSearch('grinder', added);
+/** Choose between grinders, or between kettles, or add one. */
+export function openTools(kind: 'grinder' | 'kettle') {
+  if (!gear(kind).length) return openGearSearch(kind, added);
   openSheet({
-    title: 'Which grinder?',
+    title: WORDS[kind].ask,
     view: () => (
       <div class="picks">
-        <For each={gearByName('grinder')}>
+        <For each={gearByName(kind)}>
           {(g) => (
-            <div class={['pick', { on: grinder()?.id === g.id }]}>
+            <div class={['pick', { on: !!inUse(g) }]}>
               <button type="button" class="pick-main" onClick={() => { use(g); closeSheet(); }}>
                 <GearIcon gear={g} />
                 <span class="pick-text">
                   <strong>{g.name}</strong>
                   <span class="facts">{factLine(g)}</span>
                 </span>
-                <Show when={grinder()?.id === g.id}>
+                <Show when={inUse(g)}>
                   <Icon name="check" />
                 </Show>
               </button>
@@ -307,8 +307,8 @@ export function openGrinders() {
             </div>
           )}
         </For>
-        <button type="button" class="btn" onClick={() => closeSheet(() => openGearSearch('grinder', added))}>
-          <Icon name="plus" /> Add a grinder
+        <button type="button" class="btn" onClick={() => closeSheet(() => openGearSearch(kind, added))}>
+          <Icon name="plus" /> Add a {kind}
         </button>
       </div>
     ),

@@ -192,15 +192,20 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .flip { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 18px; background: color-mix(in srgb, var(--on) 12%, transparent); }
 .flip button { min-height: 44px; border-radius: 14px; font-size: 0.9375rem; font-weight: 600; text-align: center; }
 .flip [aria-pressed='true'] { background: var(--on); color: var(--a); }
+/* The grinder and kettle: buttons like the pills, quieter than the method above them. */
+.tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.tool { display: grid; align-content: start; gap: 1px; min-width: 0; min-height: 56px; padding: 8px 12px 10px; border-radius: 18px; background: color-mix(in srgb, var(--on) 11%, transparent); }
+.tool:not(:has(> strong)) { align-content: center; padding-bottom: 8px; }
+.tool-top { display: flex; align-items: center; gap: 5px; font-size: 0.875rem; font-weight: 500; }
+.tool-top > :nth-child(2) { flex: 1; min-width: 0; }
+.tool-top svg { flex: none; }
+.tool .way { width: 26px; height: 26px; margin-left: -4px; color: inherit; }
+.tool strong { font-size: 0.9375rem; font-weight: 650; line-height: 1.15; letter-spacing: -0.015em; overflow-wrap: break-word; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile { position: relative; display: grid; align-content: space-between; min-width: 0; min-height: 88px; padding: 11px 15px 10px; border-radius: 20px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); }
 .tile:has(.number:focus-visible) { box-shadow: 0 0 0 2px var(--on); }
-.tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 0.875rem; font-weight: 600; }
-/* Which grinder the number belongs to. Taller to the finger than to the eye, and over the button that fills the tile. */
-.mill { position: relative; z-index: 1; min-width: 0; font-size: 0.8125rem; font-weight: 500; }
-.mill::after { content: ''; position: absolute; inset: -13px -12px; }
-.mill span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline; text-underline-offset: 2px; }
+.tile-top { font-size: 0.875rem; font-weight: 600; }
 .tile .number { position: static; display: flex; align-items: baseline; gap: 5px; min-width: 0; min-height: 44px; font-size: 2.25rem; font-weight: 700; line-height: 44px; letter-spacing: -0.045em; outline: none; }
 .tile .number::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .tile .number.word { align-items: center; font-size: 1.25rem; line-height: 1.1; letter-spacing: -0.025em; }

@@ -92,3 +92,45 @@ test('two methods for one AeroPress are told apart everywhere, and neither is to
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: /^AeroPress Original 2, upright/ })).toBeVisible();
 });
+
+test('the grinder and kettle are added, changed, and edited from the card', async ({ page }) => {
+  await withAeroPress(page);
+  const main = page.getByRole('main');
+  for (const [kind, first, second] of [['grinder', 'My Mill', 'Other Mill'], ['kettle', 'My Kettle', 'Other Kettle']]) {
+    const Kind = kind[0].toUpperCase() + kind.slice(1);
+    const add = async (name: string) => {
+      await sheet(page, `Which ${kind}?`).getByRole('combobox').fill(name);
+      await sheet(page).getByRole('option', { name: `Add “${name}”` }).click();
+      await sheet(page, `Add a ${kind}`).getByRole('button', { name: `Add ${kind}` }).click();
+      await expect(main.getByRole('button', { name: `${Kind} ${name}. Change` })).toBeVisible();
+    };
+    // With none yet, straight to the search; after that, a choice.
+    await main.getByRole('button', { name: `Add a ${kind}` }).click();
+    await add(first);
+    await main.getByRole('button', { name: `${Kind} ${first}. Change` }).click();
+    await sheet(page, `Which ${kind}?`).getByRole('button', { name: `Add a ${kind}` }).click();
+    await add(second);
+
+    await main.getByRole('button', { name: `${Kind} ${second}. Change` }).click();
+    await sheet(page).getByRole('button', { name: first, exact: false }).first().click();
+    await expect(main.getByRole('button', { name: `${Kind} ${first}. Change` })).toBeVisible();
+
+    await main.getByRole('button', { name: `${Kind} ${first}. Change` }).click();
+    await sheet(page).getByRole('button', { name: `Edit ${first}` }).click();
+    await sheet(page).getByLabel('Name').fill(`${first} 2`);
+    await sheet(page).getByRole('button', { name: 'Save' }).click();
+    await expect(sheet(page, `Which ${kind}?`).getByText(`${first} 2`)).toBeVisible();
+    await sheet(page).getByRole('button', { name: 'Close' }).click();
+    await expect(main.getByRole('button', { name: `${Kind} ${first} 2. Change` })).toBeVisible();
+  }
+});
+
+test('a machine that heats its own water asks for no kettle', async ({ page }) => {
+  await withSample(page);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('button', { name: /^Kettle / })).toBeVisible();
+  await main.getByRole('button', { name: 'Method', exact: true }).click();
+  await sheet(page).getByRole('button', { name: /Bambino|Gaggia|espresso/i }).first().click();
+  await expect(main.getByRole('button', { name: /^Grinder / })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Kettle / })).toHaveCount(0);
+});
