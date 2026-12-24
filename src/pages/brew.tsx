@@ -167,6 +167,7 @@ function Amount(props: { label: string; value: string; unit?: string; at: Spot; 
       <button type="button" class={['number', { word: !/^[\d.]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openDialIn(props.at)}>
         {props.value}
         <Show when={props.unit}>
+          {' '}
           <span class="unit">{props.unit}</span>
         </Show>
       </button>
