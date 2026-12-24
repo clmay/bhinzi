@@ -4,7 +4,7 @@ import {
   ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
-import type { Cup, Gear, Recipe, Step } from './model';
+import type { Cup, Gear, Step } from './model';
 import { prepFor } from './prep';
 import { recipeFor, TECHNIQUES, usualFor } from './presets';
 

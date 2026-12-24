@@ -7,7 +7,7 @@ export interface Animal {
   h: number;
   d: string;
 }
-export type Grow = (x: number, y: number, h: number, seed: number) => Tree;
+type Grow = (x: number, y: number, h: number, seed: number) => Tree;
 
 export interface Standing {
   a: Animal;

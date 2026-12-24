@@ -349,7 +349,7 @@ export function Words(props: { label: string; value: string[]; known: string[]; 
             placeholder={props.placeholder}
             onInput={(e) => {
               const v = e.currentTarget.value;
-              if (!v.includes(',')) return setText(v);
+              if (!v.includes(',')) return void setText(v);
               add(v);
               // The text was '' before and after, so the binding won't clear the field.
               e.currentTarget.value = '';

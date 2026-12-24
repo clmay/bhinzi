@@ -16,9 +16,9 @@ export interface Model {
 const NONE: Model['gear'] = { brewing: 'other', holds: null, filters: [], min: null, max: null, step: 1, finer: 'low', start: {} };
 export const blankGear = (kind: GearKind, name: string, brewing: Brewing = 'other') => ({ ...NONE, kind, name, brewing });
 
-export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
 const litres = (ml: number) => (ml >= 1000 ? `${Math.round(ml / 10) / 100} L` : `${ml} ml`);
-export const rangeText = (g: Pick<Gear, 'min' | 'max'>) => (g.min === null || g.max === null ? '' : `${g.min}–${g.max}`);
+const rangeText = (g: Pick<Gear, 'min' | 'max'>) => (g.min === null || g.max === null ? '' : `${g.min}–${g.max}`);
 
 export function factOf(kind: GearKind, g: Pick<Gear, 'holds' | 'min' | 'max' | 'brewing'>): string {
   if (g.brewing === 'espresso') return g.holds ? `${g.holds} g basket` : '';

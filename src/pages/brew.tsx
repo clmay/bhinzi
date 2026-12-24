@@ -75,7 +75,7 @@ function pickBeans() {
 }
 
 /** Every recipe, and every brewer that hasn't got one yet: whatever they own can be brewed with. */
-export function pickRecipe() {
+function pickRecipe() {
   const bare = () => gear('brewer').filter((g) => !recipes().some((r) => r.brewerId === g.id));
   const way = (id: string | null) => find<Gear>('gear', id)?.brewing ?? 'other';
   openSheet({

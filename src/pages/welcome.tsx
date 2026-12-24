@@ -48,6 +48,7 @@ export const Ways = (props: { then: (g: Gear, undo: () => void, again: () => voi
     <For each={WAYS}>
       {(w) => (
         <button type="button" class="card way-card" onClick={() => {
+            // oxlint-disable-next-line solid/reactivity -- only ever called from a tap
             const search = () => openGearSearch('brewer', (g, undo) => props.then(g, undo, search), { brewing: w.brewing, title: titleOf(w) });
             search();
           }}>

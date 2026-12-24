@@ -6,7 +6,7 @@ import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle } from '../next';
-import { Choice, Field, NumberInput, TextField, toast } from '../ui';
+import { Field, NumberInput, TextField, toast } from '../ui';
 import { editing } from './beans';
 import { addBrewer } from './brew';
 
@@ -196,6 +196,7 @@ function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: G
     if (done || !draft().name.trim()) return;
     done = true;
     let g!: Gear;
+    // oxlint-disable-next-line solid/reactivity -- runs at once, on a tap
     const undo = undoable(() => (g = addGear({ ...draft(), name: draft().name.trim() })));
     closeSheet(() => then(g, undo));
   };
@@ -231,9 +232,9 @@ const Way = (props: { value: Brewing; onChange: (b: Brewing) => void }) => (
   </Field>
 );
 
-export function openGear(id: string) {
+function openGear(id: string) {
   const g = () => find<Gear>('gear', id);
-  const saved = editing<Gear>(id, () => current<Gear>(id));
+  const saved = editing<Gear>(() => current<Gear>(id));
   const edit: Edit = (change) => patch<Gear>(id, change);
   openSheet({
     title: () => g()?.name || 'Gear',

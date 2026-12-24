@@ -400,7 +400,7 @@ export const isInverted = (r: Pick<Recipe, 'name' | 'inverted'>) => r.inverted ?
 export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${c.method}${c.inverted ? ', inverted' : ''}` : '');
 
 /** Cups that say where this recipe's numbers stand: its own, and those by the same method whose recipe is gone. */
-export const informs = (c: Cup, r: Recipe) =>
+const informs = (c: Cup, r: Recipe) =>
   c.recipeId ? c.recipeId === r.id : !!c.brewerId && c.brewerId === r.brewerId && !!c.inverted === isInverted(r);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
@@ -447,7 +447,7 @@ export function repour(steps: Step[], i: number, amount: number | null): Step[] 
   });
 }
 
-export const half = (n: number) => Math.round(n * 2) / 2;
+const half = (n: number) => Math.round(n * 2) / 2;
 
 /** A bigger or smaller cup of the same strength. */
 export const resize = (p: Params, water: number): Params => ({

@@ -1,7 +1,7 @@
 // The patterns, as plain path data: weaves for the bags, and a grid of small motifs for edges.
 
 /** Woven courses, one per bag colour. Each is a tile that repeats sideways: [width, stroked paths, filled paths]. */
-export const WEAVES: [number, string, string][] = [
+const WEAVES: [number, string, string][] = [
   // Chevron courses, as in the walls of Great Zimbabwe
   [16, 'M-1 9.500L8 2.500l9 7M-1 16.500L8 9.500l9 7M-1 23.500L8 16.500l9 7', ''],
   // Diamonds within diamonds

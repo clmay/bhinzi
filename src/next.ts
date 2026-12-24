@@ -9,7 +9,7 @@ import { clearToast, now, toast } from './ui';
 /** Which coffee, brewed which way. */
 const keyOf = (bagId: string | null | undefined, recipeId: string | undefined) => `${bagId ?? ''}|${recipeId ?? ''}`;
 
-export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, left, problems, tweaked } = createRoot(() => {
+export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked } = createRoot(() => {
   const openBags = createMemo(() => bags().filter((b) => !b.finishedAt));
   const bag = createMemo((): Bag | null => {
     const picked = settings().bagId;
@@ -53,7 +53,7 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
   });
   const left = createMemo(() => (bag() ? leftIn(bag()!, cups()) : null));
   const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: steps(), brewer: brewer(), kettle: kettle(), left: left() }) : []));
-  return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, left, problems, tweaked };
+  return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked };
 });
 
 /** Change the next cup of this coffee, and the ones that follow from it. `pours` go with the water they add up to. */

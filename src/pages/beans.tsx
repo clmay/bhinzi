@@ -186,7 +186,7 @@ export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
 }
 
 /** Edit a record in a sheet: changes save as they're made, and one Undo takes back the whole visit. */
-export function editing<T extends { id: string; updatedAt: number }>(id: string, load: () => T | undefined) {
+export function editing<T extends { id: string; updatedAt: number }>(load: () => T | undefined) {
   const was = JSON.stringify(load() ?? null);
   /** `also`: what else has to follow the change; Undo takes that back too. */
   return (also?: (was: T, is: T) => void) => {
@@ -204,7 +204,7 @@ export function editing<T extends { id: string; updatedAt: number }>(id: string,
 
 export function openBag(id: string) {
   const bag = () => find<Bag>('bag', id);
-  const saved = editing<Bag>(id, () => current<Bag>(id));
+  const saved = editing<Bag>(() => current<Bag>(id));
   const edit: Edit = (change) => patch<Bag>(id, change);
   const best = createBest(id);
   openSheet({

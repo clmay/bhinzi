@@ -1,0 +1,5 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["scripts/*.mjs", ".github/pages/sw.js"],
+  "ignore": ["src/animals/greyParrot.ts"]
+}

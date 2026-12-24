@@ -3,7 +3,7 @@ import { createMemo, For, Show } from 'solid-js';
 import { bagOf, bags, cups, current, find, gear, patch, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, methodOf, onDial, parseClock, PLAIN, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, methodOf, onDial, parseClock, PLAIN, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
@@ -27,7 +27,7 @@ const methods = () =>
 export function openCup(id: string, justMade = false, then?: () => void) {
   const cup = () => find<Cup>('cup', id);
   const edit = (change: Partial<Cup>) => patch<Cup>(id, change);
-  const saved = justMade ? undefined : editing<Cup>(id, () => current<Cup>(id));
+  const saved = justMade ? undefined : editing<Cup>(() => current<Cup>(id));
   const change = () => {
     const c = cup();
     if (!c) return null;

@@ -259,7 +259,7 @@ export function eraseSample() {
     else drop(r.id);
   }
   const back = settings().before;
-  patchSettings({ ...(back ?? {}), before: null, dials: {} });
+  patchSettings({ ...back, before: null, dials: {} });
 }
 
 /** Settings noted before there was a grinder to go with them belong to the only one there is. */

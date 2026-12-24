@@ -72,7 +72,7 @@ const thank = (rows, from) => {
 };
 const sources = {
   settings: thank([...read('grinders-start-sources'), ...read('espresso-starts')], (r) => r.sources ?? r.src),
-  sizes: thank([...['brewers', 'drip', 'espresso', 'kettles', 'grinders'].flatMap(read)], (r) => r.src),
+  sizes: thank(['brewers', 'drip', 'espresso', 'kettles', 'grinders'].flatMap(read), (r) => r.src),
 };
 fs.writeFileSync('src/data/sources.json', `${JSON.stringify(sources, null, 1)}\n`);
 console.log('sources', sources.settings.length, sources.sizes.length);

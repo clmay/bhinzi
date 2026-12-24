@@ -174,7 +174,7 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
 export function openRecipe(id: string, drop?: () => void) {
   const recipe = () => find<Recipe>('recipe', id);
   const itsBrewer = () => find<Gear>('gear', recipe()?.brewerId);
-  const saved = editing<Recipe>(id, () => current<Recipe>(id));
+  const saved = editing<Recipe>(() => current<Recipe>(id));
   openSheet({
     title: () => recipe()?.name || 'Recipe',
     watch: recipe,
