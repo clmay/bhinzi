@@ -93,9 +93,9 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
-      step('Steep', 200, 90, 'Pour in slow circles, then screw on the cap and filter.'),
+      step('Steep', 200, 50, 'Pour in slow circles, then screw on the cap and filter.'),
       step('Flip', null, 10, 'Hold the cup against the cap and turn both over, then let it settle.'),
-      step('Press', null, 30, 'Press gently. Stop when you hear a hiss.'),
+      step('Press', null, 20, 'Press gently. Stop when you hear a hiss.'),
     ],
   },
   {
