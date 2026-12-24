@@ -245,3 +245,59 @@ test('beans and brewers are picked from the same lists wherever they’re asked 
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('whatever the brewer, the dial-in only offers what goes with it', async ({ page }) => {
+  await withSample(page);
+  const main = page.getByRole('main');
+  const method = main.getByRole('button', { name: /^Method / });
+  // Both ways up, so one brewer has two methods.
+  await method.click();
+  await sheet(page).getByRole('button', { name: /^AeroPress/ }).first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await main.getByRole('button', { name: 'Inverted', exact: true }).click();
+  await method.click();
+  const names = await sheet(page).locator('.pick strong').allTextContents();
+  expect(names.length).toBeGreaterThan(4);
+  const brewerOf = (name: string) => name.replace(/, (upright|inverted)$/, '');
+  for (const name of names) {
+    await sheet(page, 'Which method?').locator('.pick-main').filter({ has: page.getByText(name, { exact: true }) }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await main.getByRole('button', { name: /^Coffee, / }).click();
+    await sheet(page, 'Dial in').getByRole('button', { name: 'Start from another coffee or method' }).click();
+    const rows = sheet(page, 'Start from').locator('.pick:has(.way) strong');
+    await expect(rows).toHaveText(names.filter((n) => brewerOf(n) === brewerOf(name)));
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await method.click();
+  }
+});
+
+test('adding gear from Settings leaves the next cup alone, and from the card it’s put to use', async ({ page }) => {
+  await withSample(page);
+  const main = page.getByRole('main');
+  const setup = () => main.locator('.setup .tool').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
+  const was = await setup();
+  const add = async (kind: string, typed: string) => {
+    await sheet(page).getByRole('combobox').fill(typed);
+    await sheet(page).getByRole('option').last().click();
+    await sheet(page).getByRole('button', { name: `Add ${kind}` }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('status').filter({ hasText: `${typed} added` })).toBeVisible();
+  };
+  await tab(page, 'Settings');
+  for (const [kind, name] of [['Grinder', 'Old Mill'], ['Kettle', 'Tin Kettle'], ['Brewer', 'Test Dripper']]) {
+    await main.getByRole('button', { name: 'Add' }).first().click();
+    await sheet(page, 'Add gear').getByRole('button', { name: kind }).click();
+    if (kind === 'Brewer') await sheet(page).getByRole('button', { name: /^Pour-over/ }).click();
+    await add(kind.toLowerCase(), name);
+  }
+  await tab(page, 'Brew');
+  expect(await setup()).toEqual(was);
+  await main.getByRole('button', { name: /^Method / }).click();
+  await sheet(page).getByRole('button', { name: 'Add a brewer' }).click();
+  await sheet(page).getByRole('button', { name: /^Pour-over/ }).click();
+  await add('brewer', 'Second Dripper');
+  await expect(main.getByRole('button', { name: /^Method Second Dripper/ })).toBeVisible();
+});

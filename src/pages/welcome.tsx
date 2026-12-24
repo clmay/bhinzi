@@ -1,10 +1,10 @@
 // First run: what they brew with, one or several, and the first cup is ready.
 import { For, Show } from 'solid-js';
-import { eraseSample, gear, patch, patchSettings, recipes, remove, undoable } from '../db';
+import { eraseSample, gear, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Gear, heatsItself } from '../model';
 import { recipeFor, usualFor } from '../presets';
-import { grinder } from '../next';
+import { deleteWithUndo, grinder } from '../next';
 import { loadSample, wanted } from '../sample';
 import { Cloth } from '../scene';
 import { ask, toast, Wordmark } from '../ui';
@@ -106,7 +106,7 @@ export const WelcomePage = () => (
         <div class="chips">
           <For each={gear('brewer')}>
             {(g) => (
-              <button type="button" class="chip on" aria-label={`Remove ${g.name}`} onClick={() => remove(g.id)}>
+              <button type="button" class="chip on" aria-label={`Remove ${g.name}`} onClick={() => deleteWithUndo(g.id, g.name)}>
                 {g.name}{g.brewing === 'aeropress' ? (g.inverted ? ', inverted' : ', upright') : ''}
                 <Icon name="x" size={14} />
               </button>

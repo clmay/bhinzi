@@ -70,7 +70,7 @@ export function pickMethod() {
           {(g) => <Pick mark={<WayIcon brewing={g.brewing} />} name={g.name} facts={['Not brewed with yet']} pick={() => { beginWith(g); closeSheet(); }} />}
         </For>
         <div class="pair">
-          <button type="button" class="btn" onClick={() => closeSheet(addBrewer)}>
+          <button type="button" class="btn" onClick={() => closeSheet(() => addBrewer())}>
             <Icon name="plus" size={20} /> Add a brewer
           </button>
           <button type="button" class="btn" onClick={() => closeSheet(() => openNewRecipe(pickRecipe))}>

@@ -5,7 +5,7 @@ import { current, gear, gearByName, patch, patchSettings, recipes, undoable } fr
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
 import { closeSheet, leave, openSheet } from '../nav';
-import { addGear, deleteWithUndo, grinder, kettle } from '../next';
+import { addGear, deleteWithUndo, grinder, kettle, recipe } from '../next';
 import { Field, NumberInput, Pick, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
 import { addBrewer } from './brew';
@@ -322,6 +322,12 @@ export function openTools(kind: 'grinder' | 'kettle') {
   });
 }
 
+/** Adding to the shelf from Settings isn't choosing it for the next cup, unless there was nothing to choose from. */
+const asItWas = () => {
+  const was = { ...(recipe() && { recipeId: recipe()!.id }), ...(grinder() && { grinderId: grinder()!.id }), ...(kettle() && { kettleId: kettle()!.id }) };
+  return () => patchSettings(was);
+};
+
 export function GearList() {
   const add = () =>
     openSheet({
@@ -331,7 +337,11 @@ export function GearList() {
         <div class="picks">
           <For each={['brewer', 'grinder', 'kettle'] as GearKind[]}>
             {(k) => (
-              <Pick mark={<GearIcon gear={{ kind: k, brewing: 'pourover' }} />} name={{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]} end="right" pick={() => closeSheet(() => (k === 'brewer' ? addBrewer() : openGearSearch(k, added)))} />
+              <Pick mark={<GearIcon gear={{ kind: k, brewing: 'pourover' }} />} name={{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]} end="right" pick={() => closeSheet(() => {
+                const back = asItWas();
+                if (k === 'brewer') addBrewer(back);
+                else openGearSearch(k, (g, undo) => { back(); added(g, undo); });
+              })} />
             )}
           </For>
         </div>

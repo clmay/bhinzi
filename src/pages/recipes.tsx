@@ -48,7 +48,7 @@ export function openNewRecipe(then: (id: string) => void) {
           )}
         </For>
         <button type="button" class="btn" onClick={() => closeSheet(another)}>
-          <Icon name="plus" /> Add a brewer
+          <Icon name="plus" size={20} /> Add a brewer
         </button>
       </div>
     ),

@@ -7,7 +7,7 @@ import {
   ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { Beans, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
@@ -72,8 +72,8 @@ const pickBeans = () =>
     more: { edit: (b) => openBag(b.id), add: () => openNewBag((b) => pickBag(b)) },
   });
 
-/** Another brewer, straight into use. */
-export const addBrewer = () =>
+/** Another brewer, straight into use. From Settings, `after` leaves the next cup as it was. */
+export const addBrewer = (after?: () => void) =>
   openSheet({
     title: 'Add a brewer',
     done: 'Cancel',
@@ -83,8 +83,12 @@ export const addBrewer = () =>
           const known = recipes().some((r) => r.brewerId === g.id);
           const add = (g: Gear) =>
             closeSheet(() => {
-              const start = undoable(() => { if (!known) beginWith(g); });
-              toast(`${g.name} added`, () => { start(); undo(); });
+              const start = undoable(() => {
+                if (!known) beginWith(g);
+                else pickRecipe((recipes().find((r) => r.id === cups().find((c) => c.brewerId === g.id)?.recipeId) ?? recipes().find((r) => r.brewerId === g.id)!).id);
+                after?.();
+              });
+              toast(known ? (after ? `${g.name} is already here` : `${g.name} in use`) : `${g.name} added`, () => { start(); undo(); });
             });
           if (known) add(g);
           else whichWayUp(g, undo, again, add);
@@ -205,7 +209,7 @@ export function BrewPage() {
             >
               <h2>No methods yet</h2>
               <button type="button" class="btn primary" onClick={() => openNewRecipe((id) => patchSettings({ recipeId: id }))}>
-                <Icon name="plus" /> Add a method
+                <Icon name="plus" size={20} /> Add a method
               </button>
             </Show>
           </div>
@@ -216,7 +220,7 @@ export function BrewPage() {
             fallback={
               <div class="no-beans">
                 <button type="button" class="btn" onClick={() => openNewBag((b) => pickBag(b))}>
-                  <Icon name="plus" /> Add beans
+                  <Icon name="plus" size={20} /> Add beans
                 </button>
                 <p>or just brew without them</p>
               </div>
