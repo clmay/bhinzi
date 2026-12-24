@@ -46,6 +46,8 @@ export interface Bag extends Base {
   origin: string;
   roasted: string; // 'YYYY-MM-DD' or ''
   size: number | null; // grams, as bought
+  /** What the bag cost, in the owner's own currency. Missing on bags from before it was asked. */
+  price?: number | null;
   /** Grams gone without a cup logged here; set by correcting what's left. */
   gone: number;
   /** When each correction was made, and what it added to `gone`. */

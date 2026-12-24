@@ -104,13 +104,25 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         )}
       </Field>
       <Size size={props.bag.size} edit={props.edit} />
-      <details open={!props.isNew && !!(props.bag.notes.length || props.bag.process || props.bag.roast !== null || props.bag.link)}>
+      <details open={!props.isNew && !!(props.bag.notes.length || props.bag.process || props.bag.price != null || props.bag.roast !== null || props.bag.link)}>
         <summary>
           More about it <Icon name="down" size={18} />
         </summary>
         <Words label="Tasting notes" value={props.bag.notes} known={known((b) => b.notes)} onChange={(notes) => props.edit({ notes })} placeholder="peach, cinnamon" />
         <RoastSlider value={props.bag.roast} onChange={(roast) => props.edit({ roast })} />
         <TextField label="Process" value={props.bag.process} onChange={(process) => props.edit({ process })} known={known((b) => b.process)} placeholder="Washed, natural" />
+        <Field label="Price">
+          {(id) => (
+            <NumberInput
+              id={id}
+              digits={2}
+              format={(n) => (Number.isInteger(n) ? String(n) : n.toFixed(2))}
+              placeholder="What the bag cost"
+              value={props.bag.price ?? null}
+              onChange={(n) => props.edit({ price: n === null ? null : Math.round(n * 100) / 100 })}
+            />
+          )}
+        </Field>
         <TextField label="Link" type="url" value={props.bag.link} onChange={(link) => props.edit({ link })} placeholder="https://" />
         <div class="field" role="group" aria-label="Colour">
           <span class="label">Colour</span>
@@ -131,12 +143,12 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
 
 /** What carries over to the next bag of a coffee. */
 const again = (b: Bag): Partial<Bag> => ({
-  name: b.name, roaster: b.roaster, origin: b.origin, size: b.size, roast: b.roast, process: b.process, notes: [...b.notes], link: b.link, hue: b.hue,
+  name: b.name, roaster: b.roaster, origin: b.origin, size: b.size, price: b.price ?? null, roast: b.roast, process: b.process, notes: [...b.notes], link: b.link, hue: b.hue,
 });
 
 export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
   const [draft, setDraft] = createSignal<Draft>({
-    type: 'bag', name: '', roaster: '', origin: '', roasted: '', size: null, gone: 0, roast: null, process: '', notes: [], link: '', hue: nextHue(bags()), finishedAt: null,
+    type: 'bag', name: '', roaster: '', origin: '', roasted: '', size: null, price: null, gone: 0, roast: null, process: '', notes: [], link: '', hue: nextHue(bags()), finishedAt: null,
     ...from,
   });
   let added = false;

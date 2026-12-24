@@ -134,3 +134,7 @@ test('a roast in words becomes a stop on the slider, once', () => {
   expect(upgrade(now)).toEqual([]);
   expect([0, 7, 10, 11, -1, 2.5, '5'].map((roast) => (clean({ ...bag(), roast }) as Bag).roast)).toEqual([0, 7, 10, null, null, null, null]);
 });
+
+test('a price survives a backup, and bags without one stay without', () => {
+  expect([20, 18.5, 0, null, undefined, -3, '20'].map((price) => (clean({ ...bag(), price }) as Bag).price)).toEqual([20, 18.5, 0, null, null, null, null]);
+});

@@ -41,6 +41,7 @@ export function clean(r: Raw): Rec | null {
         origin: str(r.origin, 200),
         roasted: /^\d{4}-\d\d-\d\d$/.test(r.roasted) ? r.roasted : '',
         size: num(r.size),
+        price: num(r.price),
         gone: typeof r.gone === 'number' && Number.isFinite(r.gone) ? r.gone : 0,
         ...(Array.isArray(r.fixes) ? { fixes: r.fixes.filter((x: Raw) => Number.isFinite(x?.at) && Number.isFinite(x?.by)).map((x: Raw) => ({ at: x.at, by: x.by })) } : {}),
         roast: Number.isInteger(r.roast) && r.roast >= 0 && r.roast <= 10 ? r.roast : null,
