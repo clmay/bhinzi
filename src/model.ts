@@ -121,13 +121,13 @@ export interface Cup extends Base {
   brewerId: string | null;
   method: string;
   inverted?: boolean;
-  /** Never shown: which recipe's next cup starts from this one. '' once that recipe is deleted. */
+  /** Never shown: the recipe it was brewed by. '' once that recipe is deleted. */
   recipeId: string;
   at: number;
   /** Days since roast when brewed. */
   day: number | null;
   params: Params;
-  /** The pours and times it was brewed with. The next cup of this coffee has them too, whatever becomes of the recipe. */
+  /** The pours and times it was brewed with. A record: the next cup's come from its recipe. */
   steps?: Step[];
   grindWord: string;
   grinderId: string | null;
@@ -177,7 +177,10 @@ export interface Settings extends Base {
 
 export interface Dial {
   params: Partial<Params>;
-  steps?: Step[];
+  /** Begin from the recipe's defaults, though there's a cup to begin from. */
+  defaults?: boolean;
+  /** The coffee these numbers were taken from, until one is changed by hand. */
+  from?: string;
   /** The grinder a changed grind was for. */
   grinderId: string | null;
   /** How fresh the beans were when these numbers were settled on, if that wasn't at the last cup. */
@@ -412,9 +415,8 @@ export function saysWay(r: Pick<Recipe, 'name' | 'inverted'>): string {
 }
 export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${c.method}${c.inverted ? ', inverted' : ''}` : '');
 
-/** Cups that say where this recipe's numbers stand: its own, and those by the same method whose recipe is gone. */
-const informs = (c: Cup, r: Recipe) =>
-  c.recipeId ? c.recipeId === r.id : !!c.brewerId && c.brewerId === r.brewerId && !!c.inverted === isInverted(r);
+/** A coffee's numbers belong to the brewer, whichever method they were brewed by. Methods only differ in their steps. */
+const informs = (c: Cup, r: Recipe) => (c.brewerId || r.brewerId ? c.brewerId === r.brewerId : c.recipeId === r.id);
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
@@ -493,8 +495,6 @@ export const nextParams = (c: Cup): Params => ({ ...c.params, ...(c.adjust ? sug
 
 export interface Start {
   params: Params;
-  /** This coffee's own pours and times; undefined = the recipe's. */
-  steps?: Step[];
   /** Which cup the numbers come from; undefined = the recipe, or numbers brought in with it. */
   cup?: Cup;
   seeded: boolean;
@@ -505,22 +505,17 @@ export interface Start {
 }
 
 /**
- * The numbers to begin the next cup from: this coffee's last cup by this recipe, with the change its review asked for. The
- * recipe only starts a coffee off.
+ * The numbers to begin the next cup from: this coffee's last cup with this brewer, with the change its review asked for,
+ * or else the recipe's defaults. Never the steps: those are always the recipe's.
  */
 export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number, grinder: Gear | null = null, brewing: Brewing = 'other'): Start {
   const mill = grinder?.id ?? null;
   /** A setting only means something on the grinder it was made with. */
   const dial = (p: Params, on: string | null): Params => (p.grind === null ? p : on === mill ? { ...p, grind: onDial(grinder, p.grind) } : { ...p, grind: null, nudge: 0 });
-  /** Where this grinder would start, never having made this coffee. */
-  const usual = (byRecipe: boolean) =>
-    (byRecipe && recipe.grinderId === mill ? recipe.grind : null) ??
-    cups.find((c) => !c.tossed && informs(c, recipe) && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
-    null;
   /** With somewhere to begin on the grinder, if there's no setting yet. */
   const settled = (p: Params, byRecipe = true): { params: Params; estimated: boolean } => {
     if (p.grind !== null || p.nudge) return { params: p, estimated: false };
-    const used = usual(byRecipe);
+    const used = byRecipe && recipe.grinderId === mill ? recipe.grind : null;
     const first = used === null ? startOn(grinder, brewing, recipe.grindWord) : undefined;
     return { params: { ...p, grind: used ?? first?.at ?? null }, estimated: !!first?.estimated };
   };
@@ -528,9 +523,9 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   // Dial-ins from prototype 1 could be given for a stage of freshness. They count until there's a cup.
   const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
   const seeds = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).sort((a, b) => +(b.phase === phase) - +(a.phase === phase) || b.at - a.at);
-  const known: { params: Params; steps?: Step[]; cup?: Cup }[] = [
-    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ params: dial(nextParams(cup), cup.grinderId), steps: cup.steps, cup })),
-    ...seeds.map((s) => ({ steps: s.steps, params: dial(s.params, recipe.grinderId) })),
+  const known: { params: Params; cup?: Cup }[] = [
+    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ params: dial(nextParams(cup), cup.grinderId), cup })),
+    ...seeds.map((s) => ({ params: dial(s.params, recipe.grinderId) })),
   ];
   const best = known[0];
   if (!best) {
@@ -542,8 +537,6 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   // Brewed by the recipe's word on this very grinder: a number put in the recipe since isn't this coffee's.
   return {
     ...settled(params, best.cup?.grinderId !== mill),
-    // Pours belong to the recipe they were brewed with; another for the same brewer has its own.
-    steps: !best.cup || best.cup.recipeId === recipe.id ? best.steps : undefined,
     cup: best.cup,
     seeded: !best.cup,
     moved: !!best.cup && best.cup.params.grind !== null && best.cup.grinderId !== mill,
@@ -551,7 +544,7 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
 }
 
 /** Dial-ins from prototype 1, when some of them were made for one stage of freshness and not another. */
-export function stagedSeeds(recipe: Recipe, bag: Bag | null | undefined): Seed[] {
+function stagedSeeds(recipe: Recipe, bag: Bag | null | undefined): Seed[] {
   const all = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag)));
   const print = (s: Seed) => (['dose', 'temp', 'grind', 'nudge'] as const).map((k) => s.params[k]).join();
   return new Set(all.map(print)).size > 1 ? all : [];

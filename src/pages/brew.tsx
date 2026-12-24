@@ -4,18 +4,18 @@ import { createMemo, For, Show } from 'solid-js';
 import { cups, gear, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Freshen, type Gear, grams, fineOf, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, type Phase, phaseOf, plural, ratio, scaleSteps, stagedSeeds, stepName, suggestion, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, degrees, type Gear, grams, fineOf, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, plural, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { aged, bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { aged, bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, source, start, startBrew, steps, titleOf, tweak } from '../next';
 import { Beans, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
-import { openDialIn, pickMethod, type Spot } from './dialin';
+import { openDialIn, pickDialIn, pickMethod, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { GearIcon, openTools, WayIcon } from './gear';
-import { openNewRecipe, turnOver } from './recipes';
+import { openNewRecipe, openRecipe, turnOver } from './recipes';
 import { beginWith, Ways, whichWayUp } from './welcome';
 
 /** "Day 9 · Peak · 14 cups left" */
@@ -144,7 +144,7 @@ function Amounts() {
   return (
     <div class="tiles">
       <Amount label="Coffee" unit="g" at="dose" value={grams(p().dose).replace(' g', '')} />
-      <Amount label={espresso() ? 'Out' : 'Water'} unit="g" at="steps" value={grams(p().water).replace(' g', '')} />
+      <Amount label={espresso() ? 'Out' : 'Water'} unit="g" at="water" value={grams(p().water).replace(' g', '')} />
       <Amount label={estimated() ? 'Grind, est.' : 'Grind'} at="grind" value={grindText(p(), recipe()!.grindWord)} />
       <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
         <Amount label="Temp" at="temp" unit={p().temp === null ? undefined : `°${settings().temp}`} value={p().temp === null ? '–' : degrees(p().temp, settings().temp).replace(/°.*/, '')} />
@@ -153,40 +153,32 @@ function Amounts() {
   );
 }
 
-/** Where these numbers came from, in a sentence. */
-function Because() {
-  const text = createMemo(() => {
+/** Whose numbers these are, and what the last review changed in them. Tapping it offers others. */
+function DialIn() {
+  const name = () => {
+    const s = source();
+    return typeof s === 'object' ? s.coffee : { defaults: 'Method defaults', last: 'Last cup', kept: 'Saved dial-in', custom: 'Custom' }[s];
+  };
+  const change = createMemo(() => {
     const s = start();
-    const r = recipe();
-    if (!s || !r) return '';
-    if (tweaked()) return `${bag() ? 'Changed for these beans' : 'Changed for this cup'}, ${ratio(p())}`;
-    if (s.seeded) return `From your dial-in for these beans${stagedSeeds(r, bag()).length ? ' at this freshness' : ''}`;
-    if (!s.cup) return bag() ? 'First cup with these beans, starting from defaults' : 'Starting from defaults';
-    if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the method’s grind';
+    if (source() !== 'last' || !s?.cup || s.moved) return '';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
-    const change = wanted && changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine);
-    return change ? `${change}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? 'today’s' : 'your last'} cup`;
+    return wanted ? changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine) : '';
   });
   return (
-    <p class="because">
-      <span>{text()}</span>
-      <Show when={tweaked()}>
-        <button type="button" onClick={() => toast('Reset to suggested', undoableTweak(untweak))}>Reset</button>
+    <>
+      <button type="button" class="tool method dialin" aria-label={`Dial-in ${name()}. Change`} onClick={pickDialIn}>
+        <Icon name="gear" size={24} />
+        <span class="method-name">
+          <strong>Dial-in</strong> <small>{name()}</small>
+        </span>
+      </button>
+      <Show when={change()}>
+        <p class="because">{change()}</p>
       </Show>
-      <Show when={!tweaked() && !start()?.cup && !start()?.seeded}>
-        <button type="button" onClick={() => openDialIn()}>Customize</button>
-      </Show>
-    </p>
+    </>
   );
 }
-
-const STAGE: Record<Phase, string> = { Resting: 'resting', Peak: 'at their peak', Fading: 'fading', Stale: 'stale' };
-
-const WHY: Record<Freshen['why'], string> = {
-  cups: 'As you’ve done with these beans before',
-  'dial-in': 'From your dial-in for these beans',
-  rule: 'A rule of thumb: the older the beans, the finer the grind',
-};
 
 /** The beans have reached another stage of freshness: what that asks for, to be taken or left. */
 const Aged = () => (
@@ -194,17 +186,17 @@ const Aged = () => (
     {(a) => (
       <div class="aged" role="group" aria-label="Freshness">
         <p>
-          {a().sameBag ? `These beans are now ${STAGE[a().to]}. Your numbers are from when they were ${STAGE[a().from]}.` : `These beans are ${STAGE[a().to]}. Your numbers are from a bag that was ${a().from === 'Peak' ? 'at its peak' : STAGE[a().from]}.`}
+          {a().from} → {a().to}
         </p>
         <p>
           <strong>{changeText(p(), a().change, fineOf(grinder()), settings().temp)}</strong>
-          <small>{WHY[a().why]}</small>
+          <small>{{ cups: 'From your past cups', 'dial-in': 'From your saved dial-in', rule: 'Rule of thumb' }[a().why]}</small>
         </p>
         <div>
-          <button type="button" class="pill" onClick={() => { const { change } = a(); toast('Numbers changed', undoableTweak(() => settle(change))); }}>
+          <button type="button" class="pill" onClick={() => { const { change } = a(); toast('Numbers changed', undoable(() => settle(change))); }}>
             Use it
           </button>
-          <button type="button" class="pill" onClick={() => toast('Numbers kept', undoableTweak(() => settle()))}>
+          <button type="button" class="pill" onClick={() => toast('Numbers kept', undoable(() => settle()))}>
             Keep mine
           </button>
         </div>
@@ -287,21 +279,16 @@ export function BrewPage() {
                 <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
               </div>
             </Show>
+            <DialIn />
           </div>
           <Amounts />
-          <Show when={problems().length} fallback={<><Because /><Aged /></>}>
+          <Show when={problems().length} fallback={<Aged />}>
             <div class="trouble" role="status">
               <For each={problems()}>{(x) => <p>{x.text}</p>}</For>
               <div>
                 <Show when={fixFor(problems())}>
                   {(fix) => (
-                    <button type="button" class="pill" onClick={() => {
-                      const to = plain(fix());
-                      const its = scaleSteps(steps(), to.water);
-                      tweak(to, its);
-                      // Which pours should shrink is theirs to say.
-                      if (its.filter((x) => x.to !== null).length > 1) openDialIn('steps');
-                    }}>
+                    <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
                       {grams(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
                     </button>
                   )}
@@ -329,7 +316,6 @@ export function BrewPage() {
               <button type="button" class="card nudge" onClick={() => openCup(c().id, true)}>
                 <span>
                   <strong>How was the last one?</strong>
-                  <small>A few taps, and the next is better.</small>
                 </span>
                 <Beans value={0} size={16} />
               </button>
@@ -338,7 +324,8 @@ export function BrewPage() {
           <Show when={brewer()?.brewing !== 'drip'}>
           <section>
             <div class="section-head">
-              <h2>How it goes</h2>
+              <h2>Steps</h2>
+              <button type="button" class="text-btn" aria-label="Edit steps" onClick={() => openRecipe(recipe()!.id)}>Edit</button>
             </div>
             <ol class="plan">
               <For each={steps()} keyed={false}>

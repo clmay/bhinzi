@@ -1,8 +1,9 @@
 import { For, Show } from 'solid-js';
+import { stepFacts } from './dialin';
 import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, find, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
-import { dayName, type Gear, grams, lengthOf, OZ, type Rec, timeOfDay, waterOf } from '../model';
+import { dayName, type Gear, OZ, type Rec, timeOfDay } from '../model';
 import { openSheet } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
@@ -56,7 +57,7 @@ function openTrash() {
     title: 'Recently deleted',
     view: () => (
       <Show when={trash().length} fallback={<p class="lead">Nothing here.</p>}>
-        <p class="lead">Kept for 30 days, then gone for good.</p>
+        <p class="lead">Kept for 30 days</p>
         <div class="rows">
           <For each={trash()}>
             {(r) => (
@@ -99,7 +100,7 @@ export function SettingsPage() {
           </button>
         </div>
         <Show when={!recipes().length}>
-          <p class="lead">Add a method, and Bhinzi guides you through it step by step.</p>
+          <p class="lead">No methods yet</p>
         </Show>
         <div class="rows">
           <For each={recipesByName()}>
@@ -109,7 +110,7 @@ export function SettingsPage() {
                 <span class="row-text">
                   <strong>{titleOf(r)}</strong>
                   <small>
-                    {[grams(r.dose), grams(waterOf(r.steps)), lengthOf(r.steps)].filter(Boolean).join(' · ')}
+                    {stepFacts(r).filter(Boolean).join(' · ')}
                   </small>
                 </span>
                 <Icon name="right" size={18} />
@@ -167,7 +168,7 @@ export function SettingsPage() {
           <h2>Your data</h2>
         </div>
         <KeepCard always />
-        <p class="lead">Everything stays on this device. Back it up now and then.</p>
+        <p class="lead">Stored only on this device</p>
         <div class="actions">
           <button
             type="button"

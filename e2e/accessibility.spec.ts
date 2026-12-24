@@ -22,7 +22,7 @@ for (const theme of ['dark', 'light'])
         for (const x of seen('.btn:not(.start, .page-head *)')) if (getComputedStyle(x).fontSize !== '17px') say(x, 'its words are another size');
         for (const x of seen('select')) if (getComputedStyle(x).appearance !== 'none') say(x, 'the browser’s own menu arrow');
         for (const x of seen('label > .switch')) if (x.nextSibling) say(x.parentElement!, 'a switch before its words');
-        for (const x of seen('.section-head .text-btn')) if (!x.querySelector('svg')) say(x, 'adding without a plus');
+        for (const x of seen('.section-head .text-btn')) if (x.textContent?.trim().startsWith('Add') && !x.querySelector('svg')) say(x, 'adding without a plus');
         return out;
       });
       if (!name.startsWith('website') && !name.startsWith('colophon')) expect(odd).toEqual([]);

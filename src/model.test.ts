@@ -80,9 +80,9 @@ test('the next cup starts from the last one, however fresh the beans were, or el
   expect(startFor(now, r, [], at).params.grind).toBe(12);
   expect(startFor(now, r, [staleThen], at).params.grind).toBe(8);
   expect(startFor(now, r, [peakThen, staleThen], at).cup).toBe(staleThen);
-  // Not another coffee's, not another recipe's, not a thrown-out one.
+  // Not another coffee's, not another brewer's, not a thrown-out one.
   expect(startFor(bag({ name: 'Other' }), r, [peakThen], at).cup).toBeUndefined();
-  expect(startFor(now, recipe(), [peakThen], at).cup).toBeUndefined();
+  expect(startFor(now, recipe({ brewerId: 'another' }), [peakThen], at).cup).toBeUndefined();
   expect(startFor(now, r, [{ ...peakThen, tossed: true }], at).cup).toBeUndefined();
   // Brewing without a bag has a memory of its own.
   expect(startFor(null, r, [peakThen, cup(null, r, 5, { params: params(9) })], at).params.grind).toBe(9);
@@ -142,18 +142,18 @@ test('a coffee keeps its numbers when its roaster is filled in or left out', () 
   expect(startFor(bag({ roaster: 'X' }), r, [{ ...made, roaster: 'Y' }], at).cup).toBeUndefined();
 });
 
-test('a new coffee starts from the number last used with the recipe, on the same grinder', () => {
+test('a new coffee starts from the recipe’s defaults, never quietly from another coffee', () => {
   const r = recipe({ grind: null });
   const other = cup(bag({ name: 'Other' }), r, 5, { params: { ...baseParams(r), grind: 21 } });
-  expect(startFor(bag(), r, [other], noon('2026-12-12'))).toMatchObject({ params: { grind: 21 } });
+  expect(startFor(bag(), r, [other], noon('2026-12-12'))).toMatchObject({ params: { grind: null } });
 });
 
-test('editing a recipe reaches new coffees, never one already brewed', () => {
+test('editing a recipe’s defaults reaches new coffees, never the numbers of one already brewed', () => {
   const r = recipe();
   const made = cup(bag(), r, noon('2026-12-10'), { steps: r.steps, params: { dose: 18, water: 280, temp: 95, grind: 9, nudge: 0 } });
   const edited = { ...r, dose: 30, temp: 80, grind: 20, steps: repour(r.steps, 0, 90) };
   const from = (b: ReturnType<typeof bag>, cups = [made]) => startFor(b, edited, cups, noon('2026-12-12'));
-  expect(from(bag())).toMatchObject({ params: made.params, steps: r.steps });
+  expect(from(bag())).toMatchObject({ params: made.params });
   expect(from(bag({ name: 'Other' }))).toMatchObject({ params: { dose: 30, water: 330, temp: 80, grind: 20 } });
   // Brewed by the recipe's word: a number added to the recipe later isn't this coffee's.
   expect(from(bag(), [{ ...made, params: { ...made.params, grind: null } }]).params.grind).toBeNull();
@@ -384,26 +384,21 @@ test('pouring less in one step leaves every other pour alone', () => {
   expect(sameSteps(repour(less, 0, 40), inverted.steps)).toBe(true);
 });
 
-test("a coffee's own pours come back with its next cup, and reach no other coffee", () => {
+test('a coffee keeps its numbers whichever method it is brewed by', () => {
   const r = recipe();
-  const steps = repour(r.steps, 1, 90);
-  const made = cup(bag(), r, noon('2026-12-10'), { steps, params: { ...baseParams(r), water: 250 } });
-  const from = (b: ReturnType<typeof bag>) => startFor(b, r, [made], noon('2026-12-12'));
-  expect(from(bag())).toMatchObject({ steps, params: { water: 250, dose: r.dose } });
-  expect(from(bag({ name: 'Other' })).steps).toBeUndefined();
-  // Another recipe for the same brewer has steps of its own.
-  expect(startFor(bag(), recipe(), [{ ...made, recipeId: '' }], noon('2026-12-12')).steps).toBeUndefined();
+  const made = cup(bag(), r, noon('2026-12-10'), { params: { dose: 18, water: 250, temp: 95, grind: 9, nudge: 0 } });
+  const other = recipe({ dose: 30, temp: 80, grind: 20, inverted: false, steps: repour(r.steps, 1, 90) });
+  expect(startFor(bag(), other, [made], noon('2026-12-12'))).toMatchObject({ params: made.params, cup: made });
 });
 
-test('starting from another coffee: its latest cup, pours and suggested change included', () => {
+test('the dial-in of another coffee: its latest cup from the same brewer, by any method, with the suggested change', () => {
   const r = recipe();
   const mine = bag();
   const kenya = bag({ name: 'Mito' });
-  const steps = repour(r.steps, 0, 60);
-  const last = cup(kenya, r, 9, { steps, taste: -1, params: { ...baseParams(r), water: 300, grind: 10 } });
-  const all = [cup(kenya, r, 5), last, cup(mine, r, 8), cup(bag({ name: 'Bad' }), r, 7, { tossed: true }), cup(bag({ name: 'Elsewhere' }), recipe(), 6), cup(bag({ name: 'Old' }), r, 1)];
-  expect(pastCoffees(all, r, mine).map((c) => c.coffee)).toEqual(['Mito', 'Old']);
-  expect(standing(last, r, null)).toMatchObject({ steps, params: { water: 300, grind: 9 } });
+  const last = cup(kenya, r, 9, { taste: -1, params: { ...baseParams(r), water: 300, grind: 10 } });
+  const all = [cup(kenya, r, 5), last, cup(mine, r, 8), cup(bag({ name: 'Bad' }), r, 7, { tossed: true }), cup(bag({ name: 'Elsewhere' }), recipe({ brewerId: 'another' }), 6), cup(bag({ name: 'Other way' }), recipe(), 4), cup(bag({ name: 'Old' }), r, 1)];
+  expect(pastCoffees(all, r, mine).map((c) => c.coffee)).toEqual(['Mito', 'Other way', 'Old']);
+  expect(standing(last, r, null)).toMatchObject({ params: { water: 300, grind: 9 } });
   expect(['kenya wash', 'WASHED mito', ''].every((t) => mentions(['Mito', 'Kenya', 'washed'], t))).toBe(true);
   expect(mentions(['Mito', 'Kenya'], 'kenya natural')).toBe(false);
 });

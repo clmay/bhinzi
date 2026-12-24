@@ -15,7 +15,7 @@ for (const [name, visit] of Object.entries(SCREENS))
 
 test('“Until I tap” fits its field', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await SCREENS['dial in'](page);
+  await SCREENS['a recipe'](page);
   const time = sheet(page).getByRole('listitem').first().getByLabel('Time');
   await time.fill('');
   await time.press('Enter');
@@ -42,9 +42,14 @@ test('names on the Brew card keep to one line, however long', async ({ page }) =
   await sheet(page).getByRole('combobox').fill(name);
   await sheet(page).getByRole('option', { name: `Add “${name}”` }).click();
   await sheet(page).getByRole('button', { name: 'Add kettle' }).click();
+  // Whose numbers these are is always there to see.
+  await card.getByRole('button', { name: /^Dial-in / }).click();
+  await sheet(page).getByRole('button', { name: /^Mexico Oaxaca/ }).click();
+  await expect(card.locator('.dialin small')).toHaveText(/^Mexico Oaxaca/);
+  expect(await card.locator('.dialin small').evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(100);
   const kettle = card.getByRole('button', { name: `Kettle ${name}. Change` });
   await expect(kettle).toBeVisible();
-  for (const el of [kettle.locator('span'), card.getByRole('heading'), card.locator('.method strong')])
+  for (const el of [kettle.locator('span'), card.getByRole('heading'), card.locator('.method strong').first(), card.locator('.dialin small')])
     expect(await el.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(1.6);
   expect(await kettle.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(50);
 });

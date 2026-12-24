@@ -10,6 +10,7 @@ import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../preset
 import { FILTERS, STEPS, suggest } from '../suggest';
 import { Choice, Combo, DoseInput, Field, IconButton, NumberInput, Pick, PickField, SearchField, TempInput, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
+import { stepFacts } from './dialin';
 import { openGearSearch, WayIcon, whichBrewer } from './gear';
 import { Ways } from './welcome';
 
@@ -41,7 +42,6 @@ export function openNewRecipe(then: (id: string) => void) {
     done: 'Cancel',
     view: () => (
       <div class="picks">
-        <p class="lead">What is it for?</p>
         <For each={gearByName('brewer')}>
           {(g) => (
             <Pick mark={<WayIcon brewing={g.brewing} />} name={g.name} facts={[!!g.holds && `${g.brewing === 'espresso' ? '' : 'Holds '}${factOf('brewer', g)}`]} end="right" pick={() => closeSheet(() => openTechniques(g, then))} />
@@ -55,7 +55,7 @@ export function openNewRecipe(then: (id: string) => void) {
   });
 }
 
-/** The same AeroPress the other way up: its own recipe, with its own steps and its own dialled-in numbers. */
+/** The same AeroPress the other way up: its own recipe, with its own steps. */
 export function turnOver(inverted: boolean) {
   const g = brewer();
   if (!g || !recipe() || isInverted(recipe()!) === inverted) return;
@@ -89,11 +89,10 @@ function openTechniques(g: Gear, then: (id: string) => void) {
     done: 'Cancel',
     view: () => (
       <div class="picks">
-        <p class="lead">Start from one that works. You can change all of it later.</p>
         <For each={ways}>
           {(t) => {
             const r = recipeFor(g, t, null);
-            return <Pick name={t.how} facts={[t.blurb, grams(waterOf(r.steps)), lengthOf(r.steps)]} end="plus" pick={() => pick(t)} />;
+            return <Pick name={t.how} facts={[t.blurb, ...stepFacts(r)]} end="plus" pick={() => pick(t)} />;
           }}
         </For>
         <button type="button" class="btn" onClick={() => pick(ways[0], true)}>
@@ -104,8 +103,8 @@ function openTechniques(g: Gear, then: (id: string) => void) {
   });
 }
 
-/** Every step with its pour, what the scale reads after it, and its time. Used for a recipe and for a coffee's dial-in. */
-export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn: (all: Step[]) => Step[]) => void }) {
+/** Every step with its pour, what the scale reads after it, and its time. */
+function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn: (all: Step[]) => Step[]) => void }) {
   const set = (i: number, change: Partial<Step>) => props.change((all) => all.map((s, k) => (k === i ? { ...s, ...change } : s)));
   /** Machines and pots take their water in one go. */
   const pours = () => !['espresso', 'drip', 'moka'].includes(props.brewing ?? 'other');
@@ -192,9 +191,6 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
     form: old?.form ?? adding(),
     view: () => (
       <>
-        <Show when={cups().some((c) => c.recipeId === id)}>
-          <p class="lead">Coffees you’ve already brewed this way keep their own numbers. Changes here are for new ones.</p>
-        </Show>
         <TextField label="Name" value={r().name} onChange={(name) => edit({ name })} />
         <PickField
           label="Brewer"
@@ -205,14 +201,7 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
         <Show when={itsBrewer()?.brewing === 'aeropress'}>
           <Choice label="Which way up" options={[{ value: 'upright', label: 'Upright' }, { value: 'inverted', label: 'Inverted' }]} value={isInverted(r()) ? 'inverted' : 'upright'} onChange={(way) => (way === 'inverted') !== isInverted(draft.now()) && turn(way === 'inverted')} />
         </Show>
-        <div class="grid">
-          <Field label="Coffee">{(f) => <DoseInput id={f} value={r().dose} onChange={(dose) => edit({ dose })} />}</Field>
-          <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => edit({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
-          <Show when={from.temp !== null || r().temp !== null || !heatsItself(itsBrewer()?.brewing)}>
-            <Field label="Temp">{(f) => <TempInput id={f} value={r().temp} onChange={(temp) => edit({ temp })} />}</Field>
-          </Show>
-          <SearchField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} search={(typed) => suggest(typed, itsBrewer()?.filters.length ? itsBrewer()!.filters : FILTERS, recipes().map((x) => x.filter).filter(Boolean))} />
-        </div>
+        <SearchField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} search={(typed) => suggest(typed, itsBrewer()?.filters.length ? itsBrewer()!.filters : FILTERS, recipes().map((x) => x.filter).filter(Boolean))} />
 
         <div class="section-head">
           <h2>Steps</h2>
@@ -221,6 +210,14 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
           </span>
         </div>
         <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => edit({ steps: fn(draft.now().steps) })} />
+        <h2>Defaults</h2>
+        <div class="grid">
+          <Field label="Coffee">{(f) => <DoseInput id={f} value={r().dose} onChange={(dose) => edit({ dose })} />}</Field>
+          <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => edit({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
+          <Show when={from.temp !== null || r().temp !== null || !heatsItself(itsBrewer()?.brewing)}>
+            <Field label="Temp">{(f) => <TempInput id={f} value={r().temp} onChange={(temp) => edit({ temp })} />}</Field>
+          </Show>
+        </div>
         <Show when={!added}>
           <div class="actions">
             <button type="button" class="btn" onClick={() => leave(() => editRecipe(newRecipe({ ...current<Recipe>(id)!, seeds: [] }), () => {}))}>

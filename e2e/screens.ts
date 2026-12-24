@@ -56,6 +56,10 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await withSample(page);
     await open(/^Water, /)(page);
   },
+  'which dial-in': async (page) => {
+    await withSample(page);
+    await open(/^Dial-in /)(page);
+  },
   'which method': async (page) => {
     await withSample(page);
     await open(/^Method /)(page);
