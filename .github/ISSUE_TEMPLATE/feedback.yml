@@ -1,0 +1,15 @@
+name: Feedback
+description: Something you like, something that gets in the way, or something you wish Bhinzi did
+labels: [feedback]
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What’s on your mind?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: iPhone 17, Safari
