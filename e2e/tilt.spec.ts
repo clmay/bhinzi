@@ -1,4 +1,4 @@
-import { expect, test } from './app';
+import { askFirst, expect, test } from './app';
 import { SCREENS } from './screens';
 
 test('the water goes wherever down is', async ({ page }) => {
@@ -64,3 +64,15 @@ test('shaken, the water splashes, and then lies still', async ({ page }) => {
   await page.evaluate(() => (document.body.dataset.enough = 'yes'));
   await expect.poll(clip, { timeout: 30_000 }).toMatch(/^polygon/);
 });
+
+for (const [says, kept] of [['granted', 'yes'], ['denied', 'no']])
+  test(`asked to let the water move, and ${says}`, async ({ page }) => {
+    await askFirst(page, says);
+    await SCREENS['get ready'](page);
+    const ask = page.getByRole('button', { name: /^Let the water move/ });
+    await ask.click();
+    // Answered either way, it isn't asked again.
+    await expect(ask).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('bhinzi:tilt'))).toBe(kept);
+    await expect(page.getByRole('button', { name: 'All set' })).toBeVisible();
+  });

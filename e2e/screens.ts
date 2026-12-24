@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, sheet, tab, withSample } from './app';
+import { askFirst, expect, sheet, tab, withSample } from './app';
 
 const open = (name: RegExp) => async (page: Page) => {
   await page.getByRole('main').getByRole('button', { name }).first().click();
@@ -62,6 +62,11 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await expect(sheet(page).getByRole('option').first()).toBeVisible();
   },
   'get ready': brewing,
+  'get ready, with the water to ask about': async (page) => {
+    await askFirst(page);
+    await brewing(page);
+    await expect(page.getByRole('button', { name: /^Let the water move/ })).toBeVisible();
+  },
   brewing: async (page) => {
     await brewing(page);
     await page.getByRole('button', { name: 'All set' }).click();

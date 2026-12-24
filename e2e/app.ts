@@ -43,3 +43,13 @@ export async function withAeroPress(page: Page) {
   await sheet(page, 'Which kettle?').getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('button', { name: 'Start brewing' })).toBeVisible();
 }
+
+/** A device whose sensors have to be asked for, as an iPad's do. `says` is what its owner answers. */
+export const askFirst = (page: Page, says = 'granted') =>
+  page.addInitScript((says) => {
+    const all = window as unknown as Record<string, { requestPermission?: () => Promise<string> } | undefined>;
+    for (const name of ['DeviceOrientationEvent', 'DeviceMotionEvent']) {
+      all[name] ??= class extends Event {} as never;
+      all[name]!.requestPermission = () => Promise.resolve(says);
+    }
+  }, says);

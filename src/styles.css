@@ -567,7 +567,7 @@ details[open] summary svg { rotate: 180deg; }
 .fact { width: fit-content; max-width: 100%; margin: 0; padding: 11px 15px; border-radius: 16px; background: color-mix(in srgb, var(--sky) 72%, transparent); font-size: 1.0625rem; font-weight: 500; line-height: 1.35; text-wrap: balance; animation: show 0.8s; }
 .live-fill .fact { background: color-mix(in srgb, var(--m) 74%, transparent); }
 @media (max-height: 600px) { .fact-place { display: none; } }
-.tilt { display: block; width: 100%; min-height: 44px; margin-bottom: 6px; font-size: 0.9375rem; font-weight: 600; text-align: center; text-decoration: underline; text-underline-offset: 3px; }
+.tilt { display: block; width: 100%; min-height: 62px; margin-bottom: 10px; padding: 10px 16px 11px; border-radius: 22px; background: color-mix(in srgb, var(--sky) 86%, transparent); box-shadow: inset 0 0 0 2px currentColor; text-align: center; text-wrap: balance; }
 .live-under { display: flex; align-items: flex-end; min-height: 56px; margin-bottom: 14px; }
 .prep h1 { font-size: 2.75rem; }
 .prep .live-main { align-self: end; padding-bottom: 16px; }

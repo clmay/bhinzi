@@ -314,7 +314,8 @@ export function LivePage(props: { live: Live }) {
       <footer>
         <Show when={offerTilt()}>
           <button type="button" class="tilt" onClick={() => void allowTilt()}>
-            Let the water move when you tilt the screen
+            <strong>Let the water move</strong>
+            <small>It sloshes when you tilt the screen. You’ll be asked to allow the motion sensors.</small>
           </button>
         </Show>
         <div class="live-buttons">
