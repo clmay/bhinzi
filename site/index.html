@@ -19,59 +19,148 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <header class="hero">
-      <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcset="scene-phone.webp" width="780" height="1688" />
-        <img src="scene-wide.webp" width="2240" height="1400" alt="" fetchpriority="high" />
-      </picture>
-      <div class="hero-in">
-        <p class="wordmark">
-          Bhinzi
-          <svg viewBox="0 0 96 14" preserveAspectRatio="none" aria-hidden="true">
-            <defs><linearGradient id="evening"><stop stop-color="#f0783c" /><stop offset=".36" stop-color="#f7c04f" /><stop offset=".68" stop-color="#4fb3a5" /><stop offset="1" stop-color="#4a93c9" /></linearGradient></defs>
-            <path d="M0 7l6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5M0 12l6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5" fill="none" stroke="url(#evening)" stroke-width="2" />
-          </svg>
-        </p>
-        <h1>Brew better coffee, one cup at a time</h1>
-        <p class="lead">Bhinzi remembers what works for each of your coffees, and guides you through the brew.</p>
-        <div class="get">
-          <a class="btn main" href="app/">Use on the web</a>
-          <!-- Stand-ins until there are builds to link to. -->
-          <button class="btn" type="button" aria-disabled="true">App Store <small>Coming soon</small></button>
-          <button class="btn" type="button" aria-disabled="true">Google Play <small>Coming soon</small></button>
-        </div>
-      </div>
+    <a class="skip" href="#features">Skip to features</a>
+    <header class="bar">
+      <a class="wordmark" href="#top" aria-label="Bhinzi, back to the top">
+        Bhinzi
+        <svg viewBox="0 0 96 14" preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id="evening"><stop stop-color="#f0783c" /><stop offset=".36" stop-color="#f7c04f" /><stop offset=".68" stop-color="#4fb3a5" /><stop offset="1" stop-color="#4a93c9" /></linearGradient></defs>
+          <path d="M0 7l6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5M0 12l6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5 6-5 6 5" fill="none" stroke="url(#evening)" stroke-width="2" />
+        </svg>
+      </a>
+      <nav aria-label="Main">
+        <button class="menu" type="button" aria-expanded="false" aria-controls="links">Menu</button>
+        <ul id="links">
+          <li><a href="#features">Features</a></li>
+          <li><a href="#about">About</a></li>
+          <li><a href="https://github.com/clmay/bhinzi">GitHub</a></li>
+          <li><a href="https://github.com/clmay/bhinzi/issues/new?template=feedback.yml">Feedback</a></li>
+        </ul>
+      </nav>
+      <a class="btn main open" href="app/">Open Bhinzi</a>
     </header>
 
-    <main>
-      <section>
-        <div>
-          <h2>Every coffee gets its own numbers</h2>
-          <p>Coffee, water, grind, temperature, and each pour, kept for every bag on your shelf.</p>
+    <main id="top">
+      <div class="hero">
+        <picture>
+          <source media="(max-aspect-ratio: 1/1)" srcset="scene-phone.webp" width="780" height="1688" />
+          <img src="scene-wide.webp" width="2240" height="1400" alt="" fetchpriority="high" />
+        </picture>
+        <div class="hero-in">
+          <h1>Brew better coffee, one cup at a time</h1>
+          <p class="lead">Bhinzi remembers what works for each of your coffees, and guides you through the brew.</p>
+          <div class="get">
+            <a class="btn main" href="app/">Use on the web</a>
+            <!-- Stand-ins until there are builds to link to. -->
+            <button class="btn" type="button" aria-disabled="true">App Store <small>Coming soon</small></button>
+            <button class="btn" type="button" aria-disabled="true">Google Play <small>Coming soon</small></button>
+          </div>
         </div>
-        <img class="phone" src="dial.webp" width="780" height="1688" loading="lazy" alt="The dial-in screen: a bloom of 45 grams, then a pour of 105 grams, each with its time and what to do." />
-      </section>
-      <section>
+      </div>
+
+      <!-- Always in sight under the picture, so there's plainly more to see. -->
+      <nav class="peek" id="features" aria-label="Features">
+        <ul>
+          <li><a href="#brew"><strong>Brew</strong><span>One step at a time</span></a></li>
+          <li><a href="#taste"><strong>Taste</strong><span>A better cup next time</span></a></li>
+          <li><a href="#dial-in"><strong>Dial in</strong><span>Numbers for every coffee</span></a></li>
+          <li><a href="#beans"><strong>Keep track</strong><span>What’s on your shelf</span></a></li>
+        </ul>
+      </nav>
+
+      <section class="feature" id="brew">
         <div>
           <h2>One step at a time, at your pace</h2>
-          <p>See what the scale should read, how long is left, and what comes next.</p>
+          <p>See what the scale should read, how long is left, and what comes next. The water rises as you pour.</p>
         </div>
-        <img class="phone" src="brew.webp" width="780" height="1688" loading="lazy" alt="Mid-brew: pour to 150 grams, 18 seconds left, with elephants crossing a sunset over rising water." />
+        <img class="phone" src="brew.webp" width="780" height="1688" loading="lazy" alt="Mid-brew: first pour to 150 grams, with the time left, and elephants crossing a sunset over rising water." />
       </section>
-      <section>
+      <section class="feature" id="taste">
         <div>
-          <h2>Your next cup is ready when you are</h2>
-          <p>Say if the last one was sour, bitter, weak, or strong. Bhinzi suggests what to change, and the new numbers are waiting next time.</p>
+          <h2>Say how it tasted, and the next one’s better</h2>
+          <p>Sour, bitter, weak, or strong? Bhinzi suggests what to change, and the new numbers are waiting next time.</p>
+        </div>
+        <img class="phone" src="rate.webp" width="780" height="1688" loading="lazy" alt="Rating a cup: four beans out of five, sour and weak. Next time, grind finer and use more coffee." />
+      </section>
+      <section class="feature" id="dial-in">
+        <div>
+          <h2>Every coffee gets its own numbers</h2>
+          <p>Coffee, water, grind, and temperature, remembered for every bag on your shelf. Your next cup is ready when you are.</p>
         </div>
         <img class="phone" src="card.webp" width="780" height="1688" loading="lazy" alt="The brew card: 15 grams of coffee, 250 grams of water, grind 26, and 203 degrees." />
+      </section>
+      <section class="feature" id="beans">
+        <div>
+          <h2>Know what’s fresh, and what’s left</h2>
+          <p>How long since each bag was roasted, whether it’s resting, at its peak, or fading, and how many cups are still in it.</p>
+        </div>
+        <img class="phone" src="beans.webp" width="780" height="1688" loading="lazy" alt="Three bags on the shelf, each with its age, its freshness, and the cups left in it." />
+      </section>
+
+      <section class="places">
+        <h2>The view goes with the beans</h2>
+        <p>Each coffee brews against a landscape from the part of the world it grew in, with the animals that live there.</p>
+        <ul>
+          <li><img src="place-ethiopia.webp" width="1440" height="1080" loading="lazy" alt="Ibex and baboons under the mountains at sunset." /><h3>Ethiopia</h3></li>
+          <li><img src="place-colombia.webp" width="1440" height="1080" loading="lazy" alt="Llamas and a tapir among palms at sunset." /><h3>Colombia</h3></li>
+          <li><img src="place-brazil.webp" width="1440" height="1080" loading="lazy" alt="Rheas and a capybara on the grasslands at sunset." /><h3>Brazil</h3></li>
+        </ul>
+      </section>
+
+      <section class="more">
+        <h2>Made for your kitchen</h2>
+        <ul>
+          <li><h3>Your gear is in it</h3><p>Hundreds of brewers, grinders, and kettles, with their sizes and settings.</p></li>
+          <li><h3>Pour-over to espresso</h3><p>AeroPress, French press, and moka pot, too.</p></li>
+          <li><h3>Works offline</h3><p>Install it on your phone, and brew without a signal.</p></li>
+          <li><h3>No account</h3><p>Your coffees stay on your device.</p></li>
+          <li><h3>Yours to keep</h3><p>Back everything up to a file, and restore it anywhere.</p></li>
+          <li><h3>Your units, your look</h3><p>Grams or tablespoons, Celsius or Fahrenheit, dark roast or latte.</p></li>
+        </ul>
+      </section>
+
+      <section class="about" id="about">
+        <h2>Who makes it</h2>
+        <div>
+          <p>I’m Chase May, and I make Bhinzi in Oregon. The name is Shona for “beans”, including coffee beans.</p>
+          <p>It’s still growing, so tell me what you like, what gets in your way, and what you wish it did.</p>
+          <div class="get">
+            <a class="btn" href="https://github.com/clmay/bhinzi/issues/new?template=feedback.yml">Send feedback</a>
+            <a class="btn" href="https://github.com/clmay/bhinzi">See it on GitHub</a>
+          </div>
+        </div>
       </section>
     </main>
 
     <footer>
-      <h2>No account, no signal needed</h2>
-      <p>Your coffees stay on your device, and it all works offline.</p>
-      <a class="btn main" href="app/">Use on the web</a>
-      <p class="small"><a href="colophon/">Colophon</a></p>
+      <div class="last">
+        <h2>What’s in your cup tomorrow?</h2>
+        <a class="btn main" href="app/">Use on the web</a>
+      </div>
+      <div class="foot">
+        <p>© 2026 Chase May</p>
+        <nav aria-label="Footer">
+          <ul>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="https://github.com/clmay/bhinzi">GitHub</a></li>
+            <li><a href="https://github.com/clmay/bhinzi/issues/new?template=feedback.yml">Feedback</a></li>
+            <li><a href="colophon/">Colophon</a></li>
+          </ul>
+        </nav>
+      </div>
     </footer>
+    <script>
+      // The menu on phones. It closes once something in it is chosen, on Escape, and on a tap elsewhere.
+      var menu = document.querySelector('.menu');
+      var show = function (open) { menu.setAttribute('aria-expanded', open); };
+      menu.onclick = function () { show(menu.getAttribute('aria-expanded') !== 'true'); };
+      document.addEventListener('click', function (e) { if (e.target !== menu) show(false); });
+      document.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || menu.getAttribute('aria-expanded') !== 'true') return;
+        show(false);
+        menu.focus();
+      });
+    </script>
   </body>
 </html>

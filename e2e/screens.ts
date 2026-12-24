@@ -106,6 +106,11 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await page.goto('http://localhost:4200/');
     await expect(page.getByRole('link', { name: 'Use on the web' }).first()).toBeVisible();
   },
+  'website menu': async (page) => {
+    await page.goto('http://localhost:4200/');
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Feedback' })).toBeVisible();
+  },
   colophon: async (page) => {
     await page.goto('./colophon/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

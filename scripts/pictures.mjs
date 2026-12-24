@@ -31,7 +31,11 @@ const start = async (page) => {
   await page.locator('.live-buttons .btn').first().click();
   await page.locator('.sunscape').first().waitFor({ state: 'attached' });
 };
-const save = (page, name) => page.screenshot({ path: `${SITE}${name}`, type: name.endsWith('.jpg') ? 'jpeg' : 'webp', quality: 85 });
+const save = async (page, name) => {
+  // Sheets slide in, and the country and its water fade in, on the browser's own time.
+  await wait(1500);
+  await page.screenshot({ path: `${SITE}${name}`, type: name.endsWith('.jpg') ? 'jpeg' : 'webp', quality: 85 });
+};
 
 /** Only the country, with the water below everyone's feet and the crocodile out in the open. */
 async function scene(page, water, croc, eagle) {
@@ -53,21 +57,21 @@ async function scene(page, water, croc, eagle) {
   }
 }
 
+/** One of the other countries, chosen by the beans. */
+const place = (beans, name) => async () => {
+  const page = await open(720, 540, 2);
+  await page.getByRole('region', { name: 'Your next cup' }).getByRole('button', { name: /^Beans/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: beans }).first().click();
+  await page.clock.runFor(1000);
+  await scene(page, 0.25, 60, 300);
+  await save(page, name);
+};
+const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name, exact: true }).click();
+
 const jobs = [
   async () => {
     const page = await open(390, 844, 2);
     await save(page, 'card.webp');
-  },
-  async () => {
-    const page = await open(390, 844, 2);
-    await page.getByRole('button', { name: 'Coffee, 15 g' }).click();
-    await page.getByRole('dialog').getByText('Steps', { exact: true }).waitFor();
-    // From the steps down: that's what the words beside it are about.
-    await page.getByRole('dialog').getByText('Steps', { exact: true }).evaluate((e) => e.scrollIntoView());
-    await page.clock.runFor(1000);
-    // Sheets slide in on the browser's own time.
-    await wait(1000);
-    await save(page, 'dial.webp');
   },
   async () => {
     const page = await open(390, 844, 2);
@@ -79,6 +83,24 @@ const jobs = [
     await page.clock.runFor(28_000);
     await save(page, 'brew.webp');
   },
+  async () => {
+    const page = await open(390, 844, 2);
+    await tab(page, 'Journal');
+    await page.locator('main button.row', { hasText: 'Ethiopia Guji' }).first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sour' }).click();
+    await page.getByRole('dialog').getByText('Next time').waitFor();
+    await page.clock.runFor(1000);
+    await save(page, 'rate.webp');
+  },
+  async () => {
+    const page = await open(390, 844, 2);
+    await tab(page, 'Beans');
+    await page.clock.runFor(1000);
+    await save(page, 'beans.webp');
+  },
+  place(/^Ethiopia Guji/, 'place-ethiopia.webp'),
+  place(/^Sugar Cane Decaf/, 'place-colombia.webp'),
+  place(/^Frutado/, 'place-brazil.webp'),
   async () => {
     const page = await open(390, 844, 2);
     await scene(page, 0.34, 10, -200);
