@@ -36,10 +36,10 @@ export function Wordmark() {
 
 // ---------- Fields ----------
 
-export function Field(props: { label: string; hint?: string; children: (id: string) => JSX.Element }) {
+export function Field(props: { label: string; hint?: string; whole?: boolean; children: (id: string) => JSX.Element }) {
   const id = createUniqueId();
   return (
-    <div class="field">
+    <div class={['field', { whole: !!props.whole }]}>
       <label for={id}>{props.label}</label>
       {props.children(id)}
       <Show when={props.hint}>
@@ -498,6 +498,13 @@ function Frame(props: { sheet: OpenSheet }) {
       onFocusIn={(e) => (before = (e.target as HTMLInputElement).value ?? '')}
       onInput={(e) => setTyping((e.target as HTMLInputElement).value !== before)}
       onFocusOut={() => setTyping(false)}
+      // Enter is done with a field, on every screen. It never saves: that's what the button is for.
+      onKeyDown={(e) => {
+        const el = e.target as HTMLElement;
+        if (e.key !== 'Enter' || e.defaultPrevented || !el.matches("input:not([type='checkbox'], [type='file']), textarea.step-note")) return;
+        e.preventDefault();
+        el.blur();
+      }}
       onPointerDown={(e) => (pressed = e.target === e.currentTarget)}
       onClick={(e) => pressed && e.target === e.currentTarget && leave()}
     >
@@ -535,7 +542,7 @@ function Frame(props: { sheet: OpenSheet }) {
 export const Sheets = () => <For each={sheets()}>{(s) => <Frame sheet={s} />}</For>;
 
 /** A question with big, plain answers. `unanswered`: it was closed without one. */
-export function ask(title: string, text: string, answers: { label: string; sub?: string; danger?: boolean; run?: () => void }[], done = 'Cancel', unanswered?: () => void) {
+export function ask(title: string, text: string, answers: { label: string; sub?: string; main?: boolean; danger?: boolean; run?: () => void }[], done = 'Cancel', unanswered?: () => void) {
   let answered = false;
   openSheet({
     title,
@@ -549,7 +556,7 @@ export function ask(title: string, text: string, answers: { label: string; sub?:
         <div class="answers">
           <For each={answers}>
             {(a) => (
-              <button type="button" class={['btn', { danger: !!a.danger }]} onClick={() => { answered = true; closeSheet(a.run); }}>
+              <button type="button" class={['btn', { primary: !!a.main, danger: !!a.danger }]} onClick={() => { answered = true; closeSheet(a.run); }}>
                 <span>
                   {a.label}
                   <Show when={a.sub}>
@@ -569,7 +576,7 @@ askUnsavedWith((form, save, discard) =>
   ask(
     'Unsaved changes',
     '',
-    [...(form.can?.() === false ? [] : [{ label: form.word?.() ?? 'Save', run: save }]), { label: 'Discard changes', danger: true, run: discard }],
+    [...(form.can?.() === false ? [] : [{ label: form.word?.() ?? 'Save', main: true, run: save }]), { label: 'Discard changes', danger: true, run: discard }],
     'Keep editing',
   ),
 );

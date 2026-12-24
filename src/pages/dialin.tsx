@@ -34,7 +34,6 @@ export function openStartFrom() {
   const base = () => startFor(null, { ...recipe()!, seeds: [] }, [], Date.now(), grinder(), brewer()?.brewing).params;
   openSheet({
     title: 'Start from',
-    done: 'Cancel',
     tall: true,
     view: () => (
       <div class="finder">
@@ -122,7 +121,7 @@ export function openDialIn(at: Spot) {
             )}
           </Field>
           <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
-            <Field label="Water temp">
+            <Field label="Temp">
               {(f) => (
                 <NumberInput
                   id={f}
@@ -139,7 +138,7 @@ export function openDialIn(at: Spot) {
         </div>
         <div class="section-head" ref={(el) => at === 'steps' && setTimeout(() => el.scrollIntoView({ block: 'start' }))}>
           <h2>Steps</h2>
-          <span>{[grams(p().water), ratio(p()), lengthOf(steps())].filter(Boolean).join(', ')}</span>
+          <span>{[grams(p().water), ratio(p()), lengthOf(steps())].filter(Boolean).join(' · ')}</span>
         </div>
         <StepList
           steps={steps()}

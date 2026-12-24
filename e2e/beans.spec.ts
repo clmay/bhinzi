@@ -6,8 +6,8 @@ test('an origin is found by its old name or its new one, from the keyboard alone
   await withAeroPress(page);
   await tab(page, 'Beans');
   await page.getByRole('main').getByRole('button', { name: /^Add/ }).first().click();
-  const beans = sheet(page, 'New beans');
-  await beans.getByLabel('Coffee', { exact: true }).fill('Tangara');
+  const beans = sheet(page, 'Add beans');
+  await beans.getByLabel('Name', { exact: true }).fill('Tangara');
   const origin = beans.getByRole('combobox', { name: 'Origin' });
   await origin.pressSequentially('kayanza');
   await expect(beans.getByRole('option').first()).toHaveText(/Kayanza\s*Burundi, now in Butanyerera/);
@@ -142,8 +142,8 @@ test('every field with usual answers offers them, and takes a new one', async ({
   await expect(field('Tasting notes')).toHaveValue('');
 
   // A coffee brings the rest with it.
-  await field('Coffee').fill('Tanzania');
+  await field('Name').fill('Tanzania');
   await options.filter({ hasText: 'bought before' }).first().click();
-  await expect(field('Coffee')).toHaveValue('Tanzania Aviv Estate');
+  await expect(field('Name')).toHaveValue('Tanzania Aviv Estate');
   await expect(field('Roaster')).toHaveValue('Equiano Coffee');
 });

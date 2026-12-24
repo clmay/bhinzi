@@ -4,7 +4,7 @@ import { blankGear, catalogue, factOf, type Match, type Model, search } from '..
 import { gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
-import { closeSheet, openSheet, saveSheet } from '../nav';
+import { closeSheet, openSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle } from '../next';
 import { Field, NumberInput, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
@@ -32,16 +32,28 @@ const DRAWN: Record<Brewing, string> = {
   moka: 'M11 14.500L9.500 5.500h11l2-1.500M20.500 5.500l1.500 9M11 14.500h11M11 14.500L9 27.500h15l-2-13M20.800 7.500h4.700v7M14.500 3.500h3M9.700 22h13.600',
   other: 'M8 10h13v7a7 7 0 0 1-7 7h0a6 6 0 0 1-6-6zM21 12h2.500a3 3 0 0 1 0 6.500H21M7 27.500h15M12 4.500v2.500M16.500 4.500v2.500',
 };
-export const WayIcon = (props: { brewing: Brewing }) => (
+const Drawing = (props: { path: string }) => (
   <svg class="way" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d={DRAWN[props.brewing]} />
+    <path d={props.path} />
   </svg>
+);
+export const WayIcon = (props: { brewing: Brewing }) => <Drawing path={DRAWN[props.brewing]} />;
+
+const TOOLS = {
+  grinder: 'M11 8.500h10M12 8.500v3.500a4 4 0 0 0 8 0V8.500M10.500 16h11v11.500h-11zM13.500 21h5M16 8.500V5M16 5h7M23 5v2M9 27.500h14',
+  kettle: 'M10.500 11h11l2.500 15.500H8zM12.500 11a3.500 3 0 0 1 7 0M16 8V6M9 21L4.500 13.500H3M22.500 14h3a2 2 0 0 1 2 2.300l-1 6',
+};
+/** What a piece of gear looks like, wherever it's listed. */
+const GearIcon = (props: { gear: Pick<Gear, 'kind' | 'brewing'> }) => (
+  <Show when={props.gear.kind !== 'brewer'} fallback={<WayIcon brewing={props.gear.brewing} />}>
+    <Drawing path={TOOLS[props.gear.kind as 'grinder' | 'kettle']} />
+  </Show>
 );
 
 const WORDS: Record<GearKind, { ask: string; hint: string }> = {
-  brewer: { ask: 'Which one is it?', hint: 'Make or model' },
-  grinder: { ask: 'What do you grind with?', hint: 'Make or model, like Encore' },
-  kettle: { ask: 'And your kettle?', hint: 'Make or model, like Stagg' },
+  brewer: { ask: 'Which brewer?', hint: 'Make or model' },
+  grinder: { ask: 'Which grinder?', hint: 'Make or model, like Encore' },
+  kettle: { ask: 'Which kettle?', hint: 'Make or model, like Stagg' },
 };
 
 const factLine = (g: Gear) =>
@@ -191,16 +203,17 @@ function ends(g: Pick<Gear, 'min' | 'max' | 'finer'>, n: number | null, end: 'fi
 function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: Gear, undo: () => void) => void, back?: () => void) {
   const draft = draftOf(blankGear(kind, name, brewing));
   const { it, edit } = draft;
+  const named = () => !!it().name.trim();
   let done = false;
   openSheet({
-    title: { brewer: 'Your brewer', grinder: 'Your grinder', kettle: 'Your kettle' }[kind],
+    title: { brewer: 'Add a brewer', grinder: 'Add a grinder', kettle: 'Add a kettle' }[kind],
     done: back ? 'Back' : 'Cancel',
     onClose: () => !done && back?.(),
     form: {
       fresh: true,
       changed: draft.changed,
-      can: () => !!it().name.trim(),
-      word: () => 'Add it',
+      can: named,
+      word: () => (named() ? `Add ${kind}` : 'Name it to add it'),
       save: () => {
         done = true;
         let g!: Gear;
@@ -209,14 +222,13 @@ function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: G
       },
     },
     view: () => (
-      <form onSubmit={(e) => { e.preventDefault(); saveSheet(); }}>
+      <>
         <TextField label="Name" value={it().name} onChange={(n) => edit({ name: n })} focus={!name} />
         <Show when={kind === 'brewer'}>
           <Way value={it().brewing} onChange={(b) => edit({ brewing: b })} />
         </Show>
         <Numbers gear={it()} edit={edit} />
-        <button type="submit" hidden />
-      </form>
+      </>
     ),
   });
 }
@@ -266,17 +278,21 @@ function openGear(id: string) {
 const inUse = (g: Gear) => (g.kind === 'grinder' ? grinder()?.id === g.id : g.kind === 'kettle' ? kettle()?.id === g.id : null);
 const use = (g: Gear) => patchSettings(g.kind === 'grinder' ? { grinderId: g.id } : { kettleId: g.id });
 
+/** Said the same way whatever was added, and as easily taken back. */
+const added = (g: Gear, undo: () => void) => toast(`${g.name} added`, undo);
+
 /** Choose between grinders, or add one. */
 export function openGrinders() {
-  if (!gear('grinder').length) return openGearSearch('grinder', () => {});
+  if (!gear('grinder').length) return openGearSearch('grinder', added);
   openSheet({
-    title: 'Your grinders',
+    title: 'Which grinder?',
     view: () => (
       <div class="picks">
         <For each={gearByName('grinder')}>
           {(g) => (
             <div class={['pick', { on: grinder()?.id === g.id }]}>
               <button type="button" class="pick-main" onClick={() => { use(g); closeSheet(); }}>
+                <GearIcon gear={g} />
                 <span class="pick-text">
                   <strong>{g.name}</strong>
                   <span class="facts">{factLine(g)}</span>
@@ -291,8 +307,8 @@ export function openGrinders() {
             </div>
           )}
         </For>
-        <button type="button" class="btn" onClick={() => closeSheet(() => openGearSearch('grinder', () => {}))}>
-          <Icon name="plus" /> Another grinder
+        <button type="button" class="btn" onClick={() => closeSheet(() => openGearSearch('grinder', added))}>
+          <Icon name="plus" /> Add a grinder
         </button>
       </div>
     ),
@@ -311,8 +327,9 @@ export function GearList() {
               <button
                 type="button"
                 class="pick"
-                onClick={() => closeSheet(() => (k === 'brewer' ? addBrewer() : openGearSearch(k, (g) => toast(`${g.name} is now in use`), { title: k === 'grinder' ? 'Which grinder?' : 'Which kettle?' })))}
+                onClick={() => closeSheet(() => (k === 'brewer' ? addBrewer() : openGearSearch(k, added)))}
               >
+                <GearIcon gear={{ kind: k, brewing: 'pourover' }} />
                 <span class="pick-text">
                   <strong>{{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]}</strong>
                 </span>
@@ -329,7 +346,7 @@ export function GearList() {
       <div class="section-head">
         <h2>Your gear</h2>
         <button type="button" class="text-btn" onClick={add}>
-          Add
+          <Icon name="plus" size={18} /> Add
         </button>
       </div>
       <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder, and kettle, and Bhinzi minds their limits.</p>}>
@@ -337,6 +354,7 @@ export function GearList() {
           <For each={rows()}>
             {(g) => (
               <button type="button" class="row" onClick={() => openGear(g.id)}>
+                <GearIcon gear={g} />
                 <span class="row-text">
                   <strong>{g.name}</strong>
                   <small>{factLine(g)}</small>

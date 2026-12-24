@@ -8,7 +8,7 @@ import { lacksCountry, searchPlaces } from '../origin';
 import {
   type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, sameCoffee,
 } from '../model';
-import { closeSheet, go, leave, leaveAll, openSheet, saveSheet } from '../nav';
+import { closeSheet, go, leave, leaveAll, openSheet } from '../nav';
 import { bag as chosen, brewedWith, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
 import { CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
@@ -84,7 +84,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
   });
   return (
     <>
-      <SearchField label="Coffee" value={props.bag.name} onChange={(name) => props.edit({ name })} search={named} placeholder="Name on the bag" focus={props.isNew} />
+      <SearchField label="Name" value={props.bag.name} onChange={(name) => props.edit({ name })} search={named} placeholder="Name on the bag" focus={props.isNew} />
       <Show when={twin()}>
         {(t) => (
           <button type="button" class="btn small" onClick={() => props.edit(again(t()))}>
@@ -141,13 +141,13 @@ export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
   });
   const named = () => !!draft.it().name.trim();
   openSheet({
-    title: from ? 'Another bag' : 'New beans',
+    title: 'Add beans',
     done: 'Cancel',
     form: {
       fresh: true,
       changed: draft.changed,
       can: named,
-      word: () => (named() ? 'Add to the shelf' : 'Name it to add it'),
+      word: () => (named() ? 'Add beans' : 'Name it to add it'),
       save: () => {
         const d = draft.now();
         const bag: Bag = { ...d, name: d.name.trim(), roaster: d.roaster.trim(), ...fresh() };
@@ -157,14 +157,11 @@ export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
           // The first bag is what gets brewed next.
           else if (!chosen()) pickBag(bag);
         });
-        return () => toast(`${bag.name} is on the shelf`, undo);
+        return () => toast(`${bag.name} added`, undo);
       },
     },
     view: () => (
-      <form onSubmit={(e) => { e.preventDefault(); saveSheet(); }}>
-        <Fields bag={draft.it()} edit={draft.edit} isNew />
-        <button type="submit" hidden />
-      </form>
+      <Fields bag={draft.it()} edit={draft.edit} isNew />
     ),
   });
 }
@@ -219,18 +216,18 @@ export function openBag(id: string) {
         <Fields bag={b()} edit={edit} />
         <div class="actions">
           <button type="button" class="btn" onClick={() => leave(() => openNewBag(pickBag, again(current<Bag>(id)!)))}>
-            <Icon name="plus" size={20} /> Bought another
+            <Icon name="plus" size={20} /> Add another
           </button>
           <Show
             when={b().finishedAt}
             fallback={
               <button type="button" class="btn" onClick={() => leave(() => finishBag(id))}>
-                <Icon name="check" size={20} /> Finished it
+                <Icon name="check" size={20} /> Finish the bag
               </button>
             }
           >
-            <button type="button" class="btn" onClick={() => leave(() => toast(`${current<Bag>(id)!.name} is back on the shelf`, undoable(() => patch<Bag>(id, { finishedAt: null }))))}>
-              <Icon name="undo" size={20} /> Back on the shelf
+            <button type="button" class="btn" onClick={() => leave(() => toast(`${current<Bag>(id)!.name} put back on the shelf`, undoable(() => patch<Bag>(id, { finishedAt: null }))))}>
+              <Icon name="undo" size={20} /> Put back on the shelf
             </button>
           </Show>
           <button type="button" class="btn danger" onClick={() => { const name = b().name; closeSheet(() => deleteWithUndo(id, name)); }}>
@@ -332,7 +329,9 @@ function renamedCoffee(was: Bag, is: Bag) {
   }
 }
 
-/** Straight to the one number that's wrong. In grams, like the coffee it's compared with. */
+const per = () => (settings().bagUnit === 'oz' ? OZ : 1);
+
+/** Straight to the one number that's wrong. */
 export function correctLeft(id: string) {
   const draft = editing<Bag>(id);
   if (!draft) return;
@@ -342,8 +341,9 @@ export function correctLeft(id: string) {
     form: draft.form,
     view: () => (
       <>
-        <NumberInput label="Left in the bag, in grams" unit="g" value={leftIn(b(), cups())} onChange={(n) => n !== null && draft.edit(setLeft(draft.now(), n))} />
-        <p class="explain">Weigh it, or make a good guess. A full bag was {grams(b().size!)}.</p>
+        <Field label="Left in the bag" hint={`Weigh it, or make a good guess. A full bag was ${weight(b().size!, settings().bagUnit)}.`}>
+          {(id) => <NumberInput id={id} unit={settings().bagUnit} value={leftIn(b(), cups())! / per()} onChange={(n) => n !== null && draft.edit(setLeft(draft.now(), n * per()))} />}
+        </Field>
       </>
     ),
   });
@@ -389,7 +389,7 @@ export function BeansPage() {
         fallback={
           <div class="empty">
             <Cloth class="border" />
-            <h2>{done().length ? 'The shelf is empty' : 'What are you drinking?'}</h2>
+            <h2>{done().length ? 'No open bags' : 'No beans yet'}</h2>
             <p>Add a bag and Bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
             <button type="button" class="btn primary" onClick={() => openNewBag()}>
               <Icon name="plus" size={20} /> Add beans

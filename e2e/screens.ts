@@ -45,7 +45,7 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   }),
   'unsaved changes': on('Beans', async (page) => {
     await open(/Tanzania Aviv Estate/)(page);
-    await sheet(page).getByRole('combobox', { name: 'Coffee' }).fill('Something else');
+    await sheet(page).getByRole('combobox', { name: 'Name' }).fill('Something else');
     await sheet(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet(page, 'Unsaved changes')).toBeVisible();
   }),

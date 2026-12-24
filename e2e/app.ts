@@ -39,7 +39,7 @@ export async function withAeroPress(page: Page) {
   await sheet(page).getByRole('option', { name: /AeroPress.*Original/ }).first().click();
   await page.getByRole('button', { name: /^Inverted/ }).click();
   await page.getByRole('button', { name: 'That’s the one' }).click();
-  await sheet(page, 'What do you grind with?').getByRole('button', { name: 'Skip' }).click();
-  await sheet(page, 'And your kettle?').getByRole('button', { name: 'Skip' }).click();
+  await sheet(page, 'Which grinder?').getByRole('button', { name: 'Skip' }).click();
+  await sheet(page, 'Which kettle?').getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByRole('button', { name: 'Start brewing' })).toBeVisible();
 }

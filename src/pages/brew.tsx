@@ -2,16 +2,16 @@
 import { PLAIN, wear } from '../colour';
 import type { JSX } from '@solidjs/web';
 import { createMemo, For, Show } from 'solid-js';
-import { cups, find, gear, gearByName, patchSettings, plain, recipes, settings } from '../db';
+import { cups, find, gear, gearByName, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import {
   ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, untweak } from '../next';
+import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak, recipesByName } from '../next';
 import { Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
-import { correctLeft, openNewBag } from './beans';
+import { correctLeft, openBag, openNewBag } from './beans';
 import { openDialIn, openStartFrom, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
@@ -46,16 +46,21 @@ function pickBeans() {
       <div class="picks">
         <For each={openBags()}>
           {(b) => (
-            <button type="button" class={['pick', { on: bag()?.id === b.id }]} onClick={() => { pickBag(b); closeSheet(); }}>
-              <Swatch hue={b.hue} />
-              <span class="pick-text">
-                <strong>{b.name}</strong>
-                <BagFacts bag={b} dose={params()?.dose} />
-              </span>
-              <Show when={bag()?.id === b.id}>
-                <Icon name="check" />
-              </Show>
-            </button>
+            <div class={['pick', { on: bag()?.id === b.id }]}>
+              <button type="button" class="pick-main" onClick={() => { pickBag(b); closeSheet(); }}>
+                <Swatch hue={b.hue} />
+                <span class="pick-text">
+                  <strong>{b.name}</strong>
+                  <BagFacts bag={b} dose={params()?.dose} />
+                </span>
+                <Show when={bag()?.id === b.id}>
+                  <Icon name="check" />
+                </Show>
+              </button>
+              <button type="button" class="text-btn" aria-label={`Edit ${b.name}`} onClick={() => openBag(b.id)}>
+                Edit
+              </button>
+            </div>
           )}
         </For>
         <Show when={openBags().length}>
@@ -65,6 +70,9 @@ function pickBeans() {
               <strong>Something else</strong>
               <span class="facts">Brew without picking a bag</span>
             </span>
+            <Show when={!bag()}>
+              <Icon name="check" />
+            </Show>
           </button>
         </Show>
         <button type="button" class="btn" onClick={() => closeSheet(() => openNewBag((b) => pickBag(b)))}>
@@ -80,10 +88,10 @@ function pickRecipe() {
   const bare = () => gearByName('brewer').filter((g) => !recipes().some((r) => r.brewerId === g.id));
   const way = (id: string | null) => find<Gear>('gear', id)?.brewing ?? 'other';
   openSheet({
-    title: 'How are you brewing?',
+    title: 'Which method?',
     view: () => (
       <div class="picks">
-        <For each={recipes()}>
+        <For each={recipesByName()}>
           {(r) => (
             <div class={['pick', { on: recipe()?.id === r.id }]}>
               <button type="button" class="pick-main" onClick={() => { patchSettings({ recipeId: r.id }); closeSheet(); }}>
@@ -121,10 +129,10 @@ function pickRecipe() {
         </For>
         <div class="pair">
           <button type="button" class="btn" onClick={() => closeSheet(addBrewer)}>
-            <Icon name="plus" size={20} /> Brewer
+            <Icon name="plus" size={20} /> Add a brewer
           </button>
           <button type="button" class="btn" onClick={() => closeSheet(() => openNewRecipe((id) => patchSettings({ recipeId: id })))}>
-            <Icon name="plus" size={20} /> Method
+            <Icon name="plus" size={20} /> Add a method
           </button>
         </div>
       </div>
@@ -143,8 +151,8 @@ export const addBrewer = () =>
           const known = recipes().some((r) => r.brewerId === g.id);
           const add = (g: Gear) =>
             closeSheet(() => {
-              if (!known) beginWith(g);
-              toast(`${g.name} is ready to brew with`);
+              const start = undoable(() => { if (!known) beginWith(g); });
+              toast(`${g.name} added`, () => { start(); undo(); });
             });
           if (known) add(g);
           else whichWayUp(g, undo, again, add);
@@ -212,7 +220,7 @@ function Because() {
     <p class="because">
       <span>{text()}</span>
       <Show when={tweaked()}>
-        <button type="button" onClick={untweak}>Reset</button>
+        <button type="button" onClick={() => toast('Reset to suggested', undoableTweak(untweak))}>Reset</button>
       </Show>
       <Show when={!tweaked() && bag() && !start()?.cup && !start()?.seeded && pastCoffees(cups(), recipe()!, bag()).length}>
         <button type="button" onClick={openStartFrom}>Start from another</button>
@@ -249,7 +257,7 @@ export function BrewPage() {
             >
               <h2>No methods yet</h2>
               <button type="button" class="btn primary" onClick={() => openNewRecipe((id) => patchSettings({ recipeId: id }))}>
-                <Icon name="plus" /> New method
+                <Icon name="plus" /> Add a method
               </button>
             </Show>
           </div>
@@ -260,7 +268,7 @@ export function BrewPage() {
             fallback={
               <div class="no-beans">
                 <button type="button" class="btn" onClick={() => openNewBag((b) => pickBag(b))}>
-                  <Icon name="plus" /> Add your beans
+                  <Icon name="plus" /> Add beans
                 </button>
                 <p>or just brew without them</p>
               </div>

@@ -100,7 +100,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
               <Field label="Grind">
                 {(fid) => <NumberInput id={fid} digits={2} value={c().params.grind} placeholder={c().grindWord} onChange={(grind) => edit({ params: { ...draft.now().params, grind } })} />}
               </Field>
-              <Field label="Water temp">
+              <Field label="Temp">
                 {(fid) => (
                   <NumberInput
                     id={fid}
@@ -111,7 +111,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   />
                 )}
               </Field>
-              <Field label="Brewer">
+              <Field label="Brewer" whole>
                 {(fid) => (
                   <select
                     id={fid}
@@ -131,10 +131,10 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   </select>
                 )}
               </Field>
-              <Field label="Brew time">
+              <Field label="Time">
                 {(fid) => <NumberInput id={fid} parse={parseClock} format={clock} placeholder="Not timed" value={c().secs} onChange={(secs) => edit({ secs })} />}
               </Field>
-              <Field label="Brewed at">
+              <Field label="Brewed at" whole>
                 {(fid) => (
                   <input
                     id={fid}
@@ -149,7 +149,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   />
                 )}
               </Field>
-              <Field label="Beans">
+              <Field label="Beans" whole>
                 {(fid) => (
                   <select
                     id={fid}
@@ -223,7 +223,7 @@ export function JournalPage() {
             <h2>No cups yet</h2>
             <p>Each brew lands here by itself, with everything needed to make it again.</p>
             <button type="button" class="btn primary" onClick={() => go('brew')}>
-              Make the first
+              Brew your first cup
             </button>
           </div>
         }
@@ -255,8 +255,9 @@ export function JournalPage() {
                         <Show when={c.roaster || bagOf(c)?.origin || bagOf(c)?.notes.length}>
                           <small>{[c.roaster, bagOf(c)?.origin, bagOf(c)?.notes.join(', ')].filter(Boolean).join(' · ')}</small>
                         </Show>
-                        <small>{[timeOfDay(c.at), brewedWith(c), c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
+                        <small>{[timeOfDay(c.at), brewedWith(c), c.day === null ? '' : `Day ${c.day}`].filter(Boolean).join(' · ')}</small>
                       </span>
+                      <Icon name="right" size={18} />
                     </button>
                   )}
                 </For>

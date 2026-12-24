@@ -166,9 +166,9 @@ export function readBackup(text: string): Rec[] {
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error("That file isn’t a Bhinzi backup.");
+    throw new Error("That file isn’t a Bhinzi backup");
   }
-  if (!file || !Array.isArray(file.records) || !Number.isInteger(file.bhinzi) || file.bhinzi < 1) throw new Error("That file isn’t a Bhinzi backup.");
+  if (!file || !Array.isArray(file.records) || !Number.isInteger(file.bhinzi) || file.bhinzi < 1) throw new Error("That file isn’t a Bhinzi backup");
   if (file.bhinzi > FORMAT) throw new Error('That backup is from a newer Bhinzi. Close and reopen the app to update it, then try again.');
   const rows = file.bhinzi >= 3 ? file.records : fromPrototype1(file.records);
   // Upgraded rows come later and win over the ones they replace.

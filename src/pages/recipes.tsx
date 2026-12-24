@@ -8,7 +8,7 @@ import { closeSheet, type Form, leave, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe, titleOf } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
 import { FILTERS, STEPS, suggest } from '../suggest';
-import { Combo, Field, IconButton, NumberInput, SearchField, TextField, toast } from '../ui';
+import { Choice, Combo, Field, IconButton, NumberInput, SearchField, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
 import { openGearSearch, WayIcon } from './gear';
 import { Ways } from './welcome';
@@ -37,7 +37,7 @@ export function openNewRecipe(then: (id: string) => void) {
     openSheet({ title: 'How does it brew?', done: 'Cancel', view: () => <Ways then={(g) => closeSheet(() => openTechniques(g, then))} /> });
   if (!gear('brewer').length) return another();
   openSheet({
-    title: 'New method',
+    title: 'Add a method',
     done: 'Cancel',
     view: () => (
       <div class="picks">
@@ -57,7 +57,7 @@ export function openNewRecipe(then: (id: string) => void) {
           )}
         </For>
         <button type="button" class="btn" onClick={() => closeSheet(another)}>
-          <Icon name="plus" /> Another brewer
+          <Icon name="plus" /> Add a brewer
         </button>
       </div>
     ),
@@ -85,7 +85,7 @@ function openTechniques(g: Gear, then: (id: string) => void) {
       id = addRecipe(second ? { ...made, name: `${g.name}, ${t.how.toLowerCase()}` } : made);
       then(id);
     });
-    return () => toast(`${titleOf(find<Recipe>('recipe', id)!)} is ready`, undo);
+    return () => toast(`${titleOf(find<Recipe>('recipe', id)!)} added`, undo);
   };
   let picked = false;
   const pick = (t: Technique, edit = false) => {
@@ -159,11 +159,11 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
               <Show when={falls(i)}>
                 <p class="warn">An earlier step already reads more than this.</p>
               </Show>
-              <input type="text" class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => set(i, { note: e.currentTarget.value })} />
+              <textarea rows={1} class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => set(i, { note: e.currentTarget.value })} />
               <Show when={pours() && (poured(props.steps, i) ?? 0) > 0}>
                 <label class="check">
-                  <input type="checkbox" class="switch" checked={!!s().elsewhere} onChange={(e) => set(i, { elsewhere: e.currentTarget.checked })} />
                   This water isn’t from the kettle
+                  <input type="checkbox" class="switch" checked={!!s().elsewhere} onChange={(e) => set(i, { elsewhere: e.currentTarget.checked })} />
                 </label>
               </Show>
             </li>
@@ -208,7 +208,7 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
         put(made);
         added!(id);
       });
-      return () => toast(`${titleOf(made)} is ready`, undo);
+      return () => toast(`${titleOf(made)} added`, undo);
     },
   });
   openSheet({
@@ -239,14 +239,11 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
           )}
         </Field>
         <Show when={itsBrewer()?.brewing === 'aeropress'}>
-          <label class="check wide">
-            Inverted
-            <input type="checkbox" class="switch" checked={isInverted(r())} onChange={(e) => turn(e.currentTarget.checked)} />
-          </label>
+          <Choice label="Which way up" options={[{ value: 'upright', label: 'Upright' }, { value: 'inverted', label: 'Inverted' }]} value={isInverted(r()) ? 'inverted' : 'upright'} onChange={(way) => (way === 'inverted') !== isInverted(draft.now()) && turn(way === 'inverted')} />
         </Show>
         <div class="grid">
           <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && edit({ dose: Math.min(200, n) })} />}</Field>
-          <Field label="Water temp">
+          <Field label="Temp">
             {(f) => (
               <NumberInput
                 id={f}
@@ -264,7 +261,7 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
         <div class="section-head">
           <h2>Steps</h2>
           <span>
-            {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(', ')}
+            {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(' · ')}
           </span>
         </div>
         <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => edit({ steps: fn(draft.now().steps) })} />

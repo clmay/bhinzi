@@ -63,7 +63,7 @@ export const Ways = (props: { then: (g: Gear, undo: () => void, again: () => voi
 
 export function addSample() {
   loadSample();
-  toast('Sample beans and cups added', eraseSample, 'Clear');
+  toast('Sample data added', eraseSample, 'Clear');
 }
 
 /** Setup is done: a recipe for each brewer, the first one picked up next, then what else they own. */
@@ -94,7 +94,7 @@ export const WelcomePage = () => (
         <>
           <KeepCard />
           <div class="welcome-more">
-            <button type="button" class="btn" onClick={() => { loadSample(); setTimeout(() => window.scrollTo(0, 0)); toast('Sample data added. Clear it in Settings'); }}>
+            <button type="button" class="btn" onClick={() => { addSample(); setTimeout(() => window.scrollTo(0, 0)); }}>
               Look around with sample data
             </button>
             <RestoreButton label="I have a backup" class="text-btn center" />
@@ -107,7 +107,7 @@ export const WelcomePage = () => (
           <For each={gear('brewer')}>
             {(g) => (
               <button type="button" class="chip on" aria-label={`Remove ${g.name}`} onClick={() => remove(g.id)}>
-                {g.name}{g.brewing === 'aeropress' && g.inverted ? ', inverted' : ''}
+                {g.name}{g.brewing === 'aeropress' ? (g.inverted ? ', inverted' : ', upright') : ''}
                 <Icon name="x" size={14} />
               </button>
             )}

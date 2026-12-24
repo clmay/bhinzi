@@ -10,6 +10,9 @@ import { clearToast, now, toast } from './ui';
 /** What a recipe is called, wherever it's shown. Two for one AeroPress are told apart by which way up it goes. */
 export const titleOf = (r: Pick<Recipe, 'name' | 'inverted' | 'brewerId'>) => (find<Gear>('gear', r.brewerId)?.brewing === 'aeropress' ? saysWay(r) : r.name);
 
+/** Every method, in the order lists show them. */
+export const recipesByName = () => recipes().sort((a, b) => titleOf(a).localeCompare(titleOf(b), undefined, { numeric: true }));
+
 /** How a cup was brewed, wherever it's shown. */
 export const brewedWith = (c: Pick<Cup, 'method' | 'inverted' | 'brewerId'>) =>
   c.method && !c.inverted && find<Gear>('gear', c.brewerId)?.brewing === 'aeropress' ? `${c.method}, upright` : methodOf(c);
