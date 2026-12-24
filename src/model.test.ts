@@ -69,7 +69,7 @@ test('a review becomes one change for next time', () => {
   expect(changeText(sour.params, { grind: 11, dose: 18 })).toBe('Grind finer, 12 → 11 and more coffee, 17 → 18 g');
 });
 
-test('the next cup starts from the last at the same freshness, then the last, then the recipe', () => {
+test('the next cup starts from the last one, however fresh the beans were, or else the recipe', () => {
   const r = recipe();
   const old = bag({ roasted: '2026-10-01' });
   const now = bag({ roasted: '2026-12-01' });
@@ -79,7 +79,7 @@ test('the next cup starts from the last at the same freshness, then the last, th
   const staleThen = cup(old, r, noon('2026-11-20'), { params: params(8) });
   expect(startFor(now, r, [], at).params.grind).toBe(12);
   expect(startFor(now, r, [staleThen], at).params.grind).toBe(8);
-  expect(startFor(now, r, [staleThen, peakThen], at).cup).toBe(peakThen);
+  expect(startFor(now, r, [peakThen, staleThen], at).cup).toBe(staleThen);
   // Not another coffee's, not another recipe's, not a thrown-out one.
   expect(startFor(bag({ name: 'Other' }), r, [peakThen], at).cup).toBeUndefined();
   expect(startFor(now, recipe(), [peakThen], at).cup).toBeUndefined();
@@ -157,15 +157,6 @@ test('editing a recipe reaches new coffees, never one already brewed', () => {
   expect(from(bag({ name: 'Other' }))).toMatchObject({ params: { dose: 30, water: 330, temp: 80, grind: 20 } });
   // Brewed by the recipe's word: a number added to the recipe later isn't this coffee's.
   expect(from(bag(), [{ ...made, params: { ...made.params, grind: null } }]).params.grind).toBeNull();
-});
-
-test('says when the numbers come from an older cup', () => {
-  const r = recipe();
-  const b = bag();
-  const young = cup(b, r, noon('2026-12-03'));
-  const newer = cup(b, r, noon('2026-12-10'));
-  expect(startFor(b, r, [young, newer], noon('2026-12-12'))).toMatchObject({ cup: newer, older: false });
-  expect(startFor(bag({ roasted: '2026-12-11' }), r, [young, newer], noon('2026-12-12'))).toMatchObject({ cup: young, older: true });
 });
 
 test('a setting belongs to its grinder', () => {
@@ -289,13 +280,13 @@ test('espresso: the basket rules the coffee, and the cup is what comes out', () 
   expect(at(17, 12)).toMatchObject([{ what: 'beans', stop: true, fix: undefined }]);
 });
 
-test('a shot off its time asks for another grind, unless it tasted right', () => {
+test('only the review of a shot asks for a change, not how long it ran', () => {
   const p = { dose: 18, water: 36, temp: 93, grind: 12, nudge: 0 };
-  const shot = (x: Partial<Cup>) => cup(null, recipe(), 1, { params: p, espresso: true, aim: 28, secs: 28, ...x });
+  const shot = (x: Partial<Cup>) => cup(null, recipe(), 1, { params: p, espresso: true, secs: 28, ...x });
   expect(suggestion(shot({}))).toBeNull();
-  expect(suggestion(shot({ secs: 18 }))).toEqual({ grind: 11 });
-  expect(suggestion(shot({ secs: 41 }))).toEqual({ grind: 13 });
-  expect(suggestion(shot({ secs: 18, taste: 0 }))).toBeNull();
+  expect(suggestion(shot({ secs: 18 }))).toBeNull();
+  expect(suggestion(shot({ secs: 41 }))).toBeNull();
+  expect(suggestion(shot({ secs: 41, taste: -1 }))).toEqual({ grind: 11 });
   expect(suggestion(shot({ body: -1 }))).toEqual({ water: 32 });
   expect(changeText(p, { water: 32 })).toBe('Less out, 36 → 32 g');
 });
@@ -333,7 +324,7 @@ test('a drip machine heats its own water, and overflows past its tank', () => {
   const at = (water: number) => problemsWith({ params: { ...baseParams(r), water }, steps: r.steps, brewer: pot, kettle: gear({ kind: 'kettle', holds: 500 }), left: null });
   expect(at(1250)).toEqual([]);
   expect(at(1400)).toMatchObject([{ what: 'brewer', stop: true, fix: { water: 1250 } }]);
-  expect(startOn(encore({ start: { release: 18, pourover: 15 } }), 'drip')).toBe(18);
+  expect(startOn(encore({ start: { release: 18, pourover: 15 } }), 'drip')).toEqual({ at: 18, estimated: true });
 });
 
 test('everything poured over coffee by hand starts with a bloom', () => {
@@ -358,11 +349,11 @@ test('a grinder starts at its published number, and only the gaps are worked out
   const esp = encore({ min: 1, max: 40, start: chart });
   const at = (how: string, g = esp) => {
     const t = TECHNIQUES.find((x) => x.how === how)!;
-    return startOn(g, t.brewing, t.grindWord);
+    return startOn(g, t.brewing, t.grindWord)?.at;
   };
   expect(['Classic', 'Stovetop', 'Upright', 'Inverted', 'Three pours', 'Steep and release', 'Unhurried'].map((h) => at(h))).toEqual([15, 20, 22, 22, 25, 28, 32]);
   // Whatever word the recipe uses, the published number stands.
-  expect(startOn(esp, 'aeropress', 'Like sand')).toBe(22);
+  expect(startOn(esp, 'aeropress', 'Like sand')?.at).toBe(22);
   // A pour-over number is a V60's: flat beds, drip machines, and Chemexes are coarser.
   expect(['Gentle pulses', 'A good pot', 'Big batch'].map((h) => at(h))).toEqual([28, 28, 30]);
   // No French press on the chart: a Chemex goes as coarse as the chart does, and French press has no number.
@@ -458,4 +449,22 @@ test('nothing ready-made is topped up, and what we wrote is already in today’s
     const r = { id: 'r', type: 'recipe', brewerId: null, dose: t.dose, steps: t.steps, seeds: [] };
     expect(upgrade([r]), t.how).toEqual([]);
   }
+});
+
+test('a first grind says when it is only an estimate, until there is one that was used', () => {
+  const r = recipe({ grind: null, grindWord: 'Medium-fine' });
+  const from = (g: Gear, cups: Cup[] = []) => startFor(bag(), r, cups, noon('2026-12-12'), g, 'aeropress');
+  expect(from(encore({ start: { aeropress: 12 } }))).toMatchObject({ params: { grind: 12 }, estimated: false });
+  const guess = encore({ start: { espresso: 5, pourover: 15 } });
+  expect(from(guess)).toMatchObject({ params: { grind: 11 }, estimated: true });
+  expect(from(encore({ start: {} }))).toMatchObject({ params: { grind: null }, estimated: false });
+  const used = cup(bag(), r, noon('2026-12-11'), { grinderId: guess.id, params: { ...baseParams(r), grind: 11 } });
+  expect(from(guess, [used])).toMatchObject({ params: { grind: 11 }, estimated: false });
+});
+
+test('what a step is called changes nothing', () => {
+  const r = recipe();
+  const called = (name: string) => r.steps.map((s) => ({ ...s, name }));
+  const all = (steps: typeof r.steps) => JSON.stringify([needs(steps), fromKettle(steps), lengthOf(steps), scaleSteps(steps, 100).map((s) => s.to), problemsWith({ params: baseParams(r), steps, brewer: gear({ holds: 100 }), kettle: null, left: 5 })]);
+  for (const name of ['Pour', 'Top up', 'Fill', 'Brew', 'Shot', '']) expect(all(called(name)), name).toBe(all(called('Anything')));
 });

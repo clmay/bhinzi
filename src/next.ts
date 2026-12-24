@@ -104,6 +104,9 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
   return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked };
 });
 
+/** The grind is worked out, not published or used before, and it hasn't been changed since. */
+export const estimated = () => !!start()?.estimated && params()?.grind === start()!.params.grind;
+
 /** Change the next cup of this coffee, and the ones that follow from it. `pours` go with the water they add up to. */
 export function tweak(change: Partial<Params>, pours?: Step[]) {
   const key = keyOf(bag()?.id, recipe()?.id);
@@ -178,7 +181,7 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     grinderId: grinder()?.id ?? null,
     fine: fineOf(grinder()),
     secs: null,
-    ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'espresso' ? { espresso: true, aim: l.steps.at(-1)?.secs ?? null } : {}),
+    ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'espresso' ? { espresso: true } : {}),
     tossed: false,
     rating: 0,
     taste: null,

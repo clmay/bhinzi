@@ -57,7 +57,7 @@ test('prototype 1 data becomes bags, recipes, and cups', () => {
   expect(r.steps.map((s) => s.to)).toEqual([40, 160, null, 280]);
   expect(r).toMatchObject({ brewerId: 'br', filter: 'Metal' });
   expect(all.find((x) => x?.id === 'br')).toMatchObject({ type: 'gear', kind: 'brewer', holds: 296 });
-  // The dial-in's freshness stage still decides the dose.
+  // The dial-in's freshness stage decides the dose until there's a cup.
   expect(startFor(b, r, [], noon('2026-12-10')).params.dose).toBe(17);
   expect(startFor(b, r, [], noon('2026-12-28')).params.dose).toBe(18);
   // A coffee without a bag comes along as a finished one, and different pours become a recipe of their own.
@@ -201,7 +201,7 @@ test('what is in a backup, at this format', () => {
       "bag": "createdAt deletedAt finishedAt fixes gone hue id link name notes origin price process roast roasted roaster sample size type updatedAt",
       "brewing": "pourover drip espresso aeropress french release moka other",
       "colours": "sunrise lake clay savanna indigo caramel dusk latte cobalt mist paper charcoal cherry rose plum leaf",
-      "cup": "adjust aim at bagId body brewerId coffee createdAt day deletedAt espresso fine grindWord grinderId hue id inverted method note params rating recipeId roaster sample secs steps taste tossed type updatedAt",
+      "cup": "adjust at bagId body brewerId coffee createdAt day deletedAt espresso fine grindWord grinderId hue id inverted method note params rating recipeId roaster sample secs steps taste tossed type updatedAt",
       "format": 5,
       "gear": "brewing createdAt deletedAt filters finer holds id inverted kind max min name sample start step type updatedAt",
       "params": "dose grind nudge temp water",

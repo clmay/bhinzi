@@ -301,3 +301,28 @@ test('adding gear from Settings leaves the next cup alone, and from the card itâ
   await add('brewer', 'Second Dripper');
   await expect(main.getByRole('button', { name: /^Method Second Dripper/ })).toBeVisible();
 });
+
+test('a grind that was worked out says so, until itâ€™s changed', async ({ page }) => {
+  await page.goto('./');
+  const now = Date.now();
+  const base = { createdAt: now, updatedAt: now, deletedAt: null };
+  const gear = { ...base, type: 'gear', holds: null, filters: [], min: null, max: null, step: 1, finer: 'low', start: {} };
+  const records = [
+    { ...gear, id: 'gg', kind: 'grinder', name: 'Mill', brewing: 'other', min: 1, max: 40, start: { espresso: 5, pourover: 15 } },
+    { ...gear, id: 'gb', kind: 'brewer', name: 'Clever', brewing: 'release' },
+    { ...base, id: 'r', type: 'recipe', name: 'Clever', brewerId: 'gb', grinderId: null, dose: 15, temp: 93, grind: null, grindWord: 'Medium', filter: 'Paper', steps: [{ name: 'My own word', to: 250, secs: 60, note: '' }], seeds: [] },
+  ];
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ bhinzi: 5, exportedAt: now, records })) });
+  await page.getByRole('button', { name: 'Grind, est., 15. Change' }).click();
+  const dial = sheet(page, 'Dial in');
+  await expect(dial.getByText(/^The grind is an estimate for the Mill/)).toBeVisible();
+  await dial.getByLabel('Grind').fill('17');
+  await dial.getByLabel('Grind').press('Enter');
+  await expect(dial.getByText(/^The grind is an estimate/)).toHaveCount(0);
+  await dial.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Grind, 17. Change' })).toBeVisible();
+  // A step goes by its own name.
+  await page.getByRole('button', { name: 'Start brewing' }).click();
+  await page.getByRole('button', { name: 'All set' }).click();
+  await expect(page.getByText('First, my own word to').first()).toBeVisible();
+});

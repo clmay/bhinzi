@@ -7,7 +7,7 @@ import {
   ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { Beans, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
@@ -145,7 +145,7 @@ function Amounts() {
     <div class="tiles">
       <Amount label="Coffee" unit="g" at="dose" value={grams(p().dose).replace(' g', '')} />
       <Amount label={espresso() ? 'Out' : 'Water'} unit="g" at="steps" value={grams(p().water).replace(' g', '')} />
-      <Amount label="Grind" at="grind" value={grindText(p(), recipe()!.grindWord)} />
+      <Amount label={estimated() ? 'Grind, est.' : 'Grind'} at="grind" value={grindText(p(), recipe()!.grindWord)} />
       <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
         <Amount label="Temp" at="temp" unit={p().temp === null ? undefined : `°${settings().temp}`} value={p().temp === null ? '–' : degrees(p().temp, settings().temp).replace(/°.*/, '')} />
       </Show>
@@ -165,7 +165,6 @@ function Because() {
     if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the method’s grind';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
     const change = wanted && changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine);
-    if (s.older) return `Like your cup on ${new Date(s.cup.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, when the beans were this fresh`;
     return change ? `${change}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? 'today’s' : 'your last'} cup`;
   });
   return (

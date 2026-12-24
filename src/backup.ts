@@ -105,7 +105,7 @@ export function clean(r: Raw): Rec | null {
         grinderId: okId(r.grinderId) ? r.grinderId : null,
         fine: typeof r.fine === 'number' && Number.isFinite(r.fine) && r.fine ? r.fine : -1,
         secs: num(r.secs),
-        ...(r.espresso === true ? { espresso: true, aim: num(r.aim) } : {}),
+        ...(r.espresso === true ? { espresso: true } : {}),
         tossed: r.tossed === true,
         rating: Math.min(5, Math.round(num(r.rating) ?? 0)),
         taste: axis(r.taste),

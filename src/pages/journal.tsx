@@ -39,7 +39,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
     // Picking the one it already has changes nothing: its method and steps stay.
     if ((g?.id ?? null) === (draft.now().brewerId ?? null) && inverted === !!draft.now().inverted) return;
     const shot = g?.brewing === 'espresso';
-    edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: inverted || undefined, recipeId: '', steps: undefined, espresso: shot || undefined, aim: shot ? 28 : undefined });
+    edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: inverted || undefined, recipeId: '', steps: undefined, espresso: shot || undefined });
   };
   const setBeans = (b: Bag | null) =>
     (b?.id ?? null) !== draft.now().bagId &&

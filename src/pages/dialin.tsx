@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import { type Gear, grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, type Recipe, scaleSteps, standing, startFor, type Step, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { print } from '../draft';
-import { aboutCoffee, bag, brewer, dropDials, grinder, keepDials, params, pickRecipe, recipe, recipesByName, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { aboutCoffee, bag, brewer, dropDials, estimated, grinder, keepDials, params, pickRecipe, recipe, recipesByName, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { DoseInput, Field, NumberInput, Pick, TempInput, toast } from '../ui';
 import { Swatch } from '../scene';
 import { addBrewer } from './brew';
@@ -150,6 +150,9 @@ export function openDialIn(at?: Spot) {
             </Field>
           </Show>
         </div>
+        <Show when={estimated()}>
+          <p class="hint">The grind is an estimate for the {grinder()!.name}, worked out from its other settings.</p>
+        </Show>
         <div class="section-head" ref={(el) => at === 'steps' && setTimeout(() => el.scrollIntoView({ block: 'start' }))}>
           <h2>Steps</h2>
           <span>{[grams(p().water), ratio(p()), lengthOf(steps())].filter(Boolean).join(' · ')}</span>

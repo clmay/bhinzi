@@ -135,9 +135,8 @@ export interface Cup extends Base {
   fine: number;
   /** Seconds the brew took; null if it was logged without the timer. */
   secs: number | null;
-  /** Espresso: `water` is what came out, and `aim` how long the shot was meant to take. */
+  /** Espresso: `water` is what came out. */
   espresso?: boolean;
-  aim?: number | null;
   /** The coffee was used but the brew was thrown out. */
   tossed: boolean;
   rating: number; // 0 = not rated
@@ -302,19 +301,20 @@ export function fineOf(g: Gear | null | undefined): number {
  * easily changed. Only what a chart leaves out is worked out from the points it has. "Pour-over" on a chart means a V60,
  * so the recipe's word places flat beds and Chemexes on the coarser side of it.
  */
-export function startOn(g: Gear | null | undefined, b: Brewing, word = ''): number | undefined {
+export function startOn(g: Gear | null | undefined, b: Brewing, word = ''): { at: number; estimated: boolean } | undefined {
   if (!g) return undefined;
   const s = g.start;
   const between = (from: number | undefined, to: number | undefined, part: number) => (from === undefined || to === undefined ? undefined : from + (to - from) * part);
   const w = word.trim().toLowerCase();
   const plain = b === 'pourover' && /^medium(-coarse)?$/.test(w) ? undefined : s[b];
-  if (plain !== undefined || b === 'espresso' || b === 'moka') return plain;
+  if (plain !== undefined) return { at: plain, estimated: false };
+  if (b === 'espresso' || b === 'moka') return undefined;
   const medium = s.release ?? between(s.pourover, s.french, 0.35);
   const at =
     b === 'aeropress' ? between(s.espresso ?? s.moka, s.pourover, 0.6)
     : b === 'french' ? undefined
     : { 'medium-fine': s.pourover, 'medium-coarse': between(medium, s.french, 0.5) ?? medium, coarse: s.french }[w] ?? medium ?? s.pourover;
-  return at === undefined ? undefined : onDial(g, at);
+  return at === undefined ? undefined : { at: onDial(g, at), estimated: true };
 }
 
 /** The nearest setting the dial really has. */
@@ -471,13 +471,11 @@ export const ratio = (p: Params) => (p.dose > 0 ? `1:${Math.round((p.water / p.d
 
 // ---------- Dialling in ----------
 
-/** The change a review asks for. One grind step for flavour, about 6% more or less coffee for strength. */
-export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | 'espresso' | 'aim' | 'secs'>): Partial<Params> | null {
+/** The change a review asks for, and nothing but the review. One grind step for flavour, about 6% more or less coffee for strength. */
+export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | 'espresso'>): Partial<Params> | null {
   const out: Partial<Params> = {};
   const p = c.params;
-  // A shot that ran well off its time says so itself, unless the taste has been judged.
-  const off = c.espresso && c.aim && c.secs !== null ? c.secs - c.aim : 0;
-  const taste = c.taste ?? (Math.abs(off) > 5 ? Math.sign(off) : 0);
+  const { taste } = c;
   if (taste) {
     // Sour is under-extracted: finer. Bitter is over-extracted: coarser.
     if (p.grind !== null) out.grind = Math.max(0, tidy(p.grind - taste * c.fine));
@@ -498,13 +496,16 @@ export interface Start {
   /** Which cup the numbers come from; undefined = the recipe, or numbers brought in with it. */
   cup?: Cup;
   seeded: boolean;
-  /** The cup isn't the latest of this coffee, but the latest from when it was as fresh as now. */
-  older: boolean;
   /** The cup was ground on another grinder, so its setting doesn't count here. */
   moved: boolean;
+  /** The grind is worked out from other settings on this grinder's chart, not one published for this or used before. */
+  estimated: boolean;
 }
 
-/** The numbers to begin the next cup from. The recipe only starts a coffee off: once it has been brewed, its own cups decide. */
+/**
+ * The numbers to begin the next cup from: this coffee's last cup by this recipe, with the change its review asked for. The
+ * recipe only starts a coffee off.
+ */
 export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[], now: number, grinder: Gear | null = null, brewing: Brewing = 'other'): Start {
   const mill = grinder?.id ?? null;
   /** A setting only means something on the grinder it was made with. */
@@ -513,31 +514,36 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   const usual = (byRecipe: boolean) =>
     (byRecipe && recipe.grinderId === mill ? recipe.grind : null) ??
     cups.find((c) => !c.tossed && informs(c, recipe) && c.grinderId === mill && c.params.grind !== null)?.params.grind ??
-    startOn(grinder, brewing, recipe.grindWord) ??
     null;
-  const settled = (p: Params, byRecipe = true): Params => (p.grind === null && !p.nudge ? { ...p, grind: usual(byRecipe) } : p);
-  const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
+  /** With somewhere to begin on the grinder, if there's no setting yet. */
+  const settled = (p: Params, byRecipe = true): { params: Params; estimated: boolean } => {
+    if (p.grind !== null || p.nudge) return { params: p, estimated: false };
+    const used = usual(byRecipe);
+    const first = used === null ? startOn(grinder, brewing, recipe.grindWord) : undefined;
+    return { params: { ...p, grind: used ?? first?.at ?? null }, estimated: !!first?.estimated };
+  };
   const mine = cups.filter((c) => !c.tossed && informs(c, recipe)).sort((a, b) => b.at - a.at);
-  const known: { phase: Phase | null; at: number; params: Params; steps?: Step[]; cup?: Cup }[] = [
-    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ phase: phaseOf(cup.day), at: cup.at, params: dial(nextParams(cup), cup.grinderId), steps: cup.steps, cup })),
-    ...recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).map((s) => ({ ...s, params: dial(s.params, recipe.grinderId) })),
-  ].sort((a, b) => b.at - a.at);
-  const best = known.find((s) => s.phase === phase) ?? known[0];
+  // Dial-ins from prototype 1 could be given for a stage of freshness. They count until there's a cup.
+  const phase = phaseOf(bag ? ageOn(bag.roasted, now) : null);
+  const seeds = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag))).sort((a, b) => +(b.phase === phase) - +(a.phase === phase) || b.at - a.at);
+  const known: { params: Params; steps?: Step[]; cup?: Cup }[] = [
+    ...mine.filter((c) => cupOf(c, bag)).map((cup) => ({ params: dial(nextParams(cup), cup.grinderId), steps: cup.steps, cup })),
+    ...seeds.map((s) => ({ steps: s.steps, params: dial(s.params, recipe.grinderId) })),
+  ];
+  const best = known[0];
   if (!best) {
-    return { params: settled({ ...baseParams(recipe), grind: null }), seeded: false, older: false, moved: false };
+    return { ...settled({ ...baseParams(recipe), grind: null }), seeded: false, moved: false };
   }
   let params = { ...best.params };
   // This coffee's own setting on this grinder, even from before a spell on another one.
   if (params.grind === null && !params.nudge) params = { ...params, grind: known.find((k) => k.params.grind !== null)?.params.grind ?? null };
   // Brewed by the recipe's word on this very grinder: a number put in the recipe since isn't this coffee's.
-  params = settled(params, best.cup?.grinderId !== mill);
   return {
-    params,
+    ...settled(params, best.cup?.grinderId !== mill),
     // Pours belong to the recipe they were brewed with; another for the same brewer has its own.
     steps: !best.cup || best.cup.recipeId === recipe.id ? best.steps : undefined,
     cup: best.cup,
     seeded: !best.cup,
-    older: best !== known[0],
     moved: !!best.cup && best.cup.params.grind !== null && best.cup.grinderId !== mill,
   };
 }
