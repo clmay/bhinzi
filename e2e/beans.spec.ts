@@ -102,3 +102,48 @@ test('a bag wears the colours it’s given, by hand, by key, or from a photo', a
   await page.reload();
   await expect(page.getByRole('button', { name: /Tanzania Aviv Estate/ })).toHaveAttribute('data-hue', chosen);
 });
+
+test('every field with usual answers offers them, and takes a new one', async ({ page }) => {
+  await withSample(page);
+  await tab(page, 'Beans');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const beans = sheet(page);
+  const options = beans.getByRole('option');
+  const field = (name: string) => beans.getByRole('combobox', { name, exact: true });
+
+  // A tap shows what there is, the user's own first. Slips are forgiven.
+  await field('Roaster').click();
+  await expect(options.first()).toHaveText(/Equiano Coffee\s*Used before/);
+  await field('Roaster').fill('stumptwon');
+  await options.filter({ hasText: 'Stumptown' }).click();
+  await expect(field('Roaster')).toHaveValue('Stumptown Coffee Roasters');
+  await field('Roaster').fill('My Garage');
+  await options.filter({ hasText: 'Add “My Garage”' }).click();
+  await expect(field('Roaster')).toHaveValue('My Garage');
+  await expect(options).toHaveCount(0);
+
+  await beans.getByText('More about it').click();
+  await field('Process').fill('carb');
+  await field('Process').press('ArrowDown');
+  await field('Process').press('Enter');
+  await expect(field('Process')).toHaveValue('Carbonic maceration');
+
+  // Several tasting notes in a row, one of them new, and one left half-typed.
+  await field('Tasting notes').fill('jasm');
+  await options.filter({ hasText: /^jasmine$/ }).click();
+  await field('Tasting notes').fill('burnt toast');
+  await field('Tasting notes').press('Enter');
+  await field('Tasting notes').fill('plum');
+  await field('Tasting notes').press('Escape');
+  await field('Process').click();
+  await expect(options.first()).toBeVisible();
+  await field('Process').press('Escape');
+  for (const note of ['jasmine', 'burnt toast', 'plum']) await expect(beans.getByRole('button', { name: `Remove ${note}` })).toBeVisible();
+  await expect(field('Tasting notes')).toHaveValue('');
+
+  // A coffee brings the rest with it.
+  await field('Coffee').fill('Tanzania');
+  await options.filter({ hasText: 'bought before' }).first().click();
+  await expect(field('Coffee')).toHaveValue('Tanzania Aviv Estate');
+  await expect(field('Roaster')).toHaveValue('Equiano Coffee');
+});

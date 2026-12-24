@@ -7,7 +7,8 @@ import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, o
 import { closeSheet, type Form, leave, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
-import { Field, IconButton, NumberInput, TextField, toast } from '../ui';
+import { FILTERS, STEPS, suggest } from '../suggest';
+import { Combo, Field, IconButton, NumberInput, SearchField, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
 import { openGearSearch, WayIcon } from './gear';
 import { Ways } from './welcome';
@@ -138,7 +139,7 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
           {(s, i) => (
             <li class="card">
               <div class="step-head">
-                <input type="text" aria-label={`Step ${i + 1} name`} value={s().name} placeholder={`Step ${i + 1}`} autocomplete="off" onInput={(e) => set(i, { name: e.currentTarget.value })} />
+                <Combo label={`Step ${i + 1} name`} value={s().name} placeholder={`Step ${i + 1}`} onType={(name) => set(i, { name })} onTake={(name) => set(i, { name })} search={(typed) => suggest(typed, STEPS, recipes().flatMap((x) => x.steps.map((y) => y.name)).filter(Boolean))} />
                 <IconButton icon="up" label="Move up" disabled={i === 0} onClick={() => props.change((all) => all.map((x, k) => (k === i - 1 ? all[i] : k === i ? all[i - 1] : x)))} />
                 <IconButton icon="trash" label="Remove step" disabled={props.steps.length === 1} onClick={() => props.change((all) => all.filter((_, k) => k !== i))} />
               </div>
@@ -249,7 +250,7 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
             )}
           </Field>
           <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => edit({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
-          <TextField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} known={itsBrewer()?.filters.length ? itsBrewer()!.filters : ['Paper', 'Metal', 'Cloth']} />
+          <SearchField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} search={(typed) => suggest(typed, itsBrewer()?.filters.length ? itsBrewer()!.filters : FILTERS, recipes().map((x) => x.filter).filter(Boolean))} />
         </div>
 
         <div class="section-head">

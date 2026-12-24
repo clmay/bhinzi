@@ -24,7 +24,7 @@ const kept = (page: Page) =>
   });
 
 const type = (label: string | RegExp, text: string) => async (page: Page) => {
-  await sheet(page).getByRole('textbox', { name: label, exact: true }).first().fill(text);
+  await sheet(page).getByLabel(label, { exact: true }).first().fill(text);
 };
 
 /** Each edit screen: how to get there, and a change to make. */

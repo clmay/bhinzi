@@ -15,7 +15,7 @@ export interface Model {
 const NONE: Model['gear'] = { brewing: 'other', holds: null, filters: [], min: null, max: null, step: 1, finer: 'low', start: {} };
 export const blankGear = (kind: GearKind, name: string, brewing: Brewing = 'other') => ({ ...NONE, kind, name, brewing });
 
-const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
+export const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
 const litres = (ml: number) => (ml >= 1000 ? `${Math.round(ml / 10) / 100} L` : `${ml} ml`);
 const rangeText = (g: Pick<Gear, 'min' | 'max'>) => (g.min === null || g.max === null ? '' : `${g.min}–${g.max}`);
 
@@ -83,7 +83,7 @@ export interface Match {
   sure: boolean;
 }
 
-const az = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
+export const az = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 
 /**
  * By make, then model. What fits as typed comes before what fits with a slip or two, and that before what fits only in part:

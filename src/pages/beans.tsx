@@ -6,14 +6,15 @@ import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, 
 import { Icon } from '../icons';
 import { lacksCountry, searchPlaces } from '../origin';
 import {
-  type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
+  type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf, sameCoffee,
 } from '../model';
 import { closeSheet, go, leave, leaveAll, openSheet, saveSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
-import { CupNumbers, Field, Beans, NumberInput, now, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
+import { CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
 import { draftOf, editing } from '../draft';
+import { NOTES, PROCESSES, ROASTERS, suggest } from '../suggest';
 import { ColourField } from './colour';
 
 /** Every answer given before, most recent first, each once. */
@@ -61,12 +62,19 @@ function Size(props: { size: number | null; edit: Edit }) {
 }
 
 function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
-  // Coffees Bhinzi knows of, as the name is typed. One tap fills in the rest.
+  // Coffees bought before, and ones Bhinzi knows of. For a new bag, one tap fills in the rest.
   const [coffees, setCoffees] = createSignal<Coffee[]>([]);
-  onSettled(() => {
-    if (props.isNew) void coffeeList().then(setCoffees, () => {});
-  });
-  const offers = createMemo(() => (props.isNew && !coffees().some((c) => c.name === props.bag.name) ? searchCoffees(coffees(), props.bag.name).slice(0, 4) : []));
+  onSettled(() => void coffeeList().then(setCoffees, () => {}));
+  const named = (typed: string): Offer[] => {
+    const past = [...new Map(bags().map((b) => [`${b.name}|${b.roaster}`.toLowerCase(), b])).values()];
+    const mine = suggest(typed, [], past.map((b) => b.name)).map((o) => past.find((b) => b.name === o.value)!);
+    const known = (typed.trim().length > 1 ? searchCoffees(coffees(), typed) : coffees()).filter((c) => !past.some((b) => sameCoffee(coffeeKey(b), coffeeKey(c))));
+    const offer = (c: Pick<Bag, 'name' | 'roaster'>, beside: string, fill: Partial<Bag>): Offer => ({ value: c.name, name: c.name, beside, take: () => props.edit(props.isNew ? fill : { name: c.name }) });
+    return [
+      ...[...new Set(mine)].map((b) => offer(b, [b.roaster, 'bought before'].filter(Boolean).join(', '), again(b))),
+      ...known.map((c) => offer(c, [c.roaster, ...c.notes].join(', '), { ...c, notes: [...c.notes] })),
+    ];
+  };
   // The same coffee as an earlier bag: offer to fill in the rest.
   const twin = createMemo(() => {
     const name = props.bag.name.trim().toLowerCase();
@@ -76,19 +84,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
   });
   return (
     <>
-      <TextField label="Coffee" value={props.bag.name} onChange={(name) => props.edit({ name })} placeholder="Name on the bag" focus={props.isNew} />
-      <Show when={offers().length}>
-        <div class="offers">
-          <For each={offers()}>
-            {(c) => (
-              <button type="button" class="offer" onClick={() => props.edit({ ...c, notes: [...c.notes] })}>
-                <strong>{c.name}</strong>
-                <small>{[c.roaster, ...c.notes].join(', ')}</small>
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
+      <SearchField label="Coffee" value={props.bag.name} onChange={(name) => props.edit({ name })} search={named} placeholder="Name on the bag" focus={props.isNew} />
       <Show when={twin()}>
         {(t) => (
           <button type="button" class="btn small" onClick={() => props.edit(again(t()))}>
@@ -96,7 +92,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
           </button>
         )}
       </Show>
-      <TextField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} known={known((b) => b.roaster).sort((a, b) => a.localeCompare(b))} />
+      <SearchField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} search={(typed) => suggest(typed, ROASTERS, known((b) => b.roaster))} placeholder="Who roasted it" />
       <SearchField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} search={(typed) => searchPlaces(typed, known((b) => b.origin))} placeholder="Where it grew" hint={lacksCountry(props.bag.origin) ? 'Add the country to see its landscape while you brew.' : undefined} />
       <Field label="Roasted on">
         {(id) => (
@@ -111,9 +107,9 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         <summary>
           More about it <Icon name="down" size={18} />
         </summary>
-        <Words label="Tasting notes" value={props.bag.notes} known={known((b) => b.notes)} onChange={(notes) => props.edit({ notes })} placeholder="peach, cinnamon" />
+        <Words label="Tasting notes" value={props.bag.notes} search={(typed) => suggest(typed, NOTES, known((b) => b.notes))} onChange={(notes) => props.edit({ notes })} placeholder="Flavours on the bag, or in the cup" />
         <RoastSlider value={props.bag.roast} onChange={(roast) => props.edit({ roast })} />
-        <TextField label="Process" value={props.bag.process} onChange={(process) => props.edit({ process })} known={known((b) => b.process).sort((a, b) => a.localeCompare(b))} placeholder="Washed, natural" />
+        <SearchField label="Process" value={props.bag.process} onChange={(process) => props.edit({ process })} search={(typed) => suggest(typed, PROCESSES, known((b) => b.process))} placeholder="How the cherries were processed" />
         <Field label="Price">
           {(id) => (
             <NumberInput
@@ -126,7 +122,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
             />
           )}
         </Field>
-        <TextField label="Link" type="url" value={props.bag.link} onChange={(link) => props.edit({ link })} placeholder="https://" />
+        <TextField label="Link" type="url" value={props.bag.link} onChange={(link) => props.edit({ link })} placeholder="Web address" />
         <ColourField name={props.bag.name} roaster={props.bag.roaster} hue={props.bag.hue} onChange={(hue) => props.edit({ hue })} />
       </details>
     </>

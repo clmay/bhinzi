@@ -168,8 +168,8 @@ function Numbers(props: { gear: Gear | ReturnType<typeof blankGear>; edit: Edit 
       }
     >
       <div class="grid three">
-        <Field label="Finest">{(id) => <NumberInput id={id} digits={2} placeholder="1" value={props.gear.finer === 'low' ? props.gear.min : props.gear.max} onChange={(n) => props.edit(ends(props.gear, n, 'fine'))} />}</Field>
-        <Field label="Coarsest">{(id) => <NumberInput id={id} digits={2} placeholder="40" value={props.gear.finer === 'low' ? props.gear.max : props.gear.min} onChange={(n) => props.edit(ends(props.gear, n, 'coarse'))} />}</Field>
+        <Field label="Finest">{(id) => <NumberInput id={id} digits={2} placeholder="Not set" value={props.gear.finer === 'low' ? props.gear.min : props.gear.max} onChange={(n) => props.edit(ends(props.gear, n, 'fine'))} />}</Field>
+        <Field label="Coarsest">{(id) => <NumberInput id={id} digits={2} placeholder="Not set" value={props.gear.finer === 'low' ? props.gear.max : props.gear.min} onChange={(n) => props.edit(ends(props.gear, n, 'coarse'))} />}</Field>
         <Field label="One step">{(id) => <NumberInput id={id} digits={3} value={props.gear.step} onChange={(n) => n && props.edit({ step: n })} />}</Field>
       </div>
       <p class="hint">The numbers on its dial, or clicks from closed.</p>

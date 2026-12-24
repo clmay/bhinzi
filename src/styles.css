@@ -361,14 +361,13 @@ details[open] summary svg { rotate: 180deg; }
 .how li::before { content: counter(how); display: grid; place-items: center; height: 34px; border-radius: 12px; background: var(--well); font-weight: 700; }
 
 /* ---------- Coffees offered while a name is typed ---------- */
-.offers { display: grid; margin-top: -12px; border-radius: 18px; background: var(--card); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
 .offer { display: grid; min-height: 54px; padding: 8px 15px; }
 .offer + .offer { border-top: 1px solid var(--line); }
 .suggest { position: relative; }
-.offers.over { position: absolute; z-index: 3; inset: calc(100% + 6px) 0 auto; margin: 0; max-height: 252px; overflow-y: auto; overscroll-behavior: contain; scroll-margin-bottom: 12px; box-shadow: inset 0 0 0 1px var(--line), 0 14px 30px var(--shade); }
-.over .offer { align-content: center; min-height: 50px; text-align: left; }
-.over .offer[aria-selected='true'] { background: var(--well); }
-@media (hover: hover) { .over .offer:hover { background: var(--well); } }
+.offers { display: grid; border-radius: 18px; background: var(--card); position: absolute; z-index: 3; inset: calc(100% + 6px) 0 auto; margin: 0; max-height: 252px; overflow-y: auto; overscroll-behavior: contain; scroll-margin-bottom: 12px; box-shadow: inset 0 0 0 1px var(--line), 0 14px 30px var(--shade); }
+.offer { align-content: center; min-height: 50px; text-align: left; }
+.offer[aria-selected='true'] { background: var(--well); }
+@media (hover: hover) { .offer:hover { background: var(--well); } }
 .offer strong { font-weight: 600; line-height: 1.25; }
 .offer small { color: var(--soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -468,7 +467,8 @@ details[open] summary svg { rotate: 180deg; }
 .steps .grid.three .number input::placeholder { letter-spacing: -0.03em; }
 .steps .grid.three .number:has(.unit) input { padding-right: 24px; }
 .steps .grid.three .unit { right: 10px; }
-.steps .step-head input { flex: 1; min-height: 44px; border: 0; padding: 0 4px; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; background: none; }
+.step-head .suggest { flex: 1; min-width: 0; }
+.steps .step-head input { width: 100%; flex: 1; min-height: 44px; border: 0; padding: 0 4px; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; background: none; }
 
 /* ---------- Toast ---------- */
 .toast-place { position: fixed; z-index: 20; inset: auto 0 calc(env(safe-area-inset-bottom) + 84px); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }

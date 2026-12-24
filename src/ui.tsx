@@ -49,38 +49,19 @@ export function Field(props: { label: string; hint?: string; children: (id: stri
   );
 }
 
-export function TextField(props: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  placeholder?: string;
-  hint?: string;
-  /** Earlier answers, offered while typing. */
-  known?: string[];
-  type?: string;
-  focus?: boolean;
-}) {
-  const listId = createUniqueId();
+export function TextField(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string; focus?: boolean }) {
   return (
-    <Field label={props.label} hint={props.hint}>
+    <Field label={props.label}>
       {(id) => (
-        <>
-          <input
-            id={id}
-            type={props.type ?? 'text'}
-            value={props.value}
-            placeholder={props.placeholder}
-            list={props.known?.length ? listId : undefined}
-            autocomplete="off"
-            autofocus={props.focus}
-            onInput={(e) => props.onChange(e.currentTarget.value)}
-          />
-          <Show when={props.known?.length}>
-            <datalist id={listId}>
-              <For each={props.known}>{(k) => <option value={k} />}</For>
-            </datalist>
-          </Show>
-        </>
+        <input
+          id={id}
+          type={props.type ?? 'text'}
+          value={props.value}
+          placeholder={props.placeholder}
+          autocomplete="off"
+          autofocus={props.focus}
+          onInput={(e) => props.onChange(e.currentTarget.value)}
+        />
       )}
     </Field>
   );
@@ -92,86 +73,134 @@ export interface Offer {
   name: string;
   beside: string;
   note?: string;
+  /** More than its name to fill in. */
+  take?: () => void;
 }
 
-/** A text field that offers answers as it's typed in. Anything else that's typed is just as good. */
-export function SearchField(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; hint?: string; search: (typed: string) => Offer[] }) {
+/** A text field that offers answers: all of them at a tap, the ones that fit as it's typed in, and what was typed as a new one. */
+export function Combo(props: {
+  id?: string;
+  label: string;
+  value: string;
+  onType: (v: string) => void;
+  onTake: (v: string) => void;
+  search: (typed: string) => Offer[];
+  placeholder?: string;
+  focus?: boolean;
+  /** Takes several: the list stays, for the next. */
+  many?: boolean;
+  onOpen?: (open: boolean) => void;
+}) {
   const list = createUniqueId();
   const [open, setOpen] = createSignal(false);
+  /** Looking through all there is, until something's typed. */
+  const [all, setAll] = createSignal(true);
   /** The row Enter takes. None until the arrows are used, so Enter never swaps what was typed. */
   const [at, setAt] = createSignal(-1);
-  const offers = createMemo(() => {
-    const found = open() ? props.search(props.value) : [];
+  const offers = createMemo((): Offer[] => {
+    if (!open()) return [];
+    const typed = all() ? '' : props.value.trim();
+    const found = props.search(typed);
+    const same = (o: Offer) => o.value.toLowerCase() === typed.toLowerCase();
     // Nothing to add to what's already there.
-    return found.length === 1 && found[0].value === props.value ? [] : found;
+    if (!props.many && found.length === 1 && found[0].value === props.value && !found[0].take) return [];
+    return typed && !found.some(same) ? [...found, { value: typed, name: `Add “${typed}”`, beside: '' }] : found;
   });
   const shown = () => offers().length > 0;
   let box: HTMLDivElement | undefined;
+  let pressed = false;
+  const show = (everything: boolean) => {
+    setAll(everything);
+    setAt(-1);
+    setOpen(true);
+    props.onOpen?.(true);
+    // Room for the list above a phone's keyboard.
+    queueMicrotask(() => box?.querySelector('[role=listbox]')?.scrollIntoView({ block: 'nearest' }));
+  };
   const close = () => {
     setOpen(false);
     setAt(-1);
+    props.onOpen?.(false);
   };
   const take = (o: Offer) => {
-    props.onChange(o.value);
-    close();
+    if (o.take) o.take();
+    else props.onTake(o.value);
+    if (props.many) show(true);
+    else close();
   };
   return (
-    <Field label={props.label} hint={open() ? undefined : props.hint}>
-      {(id) => (
-        <div class="suggest" ref={(el) => (box = el)}>
-          <input
-            id={id}
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={shown() ? 'true' : 'false'}
-            aria-controls={list}
-            aria-activedescendant={shown() && at() >= 0 ? `${list}-${at()}` : undefined}
-            value={props.value}
-            placeholder={props.placeholder}
-            autocomplete="off"
-            autocorrect="off"
-            spellcheck={false}
-            onInput={(e) => {
-              props.onChange(e.currentTarget.value);
-              setAt(-1);
-              setOpen(true);
-              // Room for the list above a phone's keyboard.
-              queueMicrotask(() => box?.querySelector('[role=listbox]')?.scrollIntoView({ block: 'nearest' }));
-            }}
-            onClick={() => !props.value && setOpen(true)}
-            onBlur={close}
-            onKeyDown={(e) => {
-              const n = offers().length;
-              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                if (!shown()) setOpen(true);
-                // Past either end is the field itself.
-                else setAt(((at() + 1 + (e.key === 'ArrowDown' ? 1 : -1) + n + 1) % (n + 1)) - 1);
-                queueMicrotask(() => box?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
-              } else if (e.key === 'Enter' && shown() && at() >= 0) take(offers()[at()]);
-              else if (e.key === 'Escape' && shown()) close();
-              else return;
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          />
-          <Show when={shown()}>
-            {/* Pressing here must not take the focus, or the list would be gone before the tap lands. */}
-            <div class="offers over" id={list} role="listbox" aria-label={props.label} onMouseDown={(e) => e.preventDefault()}>
-              <For each={offers()}>
-                {(o, i) => (
-                  <button type="button" role="option" tabindex="-1" id={`${list}-${i()}`} aria-selected={at() === i() ? 'true' : 'false'} class="offer" onClick={() => take(o)}>
-                    <strong>{o.name}</strong>
-                    <Show when={o.beside}>
-                      <small>{o.note ? `${o.beside}, ${o.note}` : o.beside}</small>
-                    </Show>
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
+    <div class="suggest" ref={(el) => (box = el)}>
+      <input
+        id={props.id}
+        aria-label={props.id ? undefined : props.label}
+        type="text"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={shown() ? 'true' : 'false'}
+        aria-controls={list}
+        aria-activedescendant={shown() && at() >= 0 ? `${list}-${at()}` : undefined}
+        value={props.value}
+        placeholder={props.placeholder}
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize={props.many ? 'none' : undefined}
+        autofocus={props.focus}
+        spellcheck={false}
+        onInput={(e) => {
+          props.onType(e.currentTarget.value);
+          show(!e.currentTarget.value.trim());
+        }}
+        onPointerDown={() => (pressed = true)}
+        // Not left to the click: what the last field does as it's left can move this one from under the finger.
+        onFocus={() => pressed && show(true)}
+        onClick={() => {
+          pressed = false;
+          if (!open()) show(true);
+        }}
+        onBlur={() => {
+          pressed = false;
+          close();
+        }}
+        onKeyDown={(e) => {
+          const n = offers().length;
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!shown()) show(true);
+            // Past either end is the field itself.
+            else setAt(((at() + 1 + (e.key === 'ArrowDown' ? 1 : -1) + n + 1) % (n + 1)) - 1);
+            queueMicrotask(() => box?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+          } else if (e.key === 'Enter' && shown() && at() >= 0) take(offers()[at()]);
+          else if (e.key === 'Enter' && props.many && props.value.trim()) props.onTake(props.value);
+          else if (e.key === 'Escape' && shown()) close();
+          else return;
+          e.preventDefault();
+          e.stopPropagation();
+        }}
+      />
+      <Show when={shown()}>
+        {/* Pressing here must not take the focus, or the list would be gone before the tap lands. */}
+        <div class="offers" id={list} role="listbox" aria-label={props.label} onMouseDown={(e) => e.preventDefault()}>
+          <For each={offers()}>
+            {(o, i) => (
+              <button type="button" role="option" tabindex="-1" id={`${list}-${i()}`} aria-selected={at() === i() ? 'true' : 'false'} class="offer" onClick={() => take(o)}>
+                <strong>{o.name}</strong>
+                <Show when={o.beside}>
+                  <small>{o.note ? `${o.beside}, ${o.note}` : o.beside}</small>
+                </Show>
+              </button>
+            )}
+          </For>
         </div>
-      )}
+      </Show>
+    </div>
+  );
+}
+
+/** A labelled field that offers answers. Anything else that's typed is just as good. */
+export function SearchField(props: { label: string; value: string; onChange: (v: string) => void; placeholder?: string; hint?: string; focus?: boolean; search: (typed: string) => Offer[] }) {
+  const [open, setOpen] = createSignal(false);
+  return (
+    <Field label={props.label} hint={open() ? undefined : props.hint}>
+      {(id) => <Combo id={id} label={props.label} value={props.value} onType={props.onChange} onTake={props.onChange} search={props.search} placeholder={props.placeholder} focus={props.focus} onOpen={setOpen} />}
     </Field>
   );
 }
@@ -313,7 +342,7 @@ export function RoastSlider(props: { value: number | null; onChange: (v: number 
 }
 
 /** Words, kept as chips. Enter or a comma adds one; ones used before are a tap away. */
-export function Words(props: { label: string; value: string[]; known: string[]; onChange: (v: string[]) => void; placeholder?: string }) {
+export function Words(props: { label: string; value: string[]; search: (typed: string) => Offer[]; onChange: (v: string[]) => void; placeholder?: string }) {
   const [text, setText] = createSignal('');
   const has = (w: string) => props.value.some((x) => x.toLowerCase() === w.toLowerCase());
   const add = (raw: string) => {
@@ -321,10 +350,6 @@ export function Words(props: { label: string; value: string[]; known: string[]; 
     if (fresh.length) props.onChange([...props.value, ...fresh]);
     setText('');
   };
-  const offers = createMemo(() => {
-    const q = text().trim().toLowerCase();
-    return props.known.filter((k) => !has(k) && k.toLowerCase().includes(q)).slice(0, 6);
-  });
   return (
     <Field label={props.label}>
       {(id) => (
@@ -341,42 +366,29 @@ export function Words(props: { label: string; value: string[]; known: string[]; 
               </For>
             </div>
           </Show>
-          <input
-            id={id}
-            type="text"
-            autocapitalize="none"
-            autocomplete="off"
-            value={text()}
-            placeholder={props.placeholder}
-            onInput={(e) => {
-              const v = e.currentTarget.value;
-              if (!v.includes(',')) return void setText(v);
-              add(v);
-              // The text was '' before and after, so the binding won't clear the field.
-              e.currentTarget.value = '';
+          {/* Half-typed words count too: nobody should lose one by pressing Save. */}
+          <div
+            onFocusOut={(e) => {
+              add(text());
+              // If it's all one event, the text was '' before and after, so the binding won't clear the field.
+              (e.target as HTMLInputElement).value = '';
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && text().trim()) {
-                e.preventDefault();
-                add(text());
-              }
-            }}
-            // Half-typed words count too: nobody should lose one by pressing Done.
-            onBlur={() => add(text())}
-          />
-          <Show when={offers().length}>
-            <div class="chips">
-              <For each={offers()}>
-                {(w) => (
-                  // Before the field loses focus, or what was typed so far would be added as well.
-                  <button type="button" class="chip" onPointerDown={(e) => e.preventDefault()} onClick={() => { setText(''); props.onChange([...props.value, w]); }}>
-                    <Icon name="plus" size={14} />
-                    {w}
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
+          >
+            <Combo
+              id={id}
+              label={props.label}
+              many
+              value={text()}
+              placeholder={props.placeholder}
+              search={(typed) => props.search(typed).filter((o) => !has(o.value))}
+              onType={(v) => {
+                if (!v.includes(',')) return void setText(v);
+                add(v);
+                (document.getElementById(id) as HTMLInputElement).value = '';
+              }}
+              onTake={add}
+            />
+          </div>
         </>
       )}
     </Field>

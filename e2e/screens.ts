@@ -33,6 +33,11 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await sheet(page).getByRole('combobox', { name: 'Origin' }).pressSequentially('butany');
     await expect(sheet(page).getByRole('option').first()).toBeVisible();
   }),
+  suggestions: on('Beans', async (page) => {
+    await open(/^Add/)(page);
+    await sheet(page).getByRole('combobox', { name: 'Roaster' }).click();
+    await expect(sheet(page).getByRole('option').first()).toBeVisible();
+  }),
   colour: on('Beans', async (page) => {
     await open(/Tanzania Aviv Estate/)(page);
     await sheet(page).getByRole('button', { name: 'Change the colour' }).click();
@@ -40,7 +45,7 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   }),
   'unsaved changes': on('Beans', async (page) => {
     await open(/Tanzania Aviv Estate/)(page);
-    await sheet(page).getByRole('textbox', { name: 'Coffee' }).fill('Something else');
+    await sheet(page).getByRole('combobox', { name: 'Coffee' }).fill('Something else');
     await sheet(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet(page, 'Unsaved changes')).toBeVisible();
   }),
