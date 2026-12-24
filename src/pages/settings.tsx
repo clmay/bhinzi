@@ -1,13 +1,14 @@
 import { For, Show } from 'solid-js';
 import { stepFacts } from './dialin';
 import { restoreBackup, exportText } from '../backup';
-import { emptyTrash, eraseAll, eraseSample, find, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
+import { eraseAll, eraseSample, find, hasSample, patchSettings, purge, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
-import { dayName, type Gear, OZ, type Rec, timeOfDay } from '../model';
+import { dayName, type Gear, OZ, plural, type Rec, type Recipe, timeOfDay } from '../model';
 import { openSheet } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
-import { recipesByName, titleOf } from '../next';
+import { deleteWithUndo, recipesByName, titleOf } from '../next';
+import { holdable, Mark, PickBar, picking, RowEnd, SelectButton, waiting } from '../picking';
 import { allowTilt, canTilt, tiltWanted } from '../tilt';
 import { GearList, WayIcon } from './gear';
 import { KeepCard } from './keep';
@@ -52,30 +53,63 @@ export function RestoreButton(props: { label: string; class?: string }) {
 
 const nameOf = (r: Rec) => (r.type === 'cup' ? `${r.coffee || 'Coffee'}, ${dayName(r.at, now())} ${timeOfDay(r.at)}` : r.type === 'settings' ? '' : r.type === 'recipe' ? titleOf(r) : r.name);
 
+function putBack(ids: string[]) {
+  const what = ids.length === 1 ? nameOf(trash().find((r) => r.id === ids[0])!) : plural(ids.length, 'thing');
+  toast(`${what} put back`, undoable(() => ids.forEach(restore)));
+}
+
 function openTrash() {
   openSheet({
     title: 'Recently deleted',
     view: () => (
       <Show when={trash().length} fallback={<p class="lead">Nothing here.</p>}>
-        <p class="lead">Kept for 30 days</p>
+        <div class="section-head">
+          <p class="lead">Kept for 30 days</p>
+          <SelectButton list="trash" count={trash().length} />
+        </div>
         <div class="rows">
           <For each={trash()}>
-            {(r) => (
-              <div class="row">
+            {(r) => {
+              const what = (
                 <span class="row-text">
                   <strong>{nameOf(r)}</strong>
                   <small>{{ bag: 'Beans', recipe: 'Method', cup: 'Cup', gear: 'Gear', settings: '' }[r.type]}</small>
                 </span>
-                <button type="button" class="text-btn" aria-label={`Put back ${nameOf(r)}`} onClick={() => { const name = nameOf(r); toast(`${name} put back`, undoable(() => restore(r.id))); }}>
-                  Put back
-                </button>
-              </div>
-            )}
+              );
+              return (
+                <Show
+                  when={picking('trash')}
+                  fallback={
+                    <div class="row" {...holdable('trash', r.id)}>
+                      {what}
+                      <button type="button" class="text-btn" aria-label={`Put back ${nameOf(r)}`} onClick={() => putBack([r.id])}>
+                        Put back
+                      </button>
+                    </div>
+                  }
+                >
+                  <button type="button" class="row" {...holdable('trash', r.id)}>
+                    {what}
+                    <Mark />
+                  </button>
+                </Show>
+              );
+            }}
           </For>
         </div>
-        <button type="button" class="btn danger" onClick={() => ask('Delete these for good?', "This can’t be undone.", [{ label: 'Delete for good', danger: true, run: emptyTrash }])}>
-          Delete for good
-        </button>
+        <Show when={!picking('trash')}>
+          <button type="button" class="btn danger" onClick={() => ask('Delete all of these for good?', "This can’t be undone.", [{ label: 'Delete all for good', danger: true, run: () => purge(trash().map((r) => r.id)) }])}>
+            Delete all for good
+          </button>
+        </Show>
+        <PickBar
+          list="trash"
+          ids={trash().map((r) => r.id)}
+          actions={[
+            { label: 'Put back', run: putBack },
+            { label: 'Delete for good', danger: true, sure: (n) => (n === 1 ? 'Delete this for good?' : `Delete these ${n} for good?`), run: purge },
+          ]}
+        />
       </Show>
     ),
   });
@@ -92,12 +126,15 @@ export function SettingsPage() {
 
       <GearList />
 
-      <section>
+      <section inert={waiting('recipe')}>
         <div class="section-head">
           <h2>Methods</h2>
-          <button type="button" class="text-btn" onClick={() => openNewRecipe(() => {})}>
-            <Icon name="plus" size={18} /> Add
-          </button>
+          <div class="head-btns">
+            <SelectButton list="recipe" count={recipes().length} />
+            <button type="button" class={['text-btn', { away: picking('recipe') }]} onClick={() => openNewRecipe(() => {})}>
+              <Icon name="plus" size={18} /> Add
+            </button>
+          </div>
         </div>
         <Show when={!recipes().length}>
           <p class="lead">No methods yet</p>
@@ -105,7 +142,7 @@ export function SettingsPage() {
         <div class="rows">
           <For each={recipesByName()}>
             {(r) => (
-              <button type="button" class="row" onClick={() => openRecipe(r.id)}>
+              <button type="button" class="row" {...holdable('recipe', r.id, () => openRecipe(r.id))}>
                 <WayIcon brewing={find<Gear>('gear', r.brewerId)?.brewing ?? 'other'} />
                 <span class="row-text">
                   <strong>{titleOf(r)}</strong>
@@ -113,14 +150,15 @@ export function SettingsPage() {
                     {stepFacts(r).filter(Boolean).join(' · ')}
                   </small>
                 </span>
-                <Icon name="right" size={18} />
+                <RowEnd list="recipe" />
               </button>
             )}
           </For>
         </div>
+        <PickBar list="recipe" ids={recipesByName().map((r) => r.id)} actions={[{ label: 'Delete', danger: true, run: (ids) => deleteWithUndo(ids, ids.length === 1 ? titleOf(find<Recipe>('recipe', ids[0])!) : plural(ids.length, 'method')) }]} />
       </section>
 
-      <section class="stack">
+      <section class="stack" inert={waiting()}>
         <div class="section-head">
           <h2>Preferences</h2>
         </div>
@@ -174,7 +212,7 @@ export function SettingsPage() {
         </Show>
       </section>
 
-      <section class="stack">
+      <section class="stack" inert={waiting()}>
         <div class="section-head">
           <h2>Your data</h2>
         </div>
@@ -213,7 +251,7 @@ export function SettingsPage() {
           </button>
         </div>
       </section>
-      <a class="text-btn center" href={`${import.meta.env.BASE_URL}colophon/`}>
+      <a inert={waiting()} class="text-btn center" href={`${import.meta.env.BASE_URL}colophon/`}>
         Colophon
       </a>
     </main>

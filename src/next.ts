@@ -284,8 +284,8 @@ export function logCup(): { id: string; undo: () => void } | undefined {
   return { id: cup.id, undo };
 }
 
-export function deleteWithUndo(id: string, what: string) {
-  toast(`${what} deleted`, undoable(() => remove(id)));
+export function deleteWithUndo(id: string | string[], what: string) {
+  toast(`${what} deleted`, undoable(() => [id].flat().forEach(remove)));
 }
 
 

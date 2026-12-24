@@ -248,8 +248,9 @@ export function undoable(fn: () => void): () => void {
   };
 }
 
-export function emptyTrash() {
-  for (const r of [...raw.values()]) if (r.deletedAt !== null) drop(r.id);
+/** Delete these for good, if they're in the trash. */
+export function purge(ids: string[]) {
+  for (const id of ids) if (raw.get(id)?.deletedAt) drop(id);
 }
 
 /** Clear away the sample data, and only that. */

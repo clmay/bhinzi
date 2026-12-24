@@ -1,11 +1,12 @@
 // Brewers, grinders, and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
-import { current, gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
+import { find, current, gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
 import { closeSheet, leave, openSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle, recipe } from '../next';
+import { holdable, PickBar, picking, RowEnd, SelectButton, waiting } from '../picking';
 import { Field, NumberInput, Pick, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
 import { addBrewer } from './brew';
@@ -348,18 +349,21 @@ export function GearList() {
     });
   const rows = createMemo(() => [...gearByName('brewer'), ...gearByName('grinder'), ...gearByName('kettle')]);
   return (
-    <section>
+    <section inert={waiting('gear')}>
       <div class="section-head">
         <h2>Your gear</h2>
-        <button type="button" class="text-btn" onClick={add}>
-          <Icon name="plus" size={18} /> Add
-        </button>
+        <div class="head-btns">
+          <SelectButton list="gear" count={rows().length} />
+          <button type="button" class={['text-btn', { away: picking('gear') }]} onClick={add}>
+            <Icon name="plus" size={18} /> Add
+          </button>
+        </div>
       </div>
       <Show when={rows().length} fallback={<p class="lead">No gear yet</p>}>
         <div class="rows">
           <For each={rows()}>
             {(g) => (
-              <button type="button" class="row" onClick={() => openGear(g.id)}>
+              <button type="button" class="row" {...holdable('gear', g.id, () => openGear(g.id))}>
                 <GearIcon gear={g} />
                 <span class="row-text">
                   <strong>{g.name}</strong>
@@ -368,12 +372,13 @@ export function GearList() {
                 <Show when={inUse(g) && gear(g.kind).length > 1}>
                   <small>In use</small>
                 </Show>
-                <Icon name="right" size={18} />
+                <RowEnd list="gear" />
               </button>
             )}
           </For>
         </div>
       </Show>
+      <PickBar list="gear" ids={rows().map((g) => g.id)} actions={[{ label: 'Delete', danger: true, run: (ids) => deleteWithUndo(ids, ids.length === 1 ? find<Gear>('gear', ids[0])!.name : `${ids.length} pieces of gear`) }]} />
     </section>
   );
 }

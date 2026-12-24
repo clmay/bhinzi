@@ -1,6 +1,6 @@
 // The parts every screen is made of.
 import type { JSX } from '@solidjs/web';
-import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js';
+import { createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from 'solid-js';
 import { Icon, type IconName } from './icons';
 import { settings } from './db';
 import { clock, coffeeText, type Cup, degrees, grams, grindText, parseNumber, parseSpoons, roastWord, spoonsText, tagged, toC, toF } from './model';
@@ -559,7 +559,9 @@ function Frame(props: { sheet: OpenSheet }) {
   const [typing, setTyping] = createSignal(false);
   let before = '';
   const changed = createMemo(() => !!props.sheet.form && (typing() || props.sheet.form.changed()));
-  const onTop = () => sheets().filter((s) => !s.leaving()).at(-1)?.id === props.sheet.id;
+  const onTop = () => sheets().filter((s) => !s.leaving() && !s.bar).at(-1)?.id === props.sheet.id;
+  /** Something in here is being picked from. Closing the sheet ends that too. */
+  const picking = () => !!sheets().filter((s) => !s.leaving()).at(-1)?.bar;
   // Selecting text can end outside the sheet; only a press that began there closes it.
   let pressed = false;
   return (
@@ -594,7 +596,7 @@ function Frame(props: { sheet: OpenSheet }) {
           </h2>
           {/* Pressing it leaves a field being typed in alone until the tap is over. Otherwise the number is
               taken half-way, a warning may appear, the sheet grows, and the button slips from under the finger. */}
-          <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => leave()}>
+          <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => leave(undefined, untrack(picking) ? 2 : 1)}>
             {changed() ? 'Cancel' : (props.sheet.done ?? 'Close')}
           </button>
         </header>
@@ -617,7 +619,7 @@ function Frame(props: { sheet: OpenSheet }) {
   );
 }
 
-export const Sheets = () => <For each={sheets()}>{(s) => <Frame sheet={s} />}</For>;
+export const Sheets = () => <For each={sheets().filter((s) => !s.bar)}>{(s) => <Frame sheet={s} />}</For>;
 
 /** A question with big, plain answers. `unanswered`: it was closed without one. */
 export function ask(title: string, text: string, answers: { label: string; sub?: string; main?: boolean; danger?: boolean; run?: () => void }[], done = 'Cancel', unanswered?: () => void) {

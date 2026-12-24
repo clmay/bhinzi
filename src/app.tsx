@@ -1,13 +1,14 @@
 import { createEffect, Match, Show, Switch, For } from 'solid-js';
 import { dbError, dbReady, isNew, settings } from './db';
 import { Icon, type IconName } from './icons';
-import { go, goHome, sheets, type Tab, tab } from './nav';
+import { closeSheet, go, goHome, sheets, type Tab, tab } from './nav';
 import { BeansPage } from './pages/beans';
 import { BrewPage } from './pages/brew';
 import { JournalPage } from './pages/journal';
 import { LivePage } from './pages/live';
 import { SettingsPage } from './pages/settings';
 import { WelcomePage } from './pages/welcome';
+import { waiting } from './picking';
 import { Cloth } from './scene';
 import { Sheets, Toast, Wordmark } from './ui';
 
@@ -19,7 +20,7 @@ const TABS: { tab: Tab; icon: IconName; label: string }[] = [
 ];
 
 const Nav = () => (
-  <nav aria-label="Main">
+  <nav aria-label="Main" inert={waiting()}>
     <Cloth class="edging" />
     <span class="nav-brand">
       <Wordmark />
@@ -42,6 +43,13 @@ export function App() {
     () => isNew() && !sheets().length,
     (welcome) => {
       if (welcome) goHome();
+    },
+  );
+  // The same goes for a list that was being picked from.
+  createEffect(
+    () => isNew() && sheets().some((s) => !s.leaving()) && sheets().every((s) => s.bar),
+    (stranded) => {
+      if (stranded) closeSheet();
     },
   );
   return (

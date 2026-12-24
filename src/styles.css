@@ -636,6 +636,29 @@ details[open] summary svg { rotate: 180deg; }
   .live-buttons .btn.start, .live-buttons .ghost { min-height: 50px; }
 }
 
+/* ---------- Picking several ---------- */
+.row, .card.bag { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.head-btns { display: flex; align-items: center; gap: 20px; }
+.away { visibility: hidden; }
+[inert] { opacity: 0.4; }
+.mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; box-shadow: inset 0 0 0 2px var(--soft); }
+.mark svg { opacity: 0; }
+[aria-pressed='true'] > .mark { background: var(--ink); color: var(--page); box-shadow: none; }
+[aria-pressed='true'] > .mark svg { opacity: 1; }
+.row[aria-pressed='true'] { background: var(--well); }
+.card.bag { position: relative; }
+.card.bag > .mark { position: absolute; top: 16px; right: 16px; box-shadow: inset 0 0 0 2px var(--on); }
+.card.bag[aria-pressed='true'] > .mark { background: var(--on); color: var(--a); box-shadow: none; }
+.card.bag[aria-pressed] .roaster { padding-right: 34px; }
+.pick-bar { position: fixed; inset: auto 0 0; z-index: 6; display: grid; gap: 6px; padding: 6px var(--pad) calc(env(safe-area-inset-bottom) + 14px); background: var(--page); border-top: 1px solid var(--line); outline: none; animation: rise 0.2s; }
+.pick-count { display: flex; align-items: center; justify-content: space-between; }
+.pick-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.pick-actions .btn { padding: 10px 12px; }
+.pick-actions .btn:disabled { opacity: 0.5; }
+.page:has(.pick-bar) { padding-bottom: calc(env(safe-area-inset-bottom) + 150px); }
+.sheet-body:has(.pick-bar) { padding-bottom: 0; }
+.sheet .pick-bar { position: sticky; inset: auto 0 0; margin: 0 calc(-1 * var(--pad)); }
+
 /* ---------- Wide screens ---------- */
 @media (min-width: 860px) {
   nav { inset: 0 auto 0 0; width: 244px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 30px 47px 30px 16px; border-top: 0; border-right: 1px solid var(--line); background: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -651,6 +674,8 @@ details[open] summary svg { rotate: 180deg; }
   .hero h2 { font-size: 2.75rem; }
   .beside { padding-top: 12px; }
   .toast-place { left: 244px; bottom: 28px; }
+  .page .pick-bar { left: 244px; }
+  .page .pick-bar > * { width: 100%; max-width: 624px; margin-left: 32px; }
   .sheet { margin: auto; border-radius: 32px; max-height: min(820px, calc(100dvh - 60px)); animation-name: pop; }
   .sheet.leaving { translate: 0 12px; opacity: 0; transition: translate 0.16s, opacity 0.16s; }
 }

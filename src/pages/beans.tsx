@@ -3,6 +3,7 @@ import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { wear } from '../colour';
 import { type Coffee, coffeeList, searchCoffees } from '../catalog';
 import { moneyFor } from '../currency';
+import { holdable, Mark, PickBar, picking, RowEnd, SelectButton } from '../picking';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
 import { lacksCountry, searchPlaces } from '../origin';
@@ -422,9 +423,12 @@ export function BeansPage() {
       <header class="page-head">
         <Title text="Beans" weave={1} />
         <Show when={bags().length}>
-          <button type="button" class="btn primary" onClick={() => openNewBag()}>
-            <Icon name="plus" size={20} /> Add
-          </button>
+          <div class="head-btns">
+            <SelectButton list="bag" count={bags().length} />
+            <button type="button" class="btn primary" disabled={picking('bag')} onClick={() => openNewBag()}>
+              <Icon name="plus" size={20} /> Add
+            </button>
+          </div>
         </Show>
       </header>
       <Show
@@ -442,7 +446,10 @@ export function BeansPage() {
         <div class="shelf">
           <For each={open()}>
             {(b) => (
-              <button type="button" class="card bag" {...wear(b.hue)} onClick={() => openBag(b.id)}>
+              <button type="button" class="card bag" {...wear(b.hue)} {...holdable('bag', b.id, () => openBag(b.id))}>
+                <Show when={picking('bag')}>
+                  <Mark />
+                </Show>
                 <span class="roaster">{[b.roaster, b.origin].filter(Boolean).join(' · ') || ' '}</span>
                 <strong>{b.name}</strong>
                 <Show when={b.notes.length}>
@@ -466,19 +473,20 @@ export function BeansPage() {
           <div class="rows">
             <For each={done()}>
               {(b) => (
-                <button type="button" class="row" onClick={() => openBag(b.id)}>
+                <button type="button" class="row" {...holdable('bag', b.id, () => openBag(b.id))}>
                   <Swatch hue={b.hue} />
                   <span class="row-text">
                     <strong>{b.name}</strong>
                     <small>{b.roaster}</small>
                   </span>
-                  <Icon name="right" size={18} />
+                  <RowEnd list="bag" />
                 </button>
               )}
             </For>
           </div>
         </section>
       </Show>
+      <PickBar list="bag" ids={[...open(), ...done()].map((b) => b.id)} actions={[{ label: 'Delete', danger: true, run: (ids) => deleteWithUndo(ids, ids.length === 1 ? find<Bag>('bag', ids[0])!.name : plural(ids.length, 'bag')) }]} />
     </main>
   );
 }

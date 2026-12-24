@@ -11,6 +11,7 @@ import { aboutCoffee, brewedWith, deleteWithUndo, makeAgain, pickBag, recipeFor 
 import { CupNumbers, Choice, DoseInput, Field, NumberInput, now, Beans, PickField, Rate, TempInput, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
 import { editing } from '../draft';
+import { holdable, PickBar, RowEnd, SelectButton } from '../picking';
 import { openBag } from './beans';
 import { whichBeans } from './brew';
 import { whichBrewer } from './gear';
@@ -176,6 +177,7 @@ export function JournalPage() {
     <main class="page">
       <header class="page-head">
         <Title text="Journal" weave={2} />
+        <SelectButton list="cup" count={cups().length} />
       </header>
       <Show
         when={cups().length}
@@ -202,7 +204,7 @@ export function JournalPage() {
               <div class="rows">
                 <For each={d.cups}>
                   {(c) => (
-                    <button type="button" class="row" onClick={() => openCup(c.id)}>
+                    <button type="button" class="row" {...holdable('cup', c.id, () => openCup(c.id))}>
                       <Swatch hue={c.hue} />
                       <span class="row-text">
                         <span class="cup-head">
@@ -218,7 +220,7 @@ export function JournalPage() {
                         </Show>
                         <small>{[timeOfDay(c.at), brewedWith(c), c.day === null ? '' : `Day ${c.day}`].filter(Boolean).join(' · ')}</small>
                       </span>
-                      <Icon name="right" size={18} />
+                      <RowEnd list="cup" />
                     </button>
                   )}
                 </For>
@@ -227,6 +229,7 @@ export function JournalPage() {
           )}
         </For>
       </Show>
+      <PickBar list="cup" ids={cups().map((c) => c.id)} actions={[{ label: 'Delete', danger: true, run: (ids) => deleteWithUndo(ids, plural(ids.length, 'cup')) }]} />
     </main>
   );
 }

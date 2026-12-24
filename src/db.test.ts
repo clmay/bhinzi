@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { bags, cups, current, emptyTrash, eraseAll, eraseSample, find, gear, patch, patchSettings, put, remove, settings, undoable } from './db';
+import { bags, cups, current, eraseAll, eraseSample, find, gear, patch, patchSettings, purge, put, remove, settings, trash, undoable } from './db';
 import { bag, cup, gear as gearOf, recipe } from './fixtures';
 import { loadSample } from './sample';
 import { type Bag, type Cup, type Gear, startFor } from './model';
@@ -60,7 +60,7 @@ test('cups follow their beans and brewer, and keep the names once those are gone
   remove(b.id);
   remove(g.id);
   expect(cups()[0]).toMatchObject(expected);
-  emptyTrash();
+  purge(trash().map((r) => r.id));
   expect(bags()).toHaveLength(0);
   expect(cups()[0]).toMatchObject(expected);
 });
@@ -77,6 +77,6 @@ test('no cup points at a deleted recipe, and its numbers still help the next rec
   undo();
   expect(cups()[0].recipeId).toBe(r.id);
   remove(r.id);
-  emptyTrash();
+  purge(trash().map((r) => r.id));
   expect(current<Cup>(c.id)?.recipeId).toBe('');
 });

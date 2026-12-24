@@ -49,6 +49,27 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await sheet(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(sheet(page, 'Unsaved changes')).toBeVisible();
   }),
+  'picking beans': on('Beans', async (page) => {
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await page.locator('.card.bag').first().click();
+  }),
+  'picking cups': on('Journal', async (page) => {
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await page.locator('.row').first().click();
+  }),
+  'picking gear': on('Settings', async (page) => {
+    await page.getByRole('button', { name: 'Select', exact: true }).first().click();
+    await page.locator('.row').first().click();
+  }),
+  'picking from the deleted': on('Journal', async (page) => {
+    await page.getByRole('button', { name: 'Select', exact: true }).click();
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await page.getByRole('group', { name: 'Selected' }).getByRole('button', { name: 'Delete' }).click();
+    await tab(page, 'Settings');
+    await page.getByRole('button', { name: 'Recently deleted' }).click();
+    await sheet(page).getByRole('button', { name: 'Select', exact: true }).click();
+    await sheet(page).locator('.row').first().click();
+  }),
   'a cup': on('Journal', open(/out of 5/)),
   'a recipe': on('Settings', open(/AeroPress Original.*2:30/)),
   'some gear': on('Settings', open(/Baratza Encore/)),

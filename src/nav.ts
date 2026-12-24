@@ -30,6 +30,8 @@ export interface SheetSpec {
   onClose?: (back: boolean) => void;
   /** Keeps its height while its contents change, as a search does. */
   tall?: boolean;
+  /** Not a sheet to look at, only a step for Back to leave: the page shows what it's for. */
+  bar?: boolean;
 }
 export interface OpenSheet extends SheetSpec {
   id: number;
