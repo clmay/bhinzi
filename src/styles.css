@@ -303,8 +303,10 @@ textarea { resize: vertical; display: block; }
 .step-note { resize: none; field-sizing: content; }
 .hint { font-size: 0.875rem; color: var(--soft); text-wrap: pretty; }
 .number { position: relative; display: block; }
-.number:has(.unit) input { padding-right: 44px; }
 .number .unit { position: absolute; right: 15px; top: 50%; translate: 0 -50%; color: var(--soft); pointer-events: none; }
+.number:has(.unit) input { padding-right: max(44px, calc(22px + var(--unit) * 0.6em)); }
+.number.before:has(.unit) input { padding-right: 15px; padding-left: calc(20px + var(--unit) * 0.65em); }
+.number.before .unit { right: auto; left: 15px; }
 .choice { display: flex; gap: 6px; }
 .choice > * { flex: 1; min-width: 0; }
 .choice .number { flex: 1.25; }

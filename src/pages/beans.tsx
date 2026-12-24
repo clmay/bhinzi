@@ -2,6 +2,7 @@
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { wear } from '../colour';
 import { type Coffee, coffeeList, searchCoffees } from '../catalog';
+import { moneyFor } from '../currency';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
 import { lacksCountry, searchPlaces } from '../origin';
@@ -115,6 +116,8 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
             <NumberInput
               id={id}
               digits={2}
+              unit={moneyFor(navigator.language)?.symbol}
+              before={moneyFor(navigator.language)?.before}
               format={(n) => (Number.isInteger(n) ? String(n) : n.toFixed(2))}
               placeholder="What the bag cost"
               value={props.bag.price ?? null}

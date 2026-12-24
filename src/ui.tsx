@@ -212,6 +212,8 @@ export function NumberInput(props: {
   value: number | null;
   onChange: (v: number | null) => void;
   unit?: string;
+  /** The unit goes in front, as with most money. */
+  before?: boolean;
   placeholder?: string;
   digits?: number;
   parse?: (text: string) => number | null;
@@ -224,7 +226,7 @@ export function NumberInput(props: {
     n === null ? '' : props.format ? props.format(n) : String(Math.round(n * 10 ** (props.digits ?? 1)) / 10 ** (props.digits ?? 1));
   const [typed, setTyped] = createSignal<string | null>(null);
   return (
-    <span class="number">
+    <span class={['number', { before: !!props.before }]} style={{ '--unit': String(props.unit?.length ?? 0) }}>
       <input
         id={props.id}
         aria-label={props.label}
