@@ -186,7 +186,7 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .no-beans .btn { width: 100%; min-height: 66px; border-radius: 20px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
 .no-beans p { font-size: 0.9375rem; font-weight: 500; }
 .pill { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: color-mix(in srgb, var(--on) 11%, transparent); font-size: 0.9375rem; font-weight: 600; }
-/* What it's made with: the method across the card, and the grinder and kettle under it. */
+/* What it's made with: the grinder and kettle side by side, and the method across the card under them. */
 .setup { display: grid; gap: 8px; }
 .tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .tool { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: color-mix(in srgb, var(--on) 11%, transparent); font-size: 0.9375rem; font-weight: 600; }

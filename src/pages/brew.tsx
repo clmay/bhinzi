@@ -303,6 +303,7 @@ export function BrewPage() {
           </Show>
           <Weave hue={bag()?.hue ?? PLAIN} />
           <div class="setup">
+            <Tools />
             <button type="button" class="tool method" aria-label={`Method ${titleOf(recipe()!)}${recipe()!.filter ? ` ${recipe()!.filter} filter` : ''}. Change`} onClick={pickRecipe}>
               <WayIcon brewing={brewer()?.brewing ?? 'other'} />
               <span class="method-name">
@@ -318,7 +319,6 @@ export function BrewPage() {
                 <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
               </div>
             </Show>
-            <Tools />
           </div>
           <Amounts />
           <Show when={problems().length} fallback={<Because />}>
