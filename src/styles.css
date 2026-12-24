@@ -263,7 +263,8 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ---------- Rating ---------- */
 .rate { display: flex; justify-content: center; gap: 2px; padding: 4px 0; }
-.rate button { padding: 6px; border-radius: 16px; transition: transform 0.12s; }
+/* Closer together where five of them would be wider than the screen. */
+.rate button { padding: 6px min(6px, 1.2vw); border-radius: 16px; transition: transform 0.12s; }
 .rate button:active { transform: scale(1.15) rotate(-6deg); }
 .rate .bean path { stroke-width: 1.1; }
 .rate .on .bean-crease { stroke-width: 1.5; }
