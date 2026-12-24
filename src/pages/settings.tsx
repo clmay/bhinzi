@@ -36,7 +36,7 @@ export function RestoreButton(props: { label: string; class?: string }) {
           if (!file) return;
           try {
             const { count, what, undo } = restoreBackup(await file.text());
-            if (count) toast(what ? `Brought in ${what}` : 'Brought up to date', undo);
+            if (count) toast(`Brought in ${what}`, undo);
             else toast('Everything in that file is already here');
           } catch (err) {
             toast(err instanceof Error ? err.message : "That file couldn't be read.");

@@ -172,7 +172,8 @@ export const trash = () =>
   Object.values(state.recs)
     .filter((r) => r.deletedAt !== null)
     .sort((a, b) => b.deletedAt! - a.deletedAt!);
-export const everything = (): Rec[] => [...raw.values()].map(plain);
+/** What a backup holds: all but the trash. Cups say what their beans were called, in case those stay behind. */
+export const keepsakes = (): Rec[] => [...raw.values()].filter((r) => r.deletedAt === null).map((r) => plain(r.type === 'cup' ? upToDate(r) : r));
 
 export function find<T extends Bag | Recipe | Cup | Gear>(type: T['type'], id: string | null | undefined): T | undefined {
   const r = id ? state.recs[id] : undefined;

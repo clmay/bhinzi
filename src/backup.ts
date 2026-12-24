@@ -1,5 +1,5 @@
 // Backup files, and the way in for data from prototype 1.
-import { adoptGrinds, current, everything, put, undoable } from './db';
+import { adoptGrinds, current, keepsakes, put, undoable } from './db';
 import { brewingOf, upgrade } from './upgrade';
 import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step } from './model';
 
@@ -11,7 +11,7 @@ const FORMAT = 4;
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
-  const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, dials: {}, before: null } : r));
+  const records = keepsakes().map((r) => (r.type === 'settings' ? { ...r, live: null, dials: {}, before: null } : r));
   return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: FORMAT, exportedAt: now, records }) };
 }
 
@@ -176,10 +176,10 @@ export function readBackup(text: string): Rec[] {
 }
 
 const KINDS: [Rec['type'], string, string][] = [['bag', 'bag', 'bags'], ['recipe', 'recipe', 'recipes'], ['cup', 'cup', 'cups'], ['gear', 'piece of gear', 'pieces of gear']];
-/** "3 bags, 2 recipes, and 1 piece of gear". What was in the trash comes along without a mention. */
+/** "3 bags, 2 recipes, and 1 piece of gear" */
 export function tally(records: Rec[]): string {
   const parts = KINDS.flatMap(([type, one, many]) => {
-    const n = records.filter((r) => r.type === type && r.deletedAt === null).length;
+    const n = records.filter((r) => r.type === type).length;
     return n ? [`${n} ${n === 1 ? one : many}`] : [];
   });
   return new Intl.ListFormat('en-US').format(parts);
@@ -191,6 +191,8 @@ export function restoreBackup(text: string): { count: number; what: string; undo
   const came: Rec[] = [];
   const undo = undoable(() => {
     for (const r of records) {
+      // Backups once held the trash as well.
+      if (r.deletedAt !== null) continue;
       const mine = current(r.id);
       // Settings only fill in a new device; they never change one in use.
       if (mine && mine.type !== r.type) continue;

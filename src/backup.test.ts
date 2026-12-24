@@ -150,10 +150,24 @@ test('a bag whose tasting notes are damaged keeps the ones that can be read', ()
   expect((readBackup(text)[0] as Bag).notes).toEqual(['peach', 'honey']);
 });
 
-test('what a backup brought is counted by kind, without what was thrown away', () => {
-  const gone = { ...bag(), deletedAt: 1 };
-  expect(tally([bag(), bag(), recipe(), gone])).toBe('2 bags and 1 recipe');
-  expect(tally([gone])).toBe('');
+test('what a backup brought is counted by kind', () => {
+  expect(tally([bag(), bag(), recipe()])).toBe('2 bags and 1 recipe');
+});
+
+test('what was thrown away is left out of backups, and out of what older ones bring', () => {
+  const [b, kept] = [bag(), bag()];
+  for (const r of [b, kept, cup(b, recipe(), 1)]) put(r);
+  patch<Bag>(b.id, { name: 'Renamed' });
+  remove(b.id);
+  const { text } = exportText();
+  const file = JSON.parse(text);
+  expect(file.records.some((r: Bag) => r.id === b.id)).toBe(false);
+  // The cup still knows what it was made with.
+  expect(file.records.find((r: Cup) => r.type === 'cup').coffee).toBe('Renamed');
+  eraseAll();
+  const old = JSON.stringify({ ...file, bhinzi: 3, records: [...file.records, { ...b, deletedAt: 5 }] });
+  expect(restoreBackup(old).what).toBe('1 bag and 1 cup');
+  expect(current(b.id)).toBeUndefined();
 });
 
 test('a backup from a newer app is refused, and an older one is not', () => {
