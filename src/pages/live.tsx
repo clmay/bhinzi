@@ -5,7 +5,7 @@ import { cups, current, find, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
 import { type Bag, clock, cupsLeft, degrees, type Gear, grams, grindText, isInverted, isLow, leftIn, type Live, momentAt, plural, type Recipe, type Step, stepName, timeUp, weight } from '../model';
 import { guardBack, unguard } from '../nav';
-import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle } from '../next';
+import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle, titleOf } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
 import { factsFor, sceneFor } from '../origin';
 import { prepFor } from '../prep';
@@ -268,7 +268,7 @@ export function LivePage(props: { live: Live }) {
         <button type="button" class="icon-btn" aria-label="Stop" onClick={stop}>
           <Icon name="x" />
         </button>
-        <span class="live-count">{recipe()?.name}</span>
+        <span class="live-count">{recipe() && titleOf(recipe()!)}</span>
         <span class="icon-btn" />
       </header>
       <div class="live-main">
@@ -346,7 +346,7 @@ export function LivePage(props: { live: Live }) {
           <Icon name="x" />
         </button>
         <span class="live-count">
-          {ready() ? find<Recipe>('recipe', props.live.recipeId)?.name : `${index() + 1} of ${props.live.steps.length}`}
+          {ready() ? recipe() && titleOf(recipe()!) : `${index() + 1} of ${props.live.steps.length}`}
           <Show when={!ready()}>
             <time>{clock(Math.floor(m().t))}</time>
           </Show>

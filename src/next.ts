@@ -2,10 +2,17 @@
 import { PLAIN } from './colour';
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted } from './model';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted, methodOf, saysWay } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
+
+/** What a recipe is called, wherever it's shown. Two for one AeroPress are told apart by which way up it goes. */
+export const titleOf = (r: Pick<Recipe, 'name' | 'inverted' | 'brewerId'>) => (find<Gear>('gear', r.brewerId)?.brewing === 'aeropress' ? saysWay(r) : r.name);
+
+/** How a cup was brewed, wherever it's shown. */
+export const brewedWith = (c: Pick<Cup, 'method' | 'inverted' | 'brewerId'>) =>
+  c.method && !c.inverted && find<Gear>('gear', c.brewerId)?.brewing === 'aeropress' ? `${c.method}, upright` : methodOf(c);
 
 /** Which coffee, brewed which way. */
 const keyOf = (bagId: string | null | undefined, recipeId: string | undefined) => `${bagId ?? ''}|${recipeId ?? ''}`;

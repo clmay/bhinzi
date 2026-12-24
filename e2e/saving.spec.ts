@@ -53,7 +53,7 @@ const EDITORS: Record<string, { open: (page: Page) => Promise<void>; change: (pa
   'a recipe': {
     open: async (page) => {
       await tab(page, 'Settings');
-      await page.locator('section', { has: page.getByRole('heading', { name: 'Recipes' }) }).locator('.row').first().click();
+      await page.locator('section', { has: page.getByRole('heading', { name: 'Methods' }) }).locator('.row').first().click();
     },
     change: type('Name', 'Renamed'),
   },
@@ -130,7 +130,7 @@ test('a recipe being written, or copied, is not there until it’s added', async
   const before = await kept(page);
   await EDITORS['a recipe'].open(page);
   await sheet(page).getByRole('button', { name: 'Duplicate' }).click();
-  await expect(sheet(page).getByRole('button', { name: 'Add recipe' })).toBeEnabled();
+  await expect(sheet(page).getByRole('button', { name: 'Add method' })).toBeEnabled();
   expect(await kept(page)).toBe(before);
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

@@ -1,13 +1,12 @@
 // Techniques that work, one or more for each way of brewing. Filter coffee is 1 to 16 or so, at 95 °C (AeroPress 92).
 // A new recipe is one of these, sized to the brewer. Where the coffee steeps, all the water goes in at once, so pouring and
 // waiting are one step with one time; only a pour-over's pours are timed one by one. A step has a time only if the clock
-// is what ends it, or sets its pace: one that's over when it's done, like a flip or a top-up, waits for a tap.
+// is what ends it, or sets its pace: one that's over when it's done, like a flip, waits for a tap.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
 const step = (name: string, to: number | null, secs: number | null, note = ''): Step => ({ name, to, secs, note });
-const topUp = (to: number): Step => ({ ...step('Top up', to, null, 'Add water to the cup.'), elsewhere: true });
 
 export interface Technique {
   brewing: Brewing;
@@ -86,33 +85,16 @@ export const TECHNIQUES: Technique[] = [
     brewing: 'aeropress',
     how: 'Inverted',
     inverted: true,
-    blurb: 'No drips while it steeps, topped up in the cup',
+    blurb: 'No drips while it steeps',
     filter: 'Paper',
     dose: 12.5,
     temp: 92,
     grindWord: 'Medium-fine',
     steps: [
-      step('Bloom', 30, 30, 'Wet all the grounds, then swirl.'),
-      step('Steep', 145, 50, 'Pour in slow circles, then screw on the cap and filter.'),
+      step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
+      step('Steep', 200, 90, 'Pour in slow circles, then screw on the cap and filter.'),
       step('Flip', null, null, 'Hold the cup against the cap and turn both over.'),
-      step('Press', null, 20, 'Press gently. Stop when you hear a hiss.'),
-      topUp(200),
-    ],
-  },
-  {
-    brewing: 'aeropress',
-    how: 'Topped up',
-    inverted: true,
-    blurb: 'Brewed strong, then watered down for a bigger cup',
-    filter: 'Paper',
-    dose: 17,
-    temp: 92,
-    grindWord: 'Medium-fine',
-    steps: [
-      step('Bloom', 40, 30, 'Wet all the grounds, then stir.'),
-      step('Steep', 160, 60, 'Pour in the water and stir once, then screw on the cap and filter.'),
-      step('Press', null, 30, 'Turn the press over onto the cup, then press slowly. Stop when you hear a hiss.'),
-      topUp(280),
+      step('Press', null, 30, 'Press gently. Stop when you hear a hiss.'),
     ],
   },
   {

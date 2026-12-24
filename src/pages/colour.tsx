@@ -125,7 +125,7 @@ function Picker(props: { name: string; roaster: string; hue: Hue; onChange: (hue
           if (!file) return;
           const found = await look(file).catch(() => null);
           if (found) keep(found);
-          else toast("That photo couldn't be read.");
+          else toast("That photo couldn’t be read.");
           el.value = '';
         }}
       />

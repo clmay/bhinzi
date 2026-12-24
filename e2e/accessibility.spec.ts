@@ -9,6 +9,9 @@ for (const theme of ['dark', 'light'])
       await page.addInitScript((t) => localStorage.setItem('bhinzi:theme', t), theme);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await visit(page);
+      // One word for each thing, and proper apostrophes, wherever there's something to read.
+      const said = await page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('[aria-label], [placeholder]')].map((x) => `${x.getAttribute('aria-label')} ${x.getAttribute('placeholder')}`)].join('\n'));
+      expect(said.match(/.*(\brecipe|\w'\w).*/gi) ?? []).toEqual([]);
       // Colours are only right once nothing is fading.
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity || Number(a.effect?.getTiming().duration) < 1));
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();

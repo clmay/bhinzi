@@ -7,7 +7,7 @@ test('from nothing to a rated cup in the journal, still there after a reload', a
   await expect(page.getByRole('checkbox', { name: /^Stand the press upside down/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
   await page.getByRole('button', { name: 'Start the clock' }).click();
-  for (const step of ['Bloom', 'Steep', 'Flip', 'Press']) {
+  for (const step of ['Bloom', 'Steep', 'Flip']) {
     await expect(page.getByRole('status').filter({ hasText: step })).toBeAttached();
     // A tap straight after a change is taken for a slip.
     await page.waitForTimeout(800);
@@ -44,12 +44,12 @@ test('a step can wait for a tap, and take water from somewhere other than the ke
   await time.fill('');
   await time.press('Enter');
   await expect(time).toHaveAttribute('placeholder', 'Until I tap');
-  await steps.last().getByRole('checkbox', { name: 'This water isn’t from the kettle' }).check();
+  await steps.nth(1).getByRole('checkbox', { name: 'This water isn’t from the kettle' }).check();
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Start brewing' }).click();
-  await expect(page.getByRole('checkbox', { name: /^Set the kettle.*145 g/ })).toBeVisible();
-  await expect(page.getByRole('checkbox', { name: /^Have 55 g of other water ready/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Set the kettle.*40 g/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Have 160 g of other water ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
   await page.getByRole('button', { name: 'Start the clock' }).click();
   // Counts up from nothing, with no time to run out.
@@ -64,4 +64,31 @@ test('Back closes a sheet and leaves the page where it was', async ({ page }) =>
   await page.goBack();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Beans' })).toBeVisible();
+});
+
+test('two methods for one AeroPress are told apart everywhere, and neither is topped up', async ({ page }) => {
+  await withAeroPress(page);
+  const main = page.getByRole('main');
+  await expect(main.getByText('AeroPress Original, inverted')).toBeVisible();
+  await page.getByRole('button', { name: 'Upright' }).click();
+  await expect(main.getByText('AeroPress Original, upright')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Method', exact: true }).click();
+  for (const way of ['inverted', 'upright']) await expect(sheet(page).getByText(`AeroPress Original, ${way}`)).toBeVisible();
+  // A new one is upright or inverted, and that's all there is to choose.
+  await sheet(page).getByRole('button', { name: 'Method', exact: true }).click();
+  await sheet(page).getByRole('button', { name: /AeroPress/ }).click();
+  await expect(sheet(page).locator('.pick strong')).toHaveText(['Upright', 'Inverted']);
+  await expect(sheet(page).getByText(/top/i)).toHaveCount(0);
+  await sheet(page).getByRole('button', { name: /^Inverted/ }).click();
+  await expect(main.getByText('AeroPress Original, inverted 2')).toBeVisible();
+
+  // Turned over, ready-made steps are the ones for that way up, and the name follows.
+  await tab(page, 'Settings');
+  await page.getByRole('button', { name: /^AeroPress Original, inverted 2/ }).click();
+  await expect(sheet(page).getByLabel('Step 3 name')).toHaveValue('Flip');
+  await sheet(page).getByRole('checkbox', { name: 'Inverted' }).click();
+  await expect(sheet(page).getByLabel('Step 3 name')).toHaveValue('Press');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: /^AeroPress Original 2, upright/ })).toBeVisible();
 });

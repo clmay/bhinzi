@@ -8,7 +8,7 @@ import {
   ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, tweak, tweaked, untweak } from '../next';
+import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, untweak } from '../next';
 import { Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openNewBag } from './beans';
@@ -89,7 +89,7 @@ function pickRecipe() {
               <button type="button" class="pick-main" onClick={() => { patchSettings({ recipeId: r.id }); closeSheet(); }}>
                 <WayIcon brewing={way(r.brewerId)} />
                 <span class="pick-text">
-                  <strong>{r.name}</strong>
+                  <strong>{titleOf(r)}</strong>
                   <span class="facts">
                     <span>{grams(r.dose)}</span>
                     <span>{grams(waterOf(r.steps))}</span>
@@ -102,7 +102,7 @@ function pickRecipe() {
                   <Icon name="check" />
                 </Show>
               </button>
-              <button type="button" class="text-btn" aria-label={`Edit ${r.name}`} onClick={() => openRecipe(r.id)}>
+              <button type="button" class="text-btn" aria-label={`Edit ${titleOf(r)}`} onClick={() => openRecipe(r.id)}>
                 Edit
               </button>
             </div>
@@ -124,7 +124,7 @@ function pickRecipe() {
             <Icon name="plus" size={20} /> Brewer
           </button>
           <button type="button" class="btn" onClick={() => closeSheet(() => openNewRecipe((id) => patchSettings({ recipeId: id })))}>
-            <Icon name="plus" size={20} /> Recipe
+            <Icon name="plus" size={20} /> Method
           </button>
         </div>
       </div>
@@ -201,12 +201,12 @@ function Because() {
     if (!s || !r) return '';
     if (tweaked()) return `${bag() ? 'Changed for these beans' : 'Changed for this cup'}, ${ratio(p())}`;
     if (s.seeded) return 'From your dial-in for these beans';
-    if (!s.cup) return bag() ? 'First cup with these beans, so from the recipe' : 'From the recipe';
-    if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the recipe’s grind';
+    if (!s.cup) return bag() ? 'First cup with these beans, so from the method' : 'From the method';
+    if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the method’s grind';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
     const change = wanted && changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine);
     if (s.older) return `Like your cup on ${new Date(s.cup.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, when the beans were this fresh`;
-    return change ? `${change}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? "today's" : 'your last'} cup`;
+    return change ? `${change}, after your last cup` : `Same as ${dayName(s.cup.at, now()).toLowerCase() === 'today' ? 'today’s' : 'your last'} cup`;
   });
   return (
     <p class="because">
@@ -247,9 +247,9 @@ export function BrewPage() {
                 </>
               }
             >
-              <h2>No recipes yet</h2>
+              <h2>No methods yet</h2>
               <button type="button" class="btn primary" onClick={() => openNewRecipe((id) => patchSettings({ recipeId: id }))}>
-                <Icon name="plus" /> New recipe
+                <Icon name="plus" /> New method
               </button>
             </Show>
           </div>
@@ -282,8 +282,7 @@ export function BrewPage() {
           <div class="method">
             <WayIcon brewing={brewer()?.brewing ?? 'other'} />
             <span class="method-name">
-              {/* The switch below already says which way up. */}
-              <strong>{brewer()?.brewing === 'aeropress' ? recipe()!.name.replace(/, (inverted|upright)$/, '') : recipe()!.name}</strong>
+              <strong>{titleOf(recipe()!)}</strong>
               <Show when={recipe()!.filter}>
                 <small>{recipe()!.filter} filter</small>
               </Show>

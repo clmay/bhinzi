@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, isTopUp, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
+  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, isTopUp, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay, settleTopUp,
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
@@ -288,7 +288,11 @@ test('a shot off its time asks for another grind, unless it tasted right', () =>
 test('which way up an AeroPress recipe goes', () => {
   expect(isInverted({ name: 'AeroPress inverted' })).toBe(true);
   expect(isInverted({ name: 'AeroPress inverted', inverted: false })).toBe(false);
-  expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true, true]);
+  // Its name says so too, whatever it was called, and only once.
+  expect(['AeroPress', 'AeroPress, upright', 'AeroPress inverted'].map((name) => saysWay({ name, inverted: true }))).toEqual(Array(3).fill('AeroPress, inverted'));
+  expect(['AeroPress, inverted 2', 'Morning', ''].map((name) => saysWay({ name, inverted: false }))).toEqual(['AeroPress 2, upright', 'Morning, upright', 'Upright']);
+  expect(saysWay({ name: 'Inverted, the slow way', inverted: true })).toBe('Inverted, the slow way');
+  expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true]);
   // The first recipe is made the way its owner said.
   expect([undefined, false, true].map((inverted) => usualFor(gear({ inverted })).how)).toEqual(['Upright', 'Upright', 'Inverted']);
   // Turning it over changes the steps, not the numbers.
@@ -433,12 +437,13 @@ test('only a step that the clock ends or paces has a time', () => {
   ]);
 });
 
-test('a top-up is never from the kettle to begin with, and what we wrote is already in today’s words', () => {
+test('nothing ready-made is topped up, a top-up is never from the kettle to begin with, and what we wrote is already in today’s words', () => {
   for (const t of TECHNIQUES) {
-    for (const s of t.steps) expect(!!s.elsewhere, `${t.how} ${s.name}`).toBe(isTopUp(s));
+    for (const s of t.steps) expect(isTopUp(s) || !!s.elsewhere, `${t.how} ${s.name}`).toBe(false);
     const r = { id: 'r', type: 'recipe', brewerId: null, dose: t.dose, steps: t.steps, seeds: [] };
     expect(upgrade([r]), t.how).toEqual([]);
   }
+  expect(settleTopUp({ name: 'Top up', secs: 20 })).toEqual({ name: 'Top up', secs: null, elsewhere: true });
   expect(['Top off', 'top-up', 'Bypass', 'Topping up'].every((name) => isTopUp({ name }))).toBe(true);
   expect(['Stop', 'Pour', 'Top of the pour', ''].some((name) => isTopUp({ name }))).toBe(false);
 });

@@ -3,9 +3,9 @@ import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
 import { cups, current, find, fresh, gear, gearByName, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, settleTopUp, type Step, toC, toF, waterOf } from '../model';
+import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, sameSteps, saysWay, scaleSteps, settleTopUp, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, type Form, leave, openSheet } from '../nav';
-import { brewer, deleteWithUndo, grinder, recipe } from '../next';
+import { brewer, deleteWithUndo, grinder, recipe, titleOf } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
 import { FILTERS, STEPS, suggest } from '../suggest';
 import { Combo, Field, IconButton, NumberInput, SearchField, TextField, toast } from '../ui';
@@ -13,15 +13,17 @@ import { draftOf, editing } from '../draft';
 import { openGearSearch, WayIcon } from './gear';
 import { Ways } from './welcome';
 
-const copyName = (name: string) => {
-  const taken = new Set(recipes().map((r) => r.name));
-  if (!taken.has(name)) return name;
+/** A name no other recipe is shown by. */
+const copyName = (from: NewRecipe) => {
+  const taken = new Set(recipes().map(titleOf));
+  const free = (name: string) => !taken.has(titleOf({ ...from, name }));
+  if (free(from.name)) return from.name;
   let n = 2;
-  while (taken.has(`${name} ${n}`)) n++;
-  return `${name} ${n}`;
+  while (!free(`${from.name} ${n}`)) n++;
+  return `${from.name} ${n}`;
 };
 
-const newRecipe = (from: NewRecipe): Recipe => ({ ...(JSON.parse(JSON.stringify(from)) as Recipe), ...fresh(), sample: undefined, name: copyName(from.name) });
+const newRecipe = (from: NewRecipe): Recipe => ({ ...(JSON.parse(JSON.stringify(from)) as Recipe), ...fresh(), sample: undefined, name: copyName(from) });
 
 export function addRecipe(from: NewRecipe): string {
   const r = newRecipe(from);
@@ -35,7 +37,7 @@ export function openNewRecipe(then: (id: string) => void) {
     openSheet({ title: 'How does it brew?', done: 'Cancel', view: () => <Ways then={(g) => closeSheet(() => openTechniques(g, then))} /> });
   if (!gear('brewer').length) return another();
   openSheet({
-    title: 'New recipe',
+    title: 'New method',
     done: 'Cancel',
     view: () => (
       <div class="picks">
@@ -83,13 +85,13 @@ function openTechniques(g: Gear, then: (id: string) => void) {
       id = addRecipe(second ? { ...made, name: `${g.name}, ${t.how.toLowerCase()}` } : made);
       then(id);
     });
-    return () => toast(`${find<Recipe>('recipe', id)?.name} is ready`, undo);
+    return () => toast(`${titleOf(find<Recipe>('recipe', id)!)} is ready`, undo);
   };
   let picked = false;
   const pick = (t: Technique, edit = false) => {
     if (picked) return;
     picked = true;
-    closeSheet(edit ? () => editRecipe(newRecipe({ ...recipeFor(g, t, grinder()?.id ?? null), name: 'My recipe' }), then) : add(t));
+    closeSheet(edit ? () => editRecipe(newRecipe({ ...recipeFor(g, t, grinder()?.id ?? null), name: 'My method' }), then) : add(t));
   };
   openSheet({
     title: g.name,
@@ -189,22 +191,28 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
   const { it: r, edit } = draft;
   const itsBrewer = () => find<Gear>('gear', r().brewerId);
   const named = () => !!r().name.trim();
+  /** The other way up. Ready-made steps become the ones for that way; the user's own are theirs to change. */
+  const turn = (inverted: boolean) => {
+    const { name, steps } = draft.now();
+    const its = (way: boolean) => scaleSteps(TECHNIQUES.find((t) => t.brewing === 'aeropress' && !!t.inverted === way)!.steps, waterOf(steps));
+    edit({ inverted, name: /invert|upright/i.test(name) ? saysWay({ name, inverted }) : name, ...(sameSteps(steps, its(!inverted)) ? { steps: its(inverted) } : {}) });
+  };
   const adding = (): Form => ({
     fresh: true,
     changed: draft.changed,
     can: named,
-    word: () => (named() ? 'Add recipe' : 'Name it to add it'),
+    word: () => (named() ? 'Add method' : 'Name it to add it'),
     save: () => {
       const made = { ...draft.now(), name: draft.now().name.trim() };
       const undo = undoable(() => {
         put(made);
         added!(id);
       });
-      return () => toast(`${made.name} is ready`, undo);
+      return () => toast(`${titleOf(made)} is ready`, undo);
     },
   });
   openSheet({
-    title: () => r().name || 'Recipe',
+    title: () => r().name || 'Method',
     done: added ? 'Cancel' : undefined,
     form: old?.form ?? adding(),
     view: () => (
@@ -233,7 +241,7 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
         <Show when={itsBrewer()?.brewing === 'aeropress'}>
           <label class="check wide">
             Inverted
-            <input type="checkbox" class="switch" checked={isInverted(r())} onChange={(e) => edit({ inverted: e.currentTarget.checked })} />
+            <input type="checkbox" class="switch" checked={isInverted(r())} onChange={(e) => turn(e.currentTarget.checked)} />
           </label>
         </Show>
         <div class="grid">
@@ -265,7 +273,7 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
             <button type="button" class="btn" onClick={() => leave(() => editRecipe(newRecipe({ ...current<Recipe>(id)!, seeds: [] }), () => {}))}>
               <Icon name="plus" size={20} /> Duplicate
             </button>
-            <button type="button" class="btn danger" onClick={() => { const name = current<Recipe>(id)!.name; closeSheet(() => deleteWithUndo(id, name)); }}>
+            <button type="button" class="btn danger" onClick={() => { const name = titleOf(current<Recipe>(id)!); closeSheet(() => deleteWithUndo(id, name)); }}>
               <Icon name="trash" size={20} /> Delete
             </button>
           </div>

@@ -42,7 +42,7 @@ test('everything comes back from a backup', async ({ page }) => {
   await sheet(page).getByRole('button', { name: /^Erase/ }).click();
   await expect(page.getByRole('heading', { name: 'How do you brew?' })).toBeVisible();
   await page.locator('input[type=file]').setInputFiles({ name: 'backup.json', mimeType: 'application/json', buffer: await readFile(file) });
-  await expect(page.getByRole('status').filter({ hasText: /^Brought in \d+ bags, \d+ recipes, \d+ cups, and \d+ pieces of gear/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /^Brought in \d+ bags, \d+ methods, \d+ cups, and \d+ pieces of gear/ })).toBeVisible();
   await tab(page, 'Journal');
   await expect(page.getByText(cups!)).toBeVisible();
 });

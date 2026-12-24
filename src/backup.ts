@@ -64,7 +64,7 @@ export function clean(r: Raw): Rec | null {
       return {
         ...base,
         type: 'recipe',
-        name: str(r.name, 200) || 'Recipe',
+        name: str(r.name, 200) || 'Method',
         filter: str(r.filter, 80),
         brewerId: okId(r.brewerId) ? r.brewerId : null,
         ...(typeof r.inverted === 'boolean' ? { inverted: r.inverted } : {}),
@@ -166,9 +166,9 @@ export function readBackup(text: string): Rec[] {
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't a Bhinzi backup.");
+    throw new Error("That file isn’t a Bhinzi backup.");
   }
-  if (!file || !Array.isArray(file.records) || !Number.isInteger(file.bhinzi) || file.bhinzi < 1) throw new Error("That file isn't a Bhinzi backup.");
+  if (!file || !Array.isArray(file.records) || !Number.isInteger(file.bhinzi) || file.bhinzi < 1) throw new Error("That file isn’t a Bhinzi backup.");
   if (file.bhinzi > FORMAT) throw new Error('That backup is from a newer Bhinzi. Close and reopen the app to update it, then try again.');
   const rows = file.bhinzi >= 3 ? file.records : fromPrototype1(file.records);
   // Upgraded rows come later and win over the ones they replace.
@@ -176,7 +176,7 @@ export function readBackup(text: string): Rec[] {
   return [...latest.values()].map(clean).filter((r: Rec | null) => r !== null);
 }
 
-const KINDS: [Rec['type'], string, string][] = [['bag', 'bag', 'bags'], ['recipe', 'recipe', 'recipes'], ['cup', 'cup', 'cups'], ['gear', 'piece of gear', 'pieces of gear']];
+const KINDS: [Rec['type'], string, string][] = [['bag', 'bag', 'bags'], ['recipe', 'method', 'methods'], ['cup', 'cup', 'cups'], ['gear', 'piece of gear', 'pieces of gear']];
 /** "3 bags, 2 recipes, and 1 piece of gear" */
 export function tally(records: Rec[]): string {
   const parts = KINDS.flatMap(([type, one, many]) => {

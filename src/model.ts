@@ -393,6 +393,13 @@ export const waterOf = (steps: Step[]) => steps.reduce((n, s) => Math.max(n, s.t
 
 export const isInverted = (r: Pick<Recipe, 'name' | 'inverted'>) => r.inverted ?? /invert/i.test(r.name);
 
+/** An AeroPress recipe's name, saying which way up it goes. If the name says otherwise, the recipe is right. */
+export function saysWay(r: Pick<Recipe, 'name' | 'inverted'>): string {
+  const [way, other] = isInverted(r) ? ['inverted', 'upright'] : ['upright', 'inverted'];
+  const name = r.name.replace(new RegExp(`[\\s,]*\\b(${other}|${way}$)`, 'i'), '').trim();
+  if (new RegExp(way, 'i').test(name)) return name;
+  return name ? `${name}, ${way}` : way[0].toUpperCase() + way.slice(1);
+}
 export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${c.method}${c.inverted ? ', inverted' : ''}` : '');
 
 /** Cups that say where this recipe's numbers stand: its own, and those by the same method whose recipe is gone. */

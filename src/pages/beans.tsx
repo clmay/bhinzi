@@ -6,10 +6,10 @@ import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, 
 import { Icon } from '../icons';
 import { lacksCountry, searchPlaces } from '../origin';
 import {
-  type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf, sameCoffee,
+  type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, sameCoffee,
 } from '../model';
 import { closeSheet, go, leave, leaveAll, openSheet, saveSheet } from '../nav';
-import { bag as chosen, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
+import { bag as chosen, brewedWith, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
 import { CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
@@ -202,7 +202,7 @@ export function openBag(id: string) {
           )}
         </Show>
         <Show when={leftIn(b(), cups()) !== null}>
-          <Field label="Left in the bag" hint="Counts down as you brew. If it's off, type what's really there.">
+          <Field label="Left in the bag" hint="Counts down as you brew. If it’s off, type what’s really there.">
             {(fid) => (
               <NumberInput
                 id={fid}
@@ -294,7 +294,7 @@ function Drunk(props: { bag: Bag }) {
               {(l) => (
                 <li>
                   <span>{day(l.at)}</span>
-                  <span>{l.cup ? (l.cup.tossed ? 'Stopped' : methodOf(l.cup)) : 'Corrected'}</span>
+                  <span>{l.cup ? (l.cup.tossed ? 'Stopped' : brewedWith(l.cup)) : 'Corrected'}</span>
                   <span>{l.cup ? `−${grams(l.cup.params.dose)}` : amount(l.left)}</span>
                 </li>
               )}

@@ -19,13 +19,13 @@ test('a backup comes back whole, and never replaces something newer', () => {
   remove(r.id);
   expect(restoreBackup(text).count).toBe(0);
   eraseAll();
-  expect(restoreBackup(text)).toMatchObject({ count: 3, what: '1 bag, 1 recipe, and 1 cup' });
+  expect(restoreBackup(text)).toMatchObject({ count: 3, what: '1 bag, 1 method, and 1 cup' });
   expect(current<Bag>(b.id)?.name).toBe('Aviv');
   expect(cups()).toHaveLength(1);
 });
 
 test('damaged files are refused or repaired, never stored as they are', () => {
-  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":0,"records":[]}', '{"bhinzi":"4","records":[]}']) expect(() => readBackup(text)).toThrow("isn't a Bhinzi backup");
+  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":0,"records":[]}', '{"bhinzi":"4","records":[]}']) expect(() => readBackup(text)).toThrow("isn’t a Bhinzi backup");
   expect(clean({ id: '__proto__', type: 'bag' })).toBeNull();
   expect(clean({ id: 'x', type: 'recipe', steps: [] })).toBeNull();
   expect(clean({ id: 'x', type: 'cup', params: null, rating: 99, taste: 7 })).toMatchObject({ rating: 5, taste: null, params: { dose: 15 } });
@@ -152,7 +152,7 @@ test('a bag whose tasting notes are damaged keeps the ones that can be read', ()
 });
 
 test('what a backup brought is counted by kind', () => {
-  expect(tally([bag(), bag(), recipe()])).toBe('2 bags and 1 recipe');
+  expect(tally([bag(), bag(), recipe()])).toBe('2 bags and 1 method');
 });
 
 test('what was thrown away is left out of backups, and out of what older ones bring', () => {

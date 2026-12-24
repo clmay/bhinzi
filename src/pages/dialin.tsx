@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import { grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, roastWord, scaleSteps, standing, startFor, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { print } from '../draft';
-import { bag, brewer, dropDials, grinder, keepDials, params, recipe, steps, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { bag, brewer, dropDials, grinder, keepDials, params, recipe, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { Beans, Field, NumberInput, toast } from '../ui';
 import { StepList } from './recipes';
 
@@ -46,10 +46,10 @@ export function openStartFrom() {
         </Show>
         <div class="results">
           <Show when={!text().trim()}>
-            <button type="button" class="result" onClick={() => take('the recipe', base(), recipe()!.steps)}>
+            <button type="button" class="result" onClick={() => take('the method', base(), recipe()!.steps)}>
               <span>
-                <strong>The recipe</strong>
-                <small>{recipe()!.name}</small>
+                <strong>The method</strong>
+                <small>{titleOf(recipe()!)}</small>
                 <small>{numbers(base())}</small>
               </span>
             </button>
@@ -101,7 +101,7 @@ export function openDialIn(at: Spot) {
     view: () => (
       <Show when={params() && recipe()}>
         <p class="lead">
-          {bag() ? `For ${bag()!.name}, from its next cup on.` : 'For your next cup.'} The recipe, {recipe()!.name}, stays as it is.
+          {bag() ? `For ${bag()!.name}, from its next cup on.` : 'For your next cup.'} The method, {titleOf(recipe()!)}, stays as it is.
         </p>
         <button type="button" class="btn" onClick={openStartFrom}>
           <Icon name="search" size={20} /> Start from another coffee

@@ -4,10 +4,10 @@ import { createMemo, For, Show } from 'solid-js';
 import { bagOf, bags, cups, current, find, gearByName, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, methodOf, onDial, parseClock, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, onDial, parseClock, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeSheet, go, leaveAll, openSheet } from '../nav';
-import { deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
+import { brewedWith, deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
 import { CupNumbers, Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
 import { editing } from '../draft';
@@ -23,7 +23,7 @@ const about = (c: Cup) => {
 
 /** Every brewer, and an AeroPress both ways up. */
 const methods = () =>
-  gearByName('brewer').flatMap((g) => [{ value: g.id, label: g.name }, ...(g.brewing === 'aeropress' ? [{ value: `${g.id}|inverted`, label: `${g.name}, inverted` }] : [])]);
+  gearByName('brewer').flatMap((g) => [{ value: g.id, label: g.brewing === 'aeropress' ? `${g.name}, upright` : g.name }, ...(g.brewing === 'aeropress' ? [{ value: `${g.id}|inverted`, label: `${g.name}, inverted` }] : [])]);
 
 /** `justMade`: opened to be rated, so the rest stays out of the way. */
 export function openCup(id: string, justMade = false, then?: () => void) {
@@ -57,8 +57,8 @@ export function openCup(id: string, justMade = false, then?: () => void) {
             <span>{about(c())}</span>
           </Show>
           <span class="facts">
-            <Show when={methodOf(c())}>
-              <span>{methodOf(c())}</span>
+            <Show when={brewedWith(c())}>
+              <span>{brewedWith(c())}</span>
             </Show>
             <span>{dayName(c().at, now())}, {timeOfDay(c().at)}</span>
             <Show when={c().day !== null}>
@@ -111,7 +111,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   />
                 )}
               </Field>
-              <Field label="Method">
+              <Field label="Brewer">
                 {(fid) => (
                   <select
                     id={fid}
@@ -125,7 +125,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   >
                     <option value="">Not set</option>
                     <Show when={c().brewerId && !find<Gear>('gear', c().brewerId)}>
-                      <option value={`${c().brewerId}${c().inverted ? '|inverted' : ''}`}>{methodOf(c())}</option>
+                      <option value={`${c().brewerId}${c().inverted ? '|inverted' : ''}`}>{brewedWith(c())}</option>
                     </Show>
                     <For each={methods()}>{(x) => <option value={x.value}>{x.label}</option>}</For>
                   </select>
@@ -255,7 +255,7 @@ export function JournalPage() {
                         <Show when={c.roaster || bagOf(c)?.origin || bagOf(c)?.notes.length}>
                           <small>{[c.roaster, bagOf(c)?.origin, bagOf(c)?.notes.join(', ')].filter(Boolean).join(' · ')}</small>
                         </Show>
-                        <small>{[timeOfDay(c.at), methodOf(c), c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
+                        <small>{[timeOfDay(c.at), brewedWith(c), c.day === null ? '' : `day ${c.day}`].filter(Boolean).join(' · ')}</small>
                       </span>
                     </button>
                   )}

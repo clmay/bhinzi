@@ -6,6 +6,7 @@ import { dayName, grams, lengthOf, OZ, type Rec, timeOfDay, waterOf } from '../m
 import { openSheet } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
+import { titleOf } from '../next';
 import { loadSample } from '../sample';
 import { allowTilt, canTilt, tiltWanted } from '../tilt';
 import { GearList } from './gear';
@@ -39,7 +40,7 @@ export function RestoreButton(props: { label: string; class?: string }) {
             if (count) toast(`Brought in ${what}`, undo);
             else toast('Everything in that file is already here');
           } catch (err) {
-            toast(err instanceof Error ? err.message : "That file couldn't be read.");
+            toast(err instanceof Error ? err.message : "That file couldn’t be read.");
           }
           el.value = '';
         }}
@@ -48,7 +49,7 @@ export function RestoreButton(props: { label: string; class?: string }) {
   );
 }
 
-const nameOf = (r: Rec) => (r.type === 'cup' ? `${r.coffee || 'Coffee'}, ${dayName(r.at, now())} ${timeOfDay(r.at)}` : r.type === 'settings' ? '' : r.name);
+const nameOf = (r: Rec) => (r.type === 'cup' ? `${r.coffee || 'Coffee'}, ${dayName(r.at, now())} ${timeOfDay(r.at)}` : r.type === 'settings' ? '' : r.type === 'recipe' ? titleOf(r) : r.name);
 
 function openTrash() {
   openSheet({
@@ -62,7 +63,7 @@ function openTrash() {
               <div class="row">
                 <span class="row-text">
                   <strong>{nameOf(r)}</strong>
-                  <small>{{ bag: 'Beans', recipe: 'Recipe', cup: 'Cup', gear: 'Gear', settings: '' }[r.type]}</small>
+                  <small>{{ bag: 'Beans', recipe: 'Method', cup: 'Cup', gear: 'Gear', settings: '' }[r.type]}</small>
                 </span>
                 <button type="button" class="text-btn" aria-label={`Put back ${nameOf(r)}`} onClick={() => restore(r.id)}>
                   Put back
@@ -71,7 +72,7 @@ function openTrash() {
             )}
           </For>
         </div>
-        <button type="button" class="btn danger" onClick={() => ask('Delete these for good?', "This can't be undone.", [{ label: 'Delete for good', danger: true, run: emptyTrash }])}>
+        <button type="button" class="btn danger" onClick={() => ask('Delete these for good?', "This can’t be undone.", [{ label: 'Delete for good', danger: true, run: emptyTrash }])}>
           Delete for good
         </button>
       </Show>
@@ -92,7 +93,7 @@ export function SettingsPage() {
 
       <section>
         <div class="section-head">
-          <h2>Recipes</h2>
+          <h2>Methods</h2>
           <button type="button" class="text-btn" onClick={() => openNewRecipe(() => {})}>
             Add
           </button>
@@ -102,7 +103,7 @@ export function SettingsPage() {
             {(r) => (
               <button type="button" class="row" onClick={() => openRecipe(r.id)}>
                 <span class="row-text">
-                  <strong>{r.name}</strong>
+                  <strong>{titleOf(r)}</strong>
                   <small>
                     {[grams(r.dose), grams(waterOf(r.steps)), lengthOf(r.steps)].filter(Boolean).join(' · ')}
                   </small>
@@ -187,7 +188,7 @@ export function SettingsPage() {
           <button
             type="button"
             class="btn danger"
-            onClick={() => ask('Erase everything?', "All beans, recipes, and cups on this device. This can't be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: eraseAll }])}
+            onClick={() => ask('Erase everything?', "All beans, methods, and cups on this device. This can’t be undone, so back up first if you might want them.", [{ label: 'Erase everything', danger: true, run: eraseAll }])}
           >
             Erase everything
           </button>
