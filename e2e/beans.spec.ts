@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { expect, sheet, tab, test, withAeroPress, withSample } from './app';
 import { SCREENS } from './screens';
@@ -241,20 +241,23 @@ test('coffee is measured in tablespoons everywhere once that’s chosen, and pri
   await expect(price).toContainText('$');
 });
 
-test('several can be picked, and deleted or put back together, in every list', async ({ page }) => {
+const picked = (page: Page) => page.getByRole('group', { name: 'Selected' });
+// Press and hold, until it's picked.
+const hold = async (page: Page, row: Locator) => {
+  await row.scrollIntoViewIfNeeded();
+  await row.hover();
+  await page.mouse.down();
+  await expect(picked(page)).toBeVisible();
+  await page.mouse.up();
+};
+
+test('several can be picked, and deleted together, in every list', async ({ page }) => {
   await withSample(page);
   const main = page.getByRole('main');
-  const bar = page.getByRole('group', { name: 'Selected' });
-  const hold = async (row: Locator) => {
-    await row.scrollIntoViewIfNeeded();
-    await row.hover();
-    await page.mouse.down();
-    await expect(bar).toBeVisible();
-    await page.mouse.up();
-  };
+  const bar = picked(page);
   const several = async (rows: Locator, what: string) => {
     const before = await rows.count();
-    await hold(rows.nth(0));
+    await hold(page, rows.nth(0));
     // Letting go doesn't undo it, nor open it.
     await expect(bar).toContainText('1 selected');
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -287,15 +290,25 @@ test('several can be picked, and deleted or put back together, in every list', a
   await tab(page, 'Settings');
   await several(main.locator('section').filter({ has: page.getByRole('heading', { name: 'Methods' }) }).locator('.row'), 'methods');
   await several(main.locator('section').filter({ has: page.getByRole('heading', { name: 'Your gear' }) }).locator('.row'), 'pieces of gear');
+});
 
+test('several can be put back together, or deleted for good', async ({ page }) => {
+  await withSample(page);
+  const main = page.getByRole('main');
+  const bar = picked(page);
+  await tab(page, 'Journal');
+  await main.getByRole('button', { name: 'Select', exact: true }).click();
+  for (let i = 0; i < 6; i++) await main.locator('.row').nth(i).click();
+  await bar.getByRole('button', { name: 'Delete' }).click();
+  await tab(page, 'Settings');
   await main.getByRole('button', { name: 'Recently deleted' }).click();
   const trash = sheet(page, 'Recently deleted');
   const rows = trash.locator('.row');
-  await expect(rows).toHaveCount(8);
-  await hold(rows.nth(0).locator('strong'));
+  await expect(rows).toHaveCount(6);
+  await hold(page, rows.nth(0).locator('strong'));
   await rows.nth(1).click();
   await bar.getByRole('button', { name: 'Put back' }).click();
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(4);
   await trash.getByRole('button', { name: 'Select', exact: true }).click();
   await rows.nth(0).click();
   await rows.nth(1).click();
@@ -305,7 +318,7 @@ test('several can be picked, and deleted or put back together, in every list', a
   await expect(bar).toContainText('2 selected');
   await bar.getByRole('button', { name: 'Delete for good' }).click();
   await sheet(page, 'Delete these 2 for good?').getByRole('button', { name: 'Delete for good' }).click();
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(2);
   // Closing the sheet closes it, even while picking.
   await trash.getByRole('button', { name: 'Select', exact: true }).click();
   await trash.getByRole('button', { name: 'Close' }).click();
