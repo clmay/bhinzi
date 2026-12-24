@@ -8,7 +8,10 @@ SolidJS 2 and TypeScript. An installable web app: works offline, keeps everythin
 ```sh
 npm install
 npm run dev          # http://localhost:1434
-npm test
+npm test             # the rules, in a second
+npm run test:e2e     # the real build, in Chrome's, Safari's, and Firefox's engines. First: npx playwright install
+npm run check        # both, with the types, the linter, and a look for unused code
+npm run coverage
 npm run build
 ```
 
@@ -30,7 +33,8 @@ npm run build
 | `src/sample.ts` | Sample beans and cups, added after setup while this is a prototype. `?empty` in the address starts without them. The coffee names in `src/data/coffees.json`, also offered while a bag's name is typed, are for the prototype only: take them out before shipping |
 | `src/art.ts`, `src/scene.tsx` | The patterns: motif borders and weaves |
 | `src/pages/` | The screens |
+| `e2e/` | Whole journeys through the app, accessibility, narrow phones, and working offline. A new screen goes in `e2e/screens.ts` |
 
-Pushing `main` publishes the landing page in `site/` at https://www.clm.dev/bhinzi/ and the app at https://www.clm.dev/bhinzi/app/. The prototypes it grew out of are in the history.
+Nothing is published unless every check passes. Pushing `main` publishes the landing page in `site/` at https://www.clm.dev/bhinzi/ and the app at https://www.clm.dev/bhinzi/app/. The prototypes it grew out of are in the history.
 
 Animal silhouettes are from [PhyloPic](https://www.phylopic.org), all CC0 or public domain.
