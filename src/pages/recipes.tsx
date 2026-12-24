@@ -146,7 +146,7 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
                 </Show>
                 <Field label={props.brewing === 'espresso' ? 'Out' : 'Scale reads'}>{(f) => <NumberInput id={f} unit="g" placeholder={pours() ? '–' : 'No water'} value={s().to} onChange={(to) => set(i, { to: to || null })} />}</Field>
                 <Field label="Time">
-                  {(f) => <NumberInput id={f} placeholder={pours() ? 'Open' : 'Until I tap'} parse={parseClock} format={clock} value={s().secs} onChange={(secs) => set(i, { secs: secs || null })} />}
+                  {(f) => <NumberInput id={f} placeholder="Until I tap" parse={parseClock} format={clock} value={s().secs} onChange={(secs) => set(i, { secs: secs || null })} />}
                 </Field>
               </div>
               <Show when={falls(i)}>
