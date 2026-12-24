@@ -95,13 +95,23 @@ const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
   ['Stop', 'When the stream turns pale, take it off the heat and cool the base under the tap.', 'When the stream turns pale, take the pot off the heat and cool the base under the tap.'],
 ];
 /**
- * Letting it settle after a flip is a wait, but for a while we took its ten seconds away. These are the words we left it with,
- * and what it says with its time back.
+ * Settling after a flip is a wait, and a drain is part of how long a brew takes, but for a while we took their times away.
+ * These are the words we left them with, and what they say with a time again.
  */
-const SETTLES: Record<string, string> = {
-  'Hold the cup against the cap and turn both over.': 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.',
-  'Turn it over onto the cup, and let it settle.': 'Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.',
-  'Let it settle.': 'Then let it settle.',
+const TIMED: Record<string, [now: string, secs: number]> = {
+  'Flip: Hold the cup against the cap and turn both over.': ['Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.', 10],
+  'Flip: Turn it over onto the cup, and let it settle.': ['Take the press off the scale, hold the cup against the cap, and turn both over. Let it settle.', 10],
+  'Flip: Let it settle.': ['Then let it settle.', 10],
+  'Drain: Let the water drain through, about 50 seconds.': ['Let the water drain through.', 50],
+  'Drain: Let the water drain through, about a minute.': ['Let the water drain through.', 60],
+  'Drain: Let the water drain through, about 75 seconds.': ['Let the water drain through.', 75],
+  'Release: Open the valve over the cup and let the coffee drain, about a minute.': ['Open the valve over the cup and let the coffee drain.', 60],
+};
+const timed = (s: Raw): Raw => {
+  const key = `${s.name}: ${text(s.note)}`;
+  if (s.secs !== null || !Object.hasOwn(TIMED, key)) return s;
+  const [note, secs] = TIMED[key];
+  return { ...s, note, secs };
 };
 
 /**
@@ -112,14 +122,10 @@ function reworded(r: Raw): Raw {
   let changed = false;
   const steps = (Array.isArray(r?.steps) ? r.steps : []).map((s: Raw) => {
     if (typeof s?.name !== 'string') return s;
-    if (s.name === 'Flip' && s.secs === null && Object.hasOwn(SETTLES, text(s.note))) {
-      changed = true;
-      return { ...s, secs: 10, note: SETTLES[s.note] };
-    }
     const hit = REWORDED.find(([name, was, , secs]) => s.name === name && s.note === was && (secs === undefined || secs === s.secs));
-    if (!hit) return s;
-    changed = true;
-    return { ...s, note: hit[2], ...(hit[3] ? { secs: null } : {}) };
+    const now = timed(hit ? { ...s, note: hit[2], ...(hit[3] ? { secs: null } : {}) } : s);
+    if (now !== s) changed = true;
+    return now;
   });
   const seeds = Array.isArray(r?.seeds) ? r.seeds.map(reworded) : [];
   const reseed = seeds.some((s: Raw, i: number) => s !== r.seeds[i]);

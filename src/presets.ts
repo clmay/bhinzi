@@ -1,7 +1,8 @@
 // Techniques that work, one or more for each way of brewing. Filter coffee is 1 to 16 or so, at 95 °C (AeroPress 92).
 // A new recipe is one of these, sized to the brewer. Where the coffee steeps, all the water goes in at once, so pouring and
 // waiting are one step with one time; only a pour-over's pours are timed one by one. A step has a time only if the clock
-// is what ends it, or sets its pace: letting it settle after a flip is one of those.
+// is what ends it, or sets its pace: letting it settle after a flip is one of those,
+// and so is a drain, which counts towards how long the brew takes.
 // One that's over when it's done, like a stir, waits for a tap. If what's on the scale has to change, the step says so.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
@@ -35,7 +36,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 45, 45, 'Wet all the grounds, then swirl.'),
       step('First pour', 150, 45, 'Pour in slow circles from the centre outward.'),
       step('Second pour', 250, 40, 'Pour in slow circles, then swirl once.'),
-      step('Drain', null, null, 'Let the water drain through, about 50 seconds.'),
+      step('Drain', null, 50, 'Let the water drain through.'),
     ],
   },
   {
@@ -50,7 +51,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 60, 40, 'Wet all the grounds.'),
       step('First pour', 190, 40, 'Pour in small circles near the centre.'),
       step('Second pour', 330, 40, 'Pour in small circles near the centre.'),
-      step('Drain', null, null, 'Let the water drain through, about a minute.'),
+      step('Drain', null, 60, 'Let the water drain through.'),
     ],
   },
   {
@@ -65,7 +66,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 80, 45, 'Wet all the grounds.'),
       step('First pour', 280, 60, 'Pour in slow circles from the centre outward.'),
       step('Second pour', 500, 60, 'Pour steadily, keeping the water level constant.'),
-      step('Drain', null, null, 'Let the water drain through, about 75 seconds.'),
+      step('Drain', null, 75, 'Let the water drain through.'),
     ],
   },
   {
@@ -156,7 +157,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 55, 30, 'With the valve closed, wet all the grounds, then swirl.'),
       step('Steep', 300, 120, 'Pour in the water, then put the lid on.'),
       step('Stir', null, null, 'Stir gently three times.'),
-      step('Release', null, null, 'Open the valve over the cup and let the coffee drain, about a minute.'),
+      step('Release', null, 60, 'Open the valve over the cup and let the coffee drain.'),
     ],
   },
   {

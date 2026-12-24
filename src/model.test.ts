@@ -279,6 +279,8 @@ test('beans that turn up were there all along', () => {
 
 test('a total time counts only the steps that have one', () => {
   expect(lengthOf(inverted.steps)).toBe('2:00');
+  const stock = (how: string) => lengthOf(TECHNIQUES.find((t) => t.how === how)!.steps);
+  expect(['Three pours', 'Gentle pulses', 'Big batch', 'Inverted', 'Steep and release'].map(stock)).toEqual(['3:00', '3:00', '4:00', '1:50', '3:30']);
   expect(lengthOf(TECHNIQUES.find((t) => t.brewing === 'moka')!.steps)).toBe('');
 });
 
@@ -448,7 +450,7 @@ test('only a step that the clock ends or paces has a time', () => {
   const timed = new Set(TECHNIQUES.flatMap((t) => t.steps.filter((s) => s.secs !== null).map((s) => `${t.brewing} ${s.name}`)));
   expect([...timed].sort()).toEqual([
     'aeropress Bloom', 'aeropress Flip', 'aeropress Press', 'aeropress Steep', 'espresso Shot', 'french Bloom', 'french Settle', 'french Steep',
-    'other Bloom', 'other Steep', 'pourover Bloom', 'pourover First pour', 'pourover Second pour', 'release Bloom', 'release Steep',
+    'other Bloom', 'other Steep', 'pourover Bloom', 'pourover Drain', 'pourover First pour', 'pourover Second pour', 'release Bloom', 'release Release', 'release Steep',
   ]);
 });
 

@@ -252,6 +252,22 @@ test('a flip gets back the time to settle that we took from it, once, and the ow
   expect(upgrade([of(flip(25, 'Hold the cup against the cap and turn both over, then let it settle.'))])).toMatchObject([{ steps: [flip(25, ours)] }]);
 });
 
+test('a drain gets a time again, whichever of our words it had, but not one the owner has seen to', () => {
+  const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
+  const of = (...steps: [string, number | null, string][]) => ({ ...t, id: 'r', type: 'recipe', brewerId: null, dose: 14, steps: steps.map(([name, secs, note]) => ({ name, to: null, secs, note })), seeds: [] });
+  const drained = 'Let the water drain through.';
+  const released = 'Open the valve over the cup and let the coffee drain.';
+  const after = upgrade([of(
+    ['Drain', null, 'Let the water drain through, about 50 seconds.'],
+    ['Drain', null, 'Let the water drain through, about 75 seconds.'],
+    ['Drain', 60, 'Let it run through.'],
+    ['Release', null, 'Open the valve over the cup and let it drain, about a minute.'],
+  )]);
+  expect(after).toMatchObject([of(['Drain', 50, drained], ['Drain', 75, drained], ['Drain', 60, drained], ['Release', 60, released])]);
+  expect(upgrade(after)).toEqual([]);
+  expect(upgrade([of(['Drain', null, drained], ['Drain', 40, 'Let the water drain through, about 50 seconds.'], ['Drain', null, 'My way'])])).toEqual([]);
+});
+
 test('nonsense where words should be doesn’t stop the rest of a file', () => {
   const odd = { toString: 0 };
   const t = { createdAt: 1, updatedAt: 1, deletedAt: null };
