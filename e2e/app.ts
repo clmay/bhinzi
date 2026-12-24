@@ -9,6 +9,8 @@ export const test = base.extend<{ quiet: void }>({
       page.on('console', (m) => {
         // Firefox says this of any page that asks which way is up.
         if (/(orientation|motion) sensor is deprecated/.test(m.text())) return;
+        // Playwright's own, where a test goes without the offline copy.
+        if (m.text() === 'Service Worker registration blocked by Playwright') return;
         if (m.type() === 'error' || m.type() === 'warning') said.push(m.text());
       });
       await use();

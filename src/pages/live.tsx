@@ -117,8 +117,10 @@ export function LivePage(props: { live: Live }) {
     release = guardBack(stop);
     main.focus({ preventScroll: true });
     void Promise.all([import('../world'), loadScene(place)]).then(([w, scene]) => setWorld(() => ({ ...w, scene })));
+    // Read now: by the time the facts are here, the brew may have been left.
+    const seed = parseInt(props.live.cupId.slice(-6), 16) || 0;
     void import('../data/facts.json').then((m) => {
-      setFacts(factsFor(m.default, place, parseInt(props.live.cupId.slice(-6), 16) || 0));
+      setFacts(factsFor(m.default, place, seed));
     });
     let water: ReturnType<typeof slosher> | null = null;
     const awake = keepAwake();

@@ -402,3 +402,27 @@ test('beans that start fading get a suggestion, to be used or not', async ({ pag
   await expect(grind(20)).toBeVisible();
   await expect(offer).toHaveCount(0);
 });
+
+test.describe('on a slow connection', () => {
+  // An offline copy would have everything at once.
+  test.use({ serviceWorkers: 'block' });
+  test('a brew can be left before the things to read are here', async ({ page }) => {
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route(/\/facts-[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await withSample(page);
+    const asked = page.waitForRequest(/\/facts-[^/]*\.js$/);
+    await page.getByRole('button', { name: 'Start brewing' }).click();
+    await asked;
+    await page.goBack();
+    await expect(page.getByRole('button', { name: 'Start brewing' })).toBeVisible();
+    const here = page.waitForResponse(/\/facts-[^/]*\.js$/);
+    arrive();
+    await (await here).finished();
+    // Long enough for anything that goes wrong with them to be said.
+    await page.waitForTimeout(300);
+  });
+});
