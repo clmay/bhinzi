@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
   ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith,
-  parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
+  parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Recipe } from './model';
 import { recipeFor, TECHNIQUES, usualFor } from './presets';
@@ -297,6 +297,12 @@ test('which way up an AeroPress recipe goes', () => {
 
 test('tags are lower case, each once', () => {
   expect(tagged([' Peach', 'PEACH', 'Brown  Butter', ''])).toEqual(['peach', 'brown butter']);
+});
+
+test('eleven stops of roast, in words', () => {
+  expect(Array.from({ length: 11 }, (_, n) => roastWord(n))).toEqual([
+    'light', 'light', 'light', 'medium-light', 'medium-light', 'medium', 'medium-dark', 'medium-dark', 'dark', 'dark', 'dark',
+  ]);
 });
 
 test('a drip machine heats its own water, and overflows past its tank', () => {

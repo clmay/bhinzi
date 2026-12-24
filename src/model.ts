@@ -50,7 +50,8 @@ export interface Bag extends Base {
   gone: number;
   /** When each correction was made, and what it added to `gone`. */
   fixes?: { at: number; by: number }[];
-  roast: '' | 'light' | 'medium' | 'dark';
+  /** 0 light, 5 medium, 10 dark, in whole stops; null = not known. */
+  roast: number | null;
   process: string;
   notes: string[]; // tasting notes
   link: string;
@@ -197,6 +198,9 @@ export function nextHue(bags: Bag[]): Hue {
 
 /** Tags are lower case, each once, however they were typed. */
 export const tagged = (words: string[]) => [...new Set(words.map((w) => w.trim().replace(/\s+/g, ' ').toLowerCase()).filter(Boolean))];
+
+/** How dark a roast is, in words: the eleven stops of the slider come down to five. */
+export const roastWord = (n: number) => (n <= 2 ? 'light' : n <= 4 ? 'medium-light' : n === 5 ? 'medium' : n <= 7 ? 'medium-dark' : 'dark');
 
 export type Phase = 'Resting' | 'Peak' | 'Fading' | 'Stale';
 const DAY = 86_400_000;

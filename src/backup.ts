@@ -43,7 +43,7 @@ export function clean(r: Raw): Rec | null {
         size: num(r.size),
         gone: typeof r.gone === 'number' && Number.isFinite(r.gone) ? r.gone : 0,
         ...(Array.isArray(r.fixes) ? { fixes: r.fixes.filter((x: Raw) => Number.isFinite(x?.at) && Number.isFinite(x?.by)).map((x: Raw) => ({ at: x.at, by: x.by })) } : {}),
-        roast: ['light', 'medium', 'dark'].includes(r.roast) ? r.roast : '',
+        roast: Number.isInteger(r.roast) && r.roast >= 0 && r.roast <= 10 ? r.roast : null,
         process: str(r.process, 200),
         notes: tagged(words(r.notes)),
         link: str(r.link),

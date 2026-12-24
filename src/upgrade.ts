@@ -1,4 +1,4 @@
-// Tags weren't always lower case. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
+// Tags weren't always lower case, and a roast was one of three words. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
 import { type Brewing, isInverted, scaleSteps, tagged } from './model';
 
 type Raw = Record<string, any>;
@@ -25,15 +25,23 @@ function withBloom(r: Raw): Raw {
   return { ...r, steps: [{ name: 'Bloom', to, secs: 30, note: 'Wet all the coffee, then swirl.' }, { ...first, note: seal }, ...r.steps.slice(1)] };
 }
 
+const ROASTS: Record<string, number> = { light: 0, medium: 5, dark: 10 };
+
 /** Returns the records that changed or were made. */
 export function upgrade(rows: Raw[]): Raw[] {
   const out: Raw[] = [];
   const made = new Map<string, Raw>();
   for (const r of rows) {
     if (!r || typeof r !== 'object') continue;
-    if (r.type === 'bag' && r.origin === undefined) out.push({ ...r, origin: '', notes: Array.isArray(r.notes) ? tagged(r.notes) : [] });
-    else if (r.type === 'bag' && Array.isArray(r.notes) && String(tagged(r.notes)) !== String(r.notes)) out.push({ ...r, notes: tagged(r.notes) });
-    else if (r.type === 'recipe' && r.brewerId === undefined) {
+    if (r.type === 'bag') {
+      const now = {
+        ...r,
+        origin: r.origin ?? '',
+        notes: Array.isArray(r.notes) ? tagged(r.notes) : [],
+        roast: typeof r.roast === 'number' ? r.roast : (ROASTS[r.roast] ?? null),
+      };
+      if (r.origin === undefined || r.roast !== now.roast || String(now.notes) !== String(r.notes)) out.push(now);
+    } else if (r.type === 'recipe' && r.brewerId === undefined) {
       const { holds, ...rest } = r;
       let brewerId: string | null = null;
       if (typeof holds === 'number' && holds > 0) {

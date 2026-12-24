@@ -126,3 +126,11 @@ test('older cups and dial-ins get their own copy of the pours, once', () => {
   // And they survive a backup.
   expect(clean(now.find((x) => x.id === c.id)!)).toMatchObject({ steps: r.steps });
 });
+
+test('a roast in words becomes a stop on the slider, once', () => {
+  const words = ['light', 'medium', 'dark', '', undefined];
+  const now = upgrade(words.map((roast, i) => ({ ...bag(), id: `b${i}`, roast })));
+  expect(now.map((b) => b.roast)).toEqual([0, 5, 10, null, null]);
+  expect(upgrade(now)).toEqual([]);
+  expect([0, 7, 10, 11, -1, 2.5, '5'].map((roast) => (clean({ ...bag(), roast }) as Bag).roast)).toEqual([0, 7, 10, null, null, null, null]);
+});

@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from 'solid-js';
 import { Icon, type IconName } from './icons';
 import { settings } from './db';
-import { clock, type Cup, degrees, grams, grindText, parseNumber, tagged } from './model';
+import { clock, type Cup, degrees, grams, grindText, parseNumber, roastWord, tagged } from './model';
 import { closeSheet, type OpenSheet, openSheet, sheets } from './nav';
 import { Bean, Weave } from './scene';
 
@@ -255,6 +255,56 @@ export function Choice<T extends string | number>(props: {
             </button>
           )}
         </For>
+      </div>
+    </div>
+  );
+}
+
+/** Light to dark in eleven stops, as many bags print it. Nothing is marked until it's touched. */
+export function RoastSlider(props: { value: number | null; onChange: (v: number | null) => void }) {
+  const id = createUniqueId();
+  /** Did this press move it by itself? */
+  let moved = false;
+  return (
+    <div class="field">
+      <span class="label">
+        <label for={id}>Roast</label>
+        <Show when={props.value !== null}>
+          <button type="button" class="text-btn small" onClick={() => props.onChange(null)}>
+            Clear
+          </button>
+        </Show>
+      </span>
+      <div class={['roast', { unset: props.value === null }]}>
+        <span class="stops" aria-hidden="true">
+          <For each={Array.from({ length: 11 }, (_, i) => i)}>{() => <i />}</For>
+        </span>
+        <input
+          id={id}
+          type="range"
+          min="0"
+          max="10"
+          step="1"
+          value={props.value ?? 5}
+          aria-valuetext={props.value === null ? 'Not set' : `${roastWord(props.value)}, ${props.value} of 10`}
+          onPointerDown={() => (moved = false)}
+          onInput={(e) => {
+            moved = true;
+            props.onChange(Number(e.currentTarget.value));
+          }}
+          onClick={(e) => {
+            // A tap on the middle of an unset one changes nothing the browser can see, and iPhones only follow a drag.
+            if (moved || !e.detail) return;
+            const box = e.currentTarget.getBoundingClientRect();
+            const n = Math.round(((e.clientX - box.left - 15) / (box.width - 30)) * 10);
+            props.onChange(Math.min(10, Math.max(0, n)));
+          }}
+        />
+        <span class="ends" aria-hidden="true">
+          <span>Light</span>
+          <span>Medium</span>
+          <span>Dark</span>
+        </span>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import { createMemo, For, Show } from 'solid-js';
 import { bagOf, bags, cups, current, find, gear, patch, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, methodOf, onDial, parseClock, PLAIN, plural, ratio, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, degrees, type Gear, grams, grindText, isoDay, methodOf, onDial, parseClock, PLAIN, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
@@ -16,7 +16,7 @@ const title = (c: Cup) => c.coffee || 'Coffee';
 /** "Equiano Coffee · peach, cinnamon · wet hulled · medium roast" */
 const about = (c: Cup) => {
   const b = bagOf(c);
-  return [c.roaster, b?.origin, b?.notes.join(', '), b?.process.toLowerCase(), b?.roast && `${b.roast} roast`].filter(Boolean).join(' · ');
+  return [c.roaster, b?.origin, b?.notes.join(', '), b?.process.toLowerCase(), b && b.roast !== null && `${roastWord(b.roast)} roast`].filter(Boolean).join(' · ');
 };
 
 /** Every brewer, and an AeroPress both ways up. */

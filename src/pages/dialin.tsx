@@ -2,7 +2,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { bagOf, cups, plain, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, scaleSteps, standing, startFor, type Step, toC, toF, waterOf } from '../model';
+import { grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, roastWord, scaleSteps, standing, startFor, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { bag, brewer, grinder, params, recipe, steps, tweak, tweaked, untweak } from '../next';
 import { Beans, Field, NumberInput, toast } from '../ui';
@@ -20,7 +20,7 @@ export function openStartFrom() {
     pastCoffees(cups(), recipe()!, bag()).map((c) => {
       const b = bagOf(c);
       const s = standing(c, recipe()!, grinder(), brewer()?.brewing);
-      return { c, s, about: [c.roaster, b?.origin, b?.process.toLowerCase(), b?.roast && `${b.roast} roast`, b?.notes.join(', ')].filter(Boolean) as string[] };
+      return { c, s, about: [c.roaster, b?.origin, b?.process.toLowerCase(), b && b.roast !== null && `${roastWord(b.roast)} roast`, b?.notes.join(', ')].filter(Boolean) as string[] };
     }),
   );
   const found = () => past().filter((x) => mentions([x.c.coffee, ...x.about], text()));

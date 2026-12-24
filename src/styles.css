@@ -298,6 +298,20 @@ textarea { resize: vertical; display: block; }
 .choice .number .unit { right: 11px; }
 .choice button { min-height: 50px; padding: 4px 6px; border-radius: 16px; background: var(--well); font-size: 1rem; font-weight: 600; text-align: center; transition: background-color 0.15s; }
 .choice button[aria-pressed='true'] { background: var(--ink); color: var(--page); }
+/* A line with a mark for each stop, and a thumb 30px wide that stands on one of them. */
+.roast { position: relative; }
+.roast input[type='range'] { appearance: none; -webkit-appearance: none; display: block; position: relative; height: 44px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; touch-action: pan-y; }
+.roast input::-webkit-slider-runnable-track { height: 30px; }
+.roast input::-webkit-slider-thumb { -webkit-appearance: none; width: 30px; height: 30px; border: 3px solid var(--card); border-radius: 50%; background: var(--roast); box-shadow: 0 0 0 1px var(--edge); }
+.roast input::-moz-range-thumb { box-sizing: border-box; width: 30px; height: 30px; border: 3px solid var(--card); border-radius: 50%; background: var(--roast); box-shadow: 0 0 0 1px var(--edge); }
+.roast.unset input::-webkit-slider-thumb { opacity: 0; }
+.roast.unset input::-moz-range-thumb { opacity: 0; }
+.roast .stops { position: absolute; inset: 0 15px auto; height: 44px; display: flex; justify-content: space-between; align-items: center; }
+.roast .stops::before { content: ''; position: absolute; inset: 21px 0 auto; height: 2px; background: var(--edge); }
+.roast .stops i { position: relative; width: 2px; height: 10px; margin-inline: -1px; border-radius: 1px; background: var(--edge); }
+.roast .stops i:is(:first-child, :nth-child(6), :last-child) { height: 18px; }
+.roast .ends { display: grid; grid-template-columns: 1fr auto 1fr; font-size: 0.875rem; color: var(--soft); }
+.roast .ends :last-child { text-align: right; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 14px; border-radius: 22px; border: 1px solid var(--line); font-size: 0.9375rem; font-weight: 500; color: var(--soft); }
 .chip.on { background: var(--well); border-color: transparent; color: var(--ink); }
