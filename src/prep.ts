@@ -1,5 +1,5 @@
 // What to do before the clock starts: slow things first, so nothing waits on the kettle.
-import { type Brewing, grams, waterOf, type Params, type Step } from './model';
+import { type Brewing, fromKettle, grams, poured, stepName, waterOf, type Params, type Step } from './model';
 
 export interface Task {
   id: string;
@@ -29,8 +29,13 @@ export function prepFor(a: {
   if (b === 'espresso') add('machine', 'Switch the machine on', 'Portafilter in, so it heats up too');
   else if (b === 'drip') add('tank', `Fill the tank to ${water}`, 'Fresh, cold water');
   else {
-    const more = paper && b !== 'moka' ? `${water}, and some to rinse the filter` : `At least ${water}`;
-    add('kettle', p.temp === null ? 'Heat the water' : `Set the kettle to ${a.temp}`, [a.kettle, more].filter(Boolean).join(' · '));
+    const hot = grams(fromKettle(a.steps));
+    const more = paper && b !== 'moka' ? `${hot}, and some to rinse the filter` : `At least ${hot}`;
+    if (fromKettle(a.steps)) add('kettle', p.temp === null ? 'Heat the water' : `Set the kettle to ${a.temp}`, [a.kettle, more].filter(Boolean).join(' · '));
+    a.steps.forEach((s, i) => {
+      const some = poured(a.steps, i) ?? 0;
+      if (s.elsewhere && some > 0) add(`other-${i}`, `Have ${grams(some)} of other water ready`, `For ${stepName(s, i)}, not from the kettle`);
+    });
   }
 
   add('weigh', `Weigh ${grams(p.dose)} of coffee`, a.coffee);

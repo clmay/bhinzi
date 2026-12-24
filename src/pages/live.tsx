@@ -21,6 +21,8 @@ const verb = (s: Step) => runs(s) ? 'Brew' : `${/^top/i.test(s.name) ? 'Top up' 
 /** "Bloom: pour to", but just "Pour to" for a step called Pour. */
 const lead = (s: Step) => (!s.name.trim() || /pour|top|fill|shot|pull|brew/i.test(s.name) ? verb(s) : `${s.name.trim()}: ${verb(s).toLowerCase()}`);
 const order = (s: Step, i: number) => (s.to === null ? stepName(s, i) : `${lead(s)} ${grams(s.to)}`);
+/** What to do, and which water to do it with. */
+const advice = (s: Step) => [s.note.trim(), s.elsewhere && s.to !== null && 'Not from the kettle.'].filter(Boolean).join(/[\p{L}\p{N}]$/u.test(s.note.trim()) ? '. ' : ' ');
 
 export function LivePage(props: { live: Live }) {
   const [now, setNow] = createSignal(Date.now());
@@ -255,7 +257,7 @@ export function LivePage(props: { live: Live }) {
       <p class="live-name">{step().to === null ? 'First' : `First, ${lead(step())[0].toLowerCase()}${lead(step()).slice(1)}`}</p>
       <h1>{step().to === null ? order(step(), 0) : grams(step().to!)}</h1>
       <Clock text={clock(step().secs ?? 0)} quiet />
-      <p class="live-note">{step().note}</p>
+      <p class="live-note">{advice(step())}</p>
     </>
   );
   /** Tick things off, or don't: the button at the foot works either way. */
@@ -368,7 +370,7 @@ export function LivePage(props: { live: Live }) {
           <Show when={m().left !== null} fallback={<Clock text={clock(Math.floor(m().into))} quiet />}>
             <Clock text={m().left! > 0 ? clock(Math.ceil(m().left!)) : `+${clock(Math.floor(-m().left!))}`} />
           </Show>
-          <p class="live-note">{step().note}</p>
+          <p class="live-note">{advice(step())}</p>
         </Show>
       </div>
 
@@ -419,7 +421,7 @@ export function LivePage(props: { live: Live }) {
         <Face over />
       </div>
       <p class="sr-only" role="status">
-        {prepping() ? 'Get ready' : ready() ? '' : `${order(step(), index())}. ${step().note}`}
+        {prepping() ? 'Get ready' : ready() ? '' : `${order(step(), index())}. ${advice(step())}`}
       </p>
     </main>
   );

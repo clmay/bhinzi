@@ -153,6 +153,12 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
                 <p class="warn">An earlier step already reads more than this.</p>
               </Show>
               <input type="text" class="step-note" aria-label={`Step ${i + 1} instructions`} value={s().note} placeholder="What to do" autocomplete="off" onInput={(e) => set(i, { note: e.currentTarget.value })} />
+              <Show when={pours() && (poured(props.steps, i) ?? 0) > 0}>
+                <label class="check">
+                  <input type="checkbox" class="switch" checked={!!s().elsewhere} onChange={(e) => set(i, { elsewhere: e.currentTarget.checked })} />
+                  This water isn’t from the kettle
+                </label>
+              </Show>
             </li>
           )}
         </For>

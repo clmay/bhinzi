@@ -138,3 +138,9 @@ test('a roast in words becomes a stop on the slider, once', () => {
 test('a price survives a backup, and bags without one stay without', () => {
   expect([20, 18.5, 0, null, undefined, -3, '20'].map((price) => (clean({ ...bag(), price }) as Bag).price)).toEqual([20, 18.5, 0, null, null, null, null]);
 });
+
+test('a backup remembers which water isn’t from the kettle', () => {
+  const steps = [{ name: 'Pour', to: 200, secs: null, note: '' }, { name: 'Top up', to: 280, secs: null, note: '', elsewhere: true }];
+  const r = clean({ id: 'r', type: 'recipe', createdAt: 1, updatedAt: 1, deletedAt: null, brewerId: null, name: 'Mine', dose: 14, steps }) as Recipe;
+  expect(r.steps).toEqual(steps);
+});

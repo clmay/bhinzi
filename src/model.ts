@@ -68,6 +68,8 @@ export interface Step {
   /** How long it should take; null = as long as it takes. Either way it ends with a tap. */
   secs: number | null;
   note: string;
+  /** This step's water comes from somewhere other than the kettle: ice, or cold from the tap. */
+  elsewhere?: boolean;
 }
 
 /** The numbers that are dialled in for each coffee. */
@@ -325,6 +327,9 @@ export function onDial(g: Gear | null | undefined, n: number): number {
  */
 export const needs = (steps: Step[]) => waterOf(steps.length > 1 && steps.at(-1)!.to !== null && steps.at(-2)!.to === null ? steps.slice(0, -1) : steps);
 
+/** Water the kettle has to supply. */
+export const fromKettle = (steps: Step[]) => tidy(steps.reduce((n, s, i) => (s.elsewhere ? n : n + Math.max(0, poured(steps, i) ?? 0)), 0));
+
 export interface Problem {
   what: 'beans' | 'brewer' | 'kettle';
   text: string;
@@ -340,16 +345,16 @@ export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear |
   const out: Problem[] = [];
   const { params: p, brewer, kettle, left } = a;
   const espresso = brewer?.brewing === 'espresso';
-  const water = espresso ? 0 : needs(scaleSteps(a.steps, p.water));
-  /** The biggest cup that sends no more than `room` through the brewer. */
-  const fit = (room: number) => {
-    let total = Math.floor(whole(room) / 5) * 5;
-    while (total > 5 && needs(scaleSteps(a.steps, total)) > room) total -= 5;
+  const steps = scaleSteps(a.steps, p.water);
+  const water = espresso ? 0 : needs(steps);
+  const boiled = fromKettle(steps);
+  /** The biggest cup that asks no more than `room` of the brewer, or of the kettle. */
+  const fit = (room: number, of: typeof needs) => {
+    let total = Math.floor((p.water * room) / of(steps) / 5) * 5;
+    while (total > 5 && of(scaleSteps(a.steps, total)) > room) total -= 5;
     const next = resize(p, total);
     return { dose: next.dose, water: next.water };
   };
-  /** The whole cup's water when `room` grams go through the brewer. */
-  const whole = (room: number) => (water ? (p.water * room) / water : p.water);
   if (left !== null && p.dose > left + 0.25) {
     // Rounding down keeps the smaller cup within what's there.
     const dose = Math.floor(left * 2) / 2;
@@ -371,11 +376,11 @@ export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear |
       what: 'brewer',
       stop: !drains,
       text: `${brewer.name} ${drains ? 'is made for up to' : 'holds'} ${grams(brewer.holds)}, and this pours ${grams(water)}.`,
-      fix: fit(brewer.holds),
+      fix: fit(brewer.holds, needs),
     });
   }
-  if (kettle?.holds && !heatsItself(brewer?.brewing) && water > kettle.holds) {
-    out.push({ what: 'kettle', stop: false, text: `${kettle.name} holds ${grams(kettle.holds)}, and this pours ${grams(water)}. You’d have to refill it.`, fix: fit(kettle.holds) });
+  if (kettle?.holds && !heatsItself(brewer?.brewing) && boiled > kettle.holds) {
+    out.push({ what: 'kettle', stop: false, text: `${kettle.name} holds ${grams(kettle.holds)}, and this takes ${grams(boiled)}. You’d have to refill it.`, fix: fit(kettle.holds, fromKettle) });
   }
   return out;
 }
@@ -428,7 +433,7 @@ export function scaleSteps(steps: Step[], water: number): Step[] {
 
 /** The same pours, times, and words? */
 export const sameSteps = (a: Step[], b: Step[]) =>
-  a.length === b.length && a.every((s, i) => (['name', 'to', 'secs', 'note'] as const).every((k) => s[k] === b[i][k]));
+  a.length === b.length && a.every((s, i) => (['name', 'to', 'secs', 'note'] as const).every((k) => s[k] === b[i][k]) && !s.elsewhere === !b[i].elsewhere);
 
 /** What a step adds to the scale; null = no water. */
 export const poured = (steps: Step[], i: number): number | null => (steps[i].to === null ? null : tidy(steps[i].to - waterOf(steps.slice(0, i))));

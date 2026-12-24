@@ -25,7 +25,7 @@ const params = (v: Raw = {}): Params => ({
   nudge: Number.isInteger(v?.nudge) ? Math.max(-9, Math.min(9, v.nudge)) : 0,
 });
 
-const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500) });
+const step = (s: Raw): Step => ({ name: str(s?.name, 80), to: num(s?.to), secs: num(s?.secs), note: str(s?.note, 500), ...(s?.elsewhere === true && { elsewhere: true }) });
 
 /** Rebuild a record field by field, so a damaged or hostile file can only ever yield whole records. */
 export function clean(r: Raw): Rec | null {
