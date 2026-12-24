@@ -1,12 +1,12 @@
 // Brewers, grinders, and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
-import { gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
+import { current, gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
-import { closeSheet, openSheet } from '../nav';
+import { closeSheet, leave, openSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle } from '../next';
-import { Field, NumberInput, TextField, toast } from '../ui';
+import { Field, NumberInput, Pick, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
 import { addBrewer } from './brew';
 
@@ -262,7 +262,7 @@ function openGear(id: string) {
         <Numbers gear={it()} edit={edit} />
         <div class="actions">
           <Show when={it().kind !== 'brewer' && inUse(it()) === false}>
-            <button type="button" class="btn" onClick={() => use(it())}>
+            <button type="button" class="btn" onClick={() => leave(() => { const g = current<Gear>(id)!; toast(`${g.name} in use`, undoable(() => use(g))); })}>
               <Icon name="check" size={20} /> Use this one
             </button>
           </Show>
@@ -281,6 +281,27 @@ const use = (g: Gear) => patchSettings(g.kind === 'grinder' ? { grinderId: g.id 
 /** Said the same way whatever was added, and as easily taken back. */
 const added = (g: Gear, undo: () => void) => toast(`${g.name} added`, undo);
 
+/** Which brewer an earlier cup or a method is for. `ways`: an AeroPress is offered both ways up. */
+export function whichBrewer(o: { on: () => string | null; inverted?: () => boolean; ways?: boolean; pick: (g: Gear | null, inverted: boolean) => void; add?: () => void }) {
+  const all = () => gearByName('brewer').flatMap((g) => (o.ways && g.brewing === 'aeropress' ? [{ g, name: `${g.name}, upright`, inverted: false }, { g, name: `${g.name}, inverted`, inverted: true }] : [{ g, name: g.name, inverted: false }]));
+  openSheet({
+    title: WORDS.brewer.ask,
+    view: () => (
+      <div class="picks">
+        <For each={all()}>
+          {(x) => <Pick mark={<GearIcon gear={x.g} />} name={x.name} facts={[factLine(x.g)]} on={o.on() === x.g.id && (!o.ways || !!o.inverted?.() === x.inverted)} pick={() => { o.pick(x.g, x.inverted); closeSheet(); }} />}
+        </For>
+        <Pick mark={<WayIcon brewing="other" />} name="Not set" on={o.on() === null} pick={() => { o.pick(null, false); closeSheet(); }} />
+        <Show when={o.add}>
+          <button type="button" class="btn" onClick={() => closeSheet(o.add)}>
+            <Icon name="plus" size={20} /> Add a brewer
+          </button>
+        </Show>
+      </div>
+    ),
+  });
+}
+
 /** Choose between grinders, or between kettles, or add one. */
 export function openTools(kind: 'grinder' | 'kettle') {
   if (!gear(kind).length) return openGearSearch(kind, added);
@@ -290,25 +311,11 @@ export function openTools(kind: 'grinder' | 'kettle') {
       <div class="picks">
         <For each={gearByName(kind)}>
           {(g) => (
-            <div class={['pick', { on: !!inUse(g) }]}>
-              <button type="button" class="pick-main" onClick={() => { use(g); closeSheet(); }}>
-                <GearIcon gear={g} />
-                <span class="pick-text">
-                  <strong>{g.name}</strong>
-                  <span class="facts">{factLine(g)}</span>
-                </span>
-                <Show when={inUse(g)}>
-                  <Icon name="check" />
-                </Show>
-              </button>
-              <button type="button" class="text-btn" aria-label={`Edit ${g.name}`} onClick={() => openGear(g.id)}>
-                Edit
-              </button>
-            </div>
+            <Pick mark={<GearIcon gear={g} />} name={g.name} facts={[factLine(g)]} on={!!inUse(g)} pick={() => { use(g); closeSheet(); }} edit={() => openGear(g.id)} />
           )}
         </For>
         <button type="button" class="btn" onClick={() => closeSheet(() => openGearSearch(kind, added))}>
-          <Icon name="plus" /> Add a {kind}
+          <Icon name="plus" size={20} /> Add a {kind}
         </button>
       </div>
     ),
@@ -324,17 +331,7 @@ export function GearList() {
         <div class="picks">
           <For each={['brewer', 'grinder', 'kettle'] as GearKind[]}>
             {(k) => (
-              <button
-                type="button"
-                class="pick"
-                onClick={() => closeSheet(() => (k === 'brewer' ? addBrewer() : openGearSearch(k, added)))}
-              >
-                <GearIcon gear={{ kind: k, brewing: 'pourover' }} />
-                <span class="pick-text">
-                  <strong>{{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]}</strong>
-                </span>
-                <Icon name="right" />
-              </button>
+              <Pick mark={<GearIcon gear={{ kind: k, brewing: 'pourover' }} />} name={{ brewer: 'Brewer', grinder: 'Grinder', kettle: 'Kettle' }[k]} end="right" pick={() => closeSheet(() => (k === 'brewer' ? addBrewer() : openGearSearch(k, added)))} />
             )}
           </For>
         </div>

@@ -8,7 +8,7 @@ import {
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
-import { Beans, now, toast, Wordmark } from '../ui';
+import { Beans, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
 import { openDialIn, pickMethod, type Spot } from './dialin';
@@ -38,49 +38,39 @@ export function BagFacts(props: { bag: Bag; dose?: number }) {
   );
 }
 
-function pickBeans() {
+/** Which bag: for the next cup, or to put an earlier one right. */
+export function whichBeans(o: { from: () => Bag[]; on: () => string | null; none: string; pick: (b: Bag | null) => void; more?: { edit: (b: Bag) => void; add: () => void } }) {
+  const pick = (b: Bag | null) => () => { o.pick(b); closeSheet(); };
   openSheet({
     title: 'Which beans?',
     view: () => (
       <div class="picks">
-        <For each={openBags()}>
+        <For each={o.from()}>
           {(b) => (
-            <div class={['pick', { on: bag()?.id === b.id }]}>
-              <button type="button" class="pick-main" onClick={() => { pickBag(b); closeSheet(); }}>
-                <Swatch hue={b.hue} />
-                <span class="pick-text">
-                  <strong>{b.name}</strong>
-                  <BagFacts bag={b} dose={params()?.dose} />
-                </span>
-                <Show when={bag()?.id === b.id}>
-                  <Icon name="check" />
-                </Show>
-              </button>
-              <button type="button" class="text-btn" aria-label={`Edit ${b.name}`} onClick={() => openBag(b.id)}>
-                Edit
-              </button>
-            </div>
+            <Pick mark={<Swatch hue={b.hue} />} name={b.name} on={o.on() === b.id} pick={pick(b)} edit={o.more && (() => o.more!.edit(b))}>
+              <BagFacts bag={b} dose={params()?.dose} />
+            </Pick>
           )}
         </For>
-        <Show when={openBags().length}>
-          <button type="button" class={['pick', { on: !bag() }]} onClick={() => { pickBag(null); closeSheet(); }}>
-            <span class="swatch plain" />
-            <span class="pick-text">
-              <strong>Something else</strong>
-              <span class="facts">Brew without picking a bag</span>
-            </span>
-            <Show when={!bag()}>
-              <Icon name="check" />
-            </Show>
+        <Pick mark={<span class="swatch plain" />} name="Something else" facts={[o.none]} on={o.on() === null} pick={pick(null)} />
+        <Show when={o.more}>
+          <button type="button" class="btn" onClick={() => closeSheet(o.more!.add)}>
+            <Icon name="plus" size={20} /> Add beans
           </button>
         </Show>
-        <button type="button" class="btn" onClick={() => closeSheet(() => openNewBag((b) => pickBag(b)))}>
-          <Icon name="plus" /> Add beans
-        </button>
       </div>
     ),
   });
 }
+
+const pickBeans = () =>
+  whichBeans({
+    from: openBags,
+    on: () => bag()?.id ?? null,
+    none: 'Brew without picking a bag',
+    pick: pickBag,
+    more: { edit: (b) => openBag(b.id), add: () => openNewBag((b) => pickBag(b)) },
+  });
 
 /** Another brewer, straight into use. */
 export const addBrewer = () =>

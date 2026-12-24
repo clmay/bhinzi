@@ -1,8 +1,8 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping, and finishing it.
 import { PLAIN } from './colour';
 import { createMemo, createRoot, createSignal } from 'solid-js';
-import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted, methodOf, saysWay } from './model';
+import { bagOf, adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
+import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted, methodOf, saysWay, roastWord } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
@@ -16,6 +16,12 @@ export const recipesByName = () => recipes().sort((a, b) => titleOf(a).localeCom
 /** How a cup was brewed, wherever it's shown. */
 export const brewedWith = (c: Pick<Cup, 'method' | 'inverted' | 'brewerId'>) =>
   c.method && !c.inverted && find<Gear>('gear', c.brewerId)?.brewing === 'aeropress' ? `${c.method}, upright` : methodOf(c);
+
+/** Who roasted a cup's coffee, and what's known of its beans, in the order it's always given. */
+export const aboutCoffee = (c: Cup): string[] => {
+  const b = bagOf(c);
+  return [c.roaster, b?.origin, b?.process.toLowerCase(), b && b.roast !== null && `${roastWord(b.roast)} roast`, b?.notes.join(', ')].filter((x) => !!x) as string[];
+};
 
 /** Which coffee, brewed which way. */
 const keyOf = (bagId: string | null | undefined, recipeId: string | undefined) => `${bagId ?? ''}|${recipeId ?? ''}`;

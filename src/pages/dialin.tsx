@@ -1,12 +1,12 @@
 // The dial-in: everything about the next cup of one coffee, pours and times included. The recipe stays as it is.
-import { createMemo, createSignal, type Element, For, Show } from 'solid-js';
-import { bagOf, cups, find, gearByName, plain, recipes, settings } from '../db';
+import { createMemo, createSignal, For, Show } from 'solid-js';
+import { cups, find, gearByName, plain, recipes } from '../db';
 import { Icon } from '../icons';
-import { type Gear, grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, type Recipe, roastWord, scaleSteps, standing, startFor, type Step, toC, toF, waterOf } from '../model';
+import { type Gear, grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, type Recipe, scaleSteps, standing, startFor, type Step, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { print } from '../draft';
-import { bag, brewer, dropDials, grinder, keepDials, params, pickRecipe, recipe, recipesByName, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
-import { Field, NumberInput, toast } from '../ui';
+import { aboutCoffee, bag, brewer, dropDials, grinder, keepDials, params, pickRecipe, recipe, recipesByName, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { DoseInput, Field, NumberInput, Pick, TempInput, toast } from '../ui';
 import { Swatch } from '../scene';
 import { addBrewer } from './brew';
 import { WayIcon } from './gear';
@@ -15,44 +15,12 @@ import { beginWith } from './welcome';
 
 export type Spot = 'dose' | 'grind' | 'temp' | 'steps';
 
-const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
-
-/** One way to brew the next cup. Methods, and coffees to copy from, look and work the same. */
-function Way(props: { mark: Element; name: string; facts: (string | null | undefined | false)[]; about?: string; on?: boolean; pick: () => void; edit?: () => void }) {
-  return (
-    <div class={['pick', { on: !!props.on }]}>
-      <button type="button" class="pick-main" onClick={() => props.pick()}>
-        {props.mark}
-        <span class="pick-text">
-          <strong>{props.name}</strong>
-          <Show when={props.about}>
-            <span class="about">{props.about}</span>
-          </Show>
-          <span class="facts">
-            <For each={props.facts.filter(Boolean)}>{(x) => <span>{x}</span>}</For>
-          </span>
-        </span>
-        <Show when={props.on}>
-          <Icon name="check" />
-        </Show>
-      </button>
-      <Show when={props.edit}>
-        <button type="button" class="text-btn" aria-label={`Edit ${props.name}`} onClick={() => props.edit!()}>
-          Edit
-        </button>
-      </Show>
-    </div>
-  );
-}
-
 /** The numbers and pours of another coffee brewed by this method, to take over for this one. */
 function PastCoffees() {
   const [text, setText] = createSignal('');
   const past = createMemo(() =>
     !recipe() ? [] : pastCoffees(cups(), recipe()!, bag()).map((c) => {
-      const b = bagOf(c);
-      const s = standing(c, recipe()!, grinder(), brewer()?.brewing);
-      return { c, s, about: [c.roaster, b?.origin, b?.process.toLowerCase(), b && b.roast !== null && `${roastWord(b.roast)} roast`, b?.notes.join(', ')].filter(Boolean) as string[] };
+      return { c, s: standing(c, recipe()!, grinder(), brewer()?.brewing), about: aboutCoffee(c) };
     }),
   );
   const found = () => past().filter((x) => mentions([x.c.coffee, ...x.about], text()));
@@ -66,7 +34,7 @@ function PastCoffees() {
         </div>
       </Show>
       <For each={found()} fallback={<p class="lead">No coffee you’ve brewed this way matches that.</p>}>
-        {(x) => <Way mark={<Swatch hue={x.c.hue} />} name={x.c.coffee} about={x.about.join(' · ')} facts={numbers(x.s.params)} pick={() => take(x.c.coffee, x.s.params, x.s.steps ?? recipe()!.steps)} />}
+        {(x) => <Pick mark={<Swatch hue={x.c.hue} />} name={x.c.coffee} about={x.about.join(' · ')} facts={numbers(x.s.params)} pick={() => take(x.c.coffee, x.s.params, x.s.steps ?? recipe()!.steps)} />}
       </For>
     </Show>
   );
@@ -80,7 +48,7 @@ function take(name: string, to: Params, its: Step[]) {
 }
 
 const MethodRow = (props: { recipe: Recipe; pick: () => void; edit?: () => void }) => (
-  <Way
+  <Pick
     mark={<WayIcon brewing={find<Gear>('gear', props.recipe.brewerId)?.brewing ?? 'other'} />}
     name={titleOf(props.recipe)}
     facts={[grams(props.recipe.dose), grams(waterOf(props.recipe.steps)), lengthOf(props.recipe.steps)]}
@@ -99,7 +67,7 @@ export function pickMethod() {
       <div class="picks">
         <For each={recipesByName()}>{(r) => <MethodRow recipe={r} pick={() => { pickRecipe(r.id); closeSheet(); }} edit={() => openRecipe(r.id)} />}</For>
         <For each={bare()}>
-          {(g) => <Way mark={<WayIcon brewing={g.brewing} />} name={g.name} facts={['Not brewed with yet']} pick={() => { beginWith(g); closeSheet(); }} />}
+          {(g) => <Pick mark={<WayIcon brewing={g.brewing} />} name={g.name} facts={['Not brewed with yet']} pick={() => { beginWith(g); closeSheet(); }} />}
         </For>
         <div class="pair">
           <button type="button" class="btn" onClick={() => closeSheet(addBrewer)}>
@@ -140,7 +108,6 @@ function openStartFrom() {
 export function openDialIn(at?: Spot) {
   if (!params() || !recipe()) return;
   const p = () => params()!;
-  const fahrenheit = () => settings().temp === 'F';
   tryDials();
   const now = () => print([recipe()?.id, params(), steps()]);
   const was = now();
@@ -163,7 +130,7 @@ export function openDialIn(at?: Spot) {
           <Icon name="swap" size={20} /> Start from another coffee or method
         </button>
         <div class="grid">
-          <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" by={0.5} focus={at === 'dose'} value={p().dose} onChange={(n) => n && tweak({ dose: within(n, 0.5, 200) })} />}</Field>
+          <Field label="Coffee">{(f) => <DoseInput id={f} focus={at === 'dose'} value={p().dose} onChange={(dose) => tweak({ dose })} />}</Field>
           <Field label="Grind">
             {(f) => (
               <NumberInput
@@ -179,17 +146,7 @@ export function openDialIn(at?: Spot) {
           </Field>
           <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
             <Field label="Temp">
-              {(f) => (
-                <NumberInput
-                  id={f}
-                  unit={`°${settings().temp}`}
-                  by={1}
-                  digits={0}
-                  focus={at === 'temp'}
-                  value={p().temp === null ? null : fahrenheit() ? toF(p().temp!) : p().temp}
-                  onChange={(n) => n !== null && tweak({ temp: fahrenheit() ? toC(within(n, 32, 212)) : within(n, 0, 100) })}
-                />
-              )}
+              {(f) => <TempInput id={f} focus={at === 'temp'} value={p().temp} onChange={(temp) => temp !== null && tweak({ temp })} />}
             </Field>
           </Show>
         </div>

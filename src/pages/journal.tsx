@@ -1,29 +1,24 @@
 // Every cup, and the one sheet that rates, notes, and corrects it.
 import { PLAIN, wear } from '../colour';
 import { createMemo, For, Show } from 'solid-js';
-import { bagOf, bags, cups, current, find, gearByName, settings } from '../db';
+import { bagOf, bags, cups, current, find } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, onDial, parseClock, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, heatsItself, isoDay, onDial, parseClock, plural, ratio, suggestion, timeOfDay,
 } from '../model';
 import { closeSheet, go, leaveAll, openSheet } from '../nav';
-import { brewedWith, deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
-import { CupNumbers, Choice, Field, NumberInput, now, Beans, Rate, Title } from '../ui';
+import { aboutCoffee, brewedWith, deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
+import { CupNumbers, Choice, DoseInput, Field, NumberInput, now, Beans, PickField, Rate, TempInput, Title } from '../ui';
 import { Cloth, Swatch } from '../scene';
 import { editing } from '../draft';
 import { openBag } from './beans';
+import { whichBeans } from './brew';
+import { whichBrewer } from './gear';
 
 const title = (c: Cup) => c.coffee || 'Coffee';
 
-/** "Equiano Coffee · peach, cinnamon · wet hulled · medium roast" */
-const about = (c: Cup) => {
-  const b = bagOf(c);
-  return [c.roaster, b?.origin, b?.notes.join(', '), b?.process.toLowerCase(), b && b.roast !== null && `${roastWord(b.roast)} roast`].filter(Boolean).join(' · ');
-};
-
-/** Every brewer, and an AeroPress both ways up. */
-const methods = () =>
-  gearByName('brewer').flatMap((g) => [{ value: g.id, label: g.brewing === 'aeropress' ? `${g.name}, upright` : g.name }, ...(g.brewing === 'aeropress' ? [{ value: `${g.id}|inverted`, label: `${g.name}, inverted` }] : [])]);
+/** "Equiano Coffee · Sulawesi, Indonesia · wet hulled · medium roast · peach, cinnamon" */
+const about = (c: Cup) => aboutCoffee(c).join(' · ');
 
 /** `justMade`: opened to be rated, so the rest stays out of the way. */
 export function openCup(id: string, justMade = false, then?: () => void) {
@@ -38,6 +33,17 @@ export function openCup(id: string, justMade = false, then?: () => void) {
     // At the end of the dial there is nowhere further to go.
     return next && changeText(c.params, next, c.fine) ? next : null;
   };
+  const hadTemp = c().params.temp !== null;
+  const itsBrewer = () => find<Gear>('gear', c().brewerId);
+  const setBrewer = (g: Gear | null, inverted: boolean) => {
+    // Picking the one it already has changes nothing: its method and steps stay.
+    if ((g?.id ?? null) === (draft.now().brewerId ?? null) && inverted === !!draft.now().inverted) return;
+    const shot = g?.brewing === 'espresso';
+    edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: inverted || undefined, recipeId: '', steps: undefined, espresso: shot || undefined, aim: shot ? 28 : undefined });
+  };
+  const setBeans = (b: Bag | null) =>
+    (b?.id ?? null) !== draft.now().bagId &&
+    edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, draft.now().at) } : { bagId: null, coffee: '', roaster: '', hue: PLAIN, day: null });
   // Tapping the answer already given takes it back.
   const answer = (key: 'taste' | 'body') => (v: number) => edit({ [key]: draft.now()[key] === v ? null : (v as Axis), adjust: true });
 
@@ -92,7 +98,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
             </summary>
             <div class="grid">
               <Field label="Coffee">
-                {(fid) => <NumberInput id={fid} unit="g" value={c().params.dose} onChange={(n) => n && edit({ params: { ...draft.now().params, dose: n } })} />}
+                {(fid) => <DoseInput id={fid} value={c().params.dose} onChange={(dose) => edit({ params: { ...draft.now().params, dose } })} />}
               </Field>
               <Field label={c().espresso ? 'Out' : 'Water'}>
                 {(fid) => <NumberInput id={fid} unit="g" value={c().params.water} onChange={(n) => n && edit({ params: { ...draft.now().params, water: n } })} />}
@@ -100,37 +106,10 @@ export function openCup(id: string, justMade = false, then?: () => void) {
               <Field label="Grind">
                 {(fid) => <NumberInput id={fid} digits={2} value={c().params.grind} placeholder={c().grindWord} onChange={(grind) => edit({ params: { ...draft.now().params, grind } })} />}
               </Field>
-              <Field label="Temp">
-                {(fid) => (
-                  <NumberInput
-                    id={fid}
-                    unit={`°${settings().temp}`}
-                    digits={0}
-                    value={c().params.temp === null ? null : settings().temp === 'F' ? toF(c().params.temp!) : c().params.temp}
-                    onChange={(n) => edit({ params: { ...draft.now().params, temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) } })}
-                  />
-                )}
-              </Field>
-              <Field label="Brewer" whole>
-                {(fid) => (
-                  <select
-                    id={fid}
-                    value={`${c().brewerId ?? ''}${c().inverted ? '|inverted' : ''}`}
-                    onChange={(e) => {
-                      const [brewerId, way] = e.currentTarget.value.split('|');
-                      const g = current<Gear>(brewerId);
-                      const shot = g?.brewing === 'espresso';
-                      edit({ brewerId: g?.id ?? null, method: g?.name ?? '', inverted: way ? true : undefined, recipeId: '', steps: undefined, espresso: shot || undefined, aim: shot ? 28 : undefined });
-                    }}
-                  >
-                    <option value="">Not set</option>
-                    <Show when={c().brewerId && !find<Gear>('gear', c().brewerId)}>
-                      <option value={`${c().brewerId}${c().inverted ? '|inverted' : ''}`}>{brewedWith(c())}</option>
-                    </Show>
-                    <For each={methods()}>{(x) => <option value={x.value}>{x.label}</option>}</For>
-                  </select>
-                )}
-              </Field>
+              <Show when={hadTemp || c().params.temp !== null || !heatsItself(itsBrewer()?.brewing)}>
+                <Field label="Temp">{(fid) => <TempInput id={fid} value={c().params.temp} onChange={(temp) => edit({ params: { ...draft.now().params, temp } })} />}</Field>
+              </Show>
+              <PickField label="Brewer" whole value={brewedWith(c()) || 'Not set'} open={() => whichBrewer({ ways: true, on: () => c().brewerId ?? null, inverted: () => !!c().inverted, pick: setBrewer })} />
               <Field label="Time">
                 {(fid) => <NumberInput id={fid} parse={parseClock} format={clock} placeholder="Not timed" value={c().secs} onChange={(secs) => edit({ secs })} />}
               </Field>
@@ -149,24 +128,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
                   />
                 )}
               </Field>
-              <Field label="Beans" whole>
-                {(fid) => (
-                  <select
-                    id={fid}
-                    value={c().bagId ?? ''}
-                    onChange={(e) => {
-                      const b = current<Bag>(e.currentTarget.value);
-                      edit(b ? { bagId: b.id, coffee: b.name, roaster: b.roaster, hue: b.hue, day: ageOn(b.roasted, c().at) } : { bagId: null, coffee: '', roaster: '', hue: PLAIN, day: null });
-                    }}
-                  >
-                    <option value="">None</option>
-                    <Show when={c().bagId && !find<Bag>('bag', c().bagId)}>
-                      <option value={c().bagId!}>{title(c())}</option>
-                    </Show>
-                    <For each={bags()}>{(b) => <option value={b.id}>{b.name}</option>}</For>
-                  </select>
-                )}
-              </Field>
+              <PickField label="Beans" whole value={c().coffee || 'Something else'} open={() => whichBeans({ from: bags, on: () => c().bagId, none: 'Not from any of these', pick: setBeans })} />
             </div>
             <p class="hint">{c().espresso ? 'In to out' : 'Coffee to water'}: {ratio(c().params)}</p>
           </details>

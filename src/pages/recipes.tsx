@@ -1,16 +1,16 @@
 // Recipes: start from a ready-made one, change anything.
 import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
-import { cups, current, find, fresh, gear, gearByName, patchSettings, put, recipes, settings, undoable } from '../db';
+import { cups, current, find, fresh, gear, gearByName, patchSettings, put, recipes, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Brewing, clock, type Gear, grams, isInverted, lengthOf, onDial, parseClock, poured, type Recipe, repour, sameSteps, saysWay, scaleSteps, type Step, toC, toF, waterOf } from '../model';
+import { type Brewing, clock, type Gear, grams, heatsItself, isInverted, lengthOf, onDial, parseClock, poured, type Recipe, repour, sameSteps, saysWay, scaleSteps, type Step, waterOf } from '../model';
 import { closeSheet, type Form, leave, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe, titleOf } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
 import { FILTERS, STEPS, suggest } from '../suggest';
-import { Choice, Combo, Field, IconButton, NumberInput, SearchField, TextField, toast } from '../ui';
+import { Choice, Combo, DoseInput, Field, IconButton, NumberInput, Pick, PickField, SearchField, TempInput, TextField, toast } from '../ui';
 import { draftOf, editing } from '../draft';
-import { openGearSearch, WayIcon } from './gear';
+import { openGearSearch, WayIcon, whichBrewer } from './gear';
 import { Ways } from './welcome';
 
 /** A name no other recipe is shown by. */
@@ -34,7 +34,7 @@ export function addRecipe(from: NewRecipe): string {
 /** Which brewer, then which way of using it. */
 export function openNewRecipe(then: (id: string) => void) {
   const another = () =>
-    openSheet({ title: 'How does it brew?', done: 'Cancel', view: () => <Ways then={(g) => closeSheet(() => openTechniques(g, then))} /> });
+    openSheet({ title: 'Add a brewer', done: 'Cancel', view: () => <Ways then={(g) => closeSheet(() => openTechniques(g, then))} /> });
   if (!gear('brewer').length) return another();
   openSheet({
     title: 'Add a method',
@@ -44,16 +44,7 @@ export function openNewRecipe(then: (id: string) => void) {
         <p class="lead">What is it for?</p>
         <For each={gearByName('brewer')}>
           {(g) => (
-            <button type="button" class="pick" onClick={() => closeSheet(() => openTechniques(g, then))}>
-              <WayIcon brewing={g.brewing} />
-              <span class="pick-text">
-                <strong>{g.name}</strong>
-                <Show when={g.holds}>
-                  <span class="facts">{g.brewing === 'espresso' ? '' : 'Holds '}{factOf('brewer', g)}</span>
-                </Show>
-              </span>
-              <Icon name="right" />
-            </button>
+            <Pick mark={<WayIcon brewing={g.brewing} />} name={g.name} facts={[!!g.holds && `${g.brewing === 'espresso' ? '' : 'Holds '}${factOf('brewer', g)}`]} end="right" pick={() => closeSheet(() => openTechniques(g, then))} />
           )}
         </For>
         <button type="button" class="btn" onClick={() => closeSheet(another)}>
@@ -102,21 +93,7 @@ function openTechniques(g: Gear, then: (id: string) => void) {
         <For each={ways}>
           {(t) => {
             const r = recipeFor(g, t, null);
-            return (
-              <button type="button" class="pick" onClick={() => pick(t)}>
-                <span class="pick-text">
-                  <strong>{t.how}</strong>
-                  <span class="facts">
-                    <span>{t.blurb}</span>
-                    <span>{grams(waterOf(r.steps))}</span>
-                    <Show when={lengthOf(r.steps)}>
-                      <span>{lengthOf(r.steps)}</span>
-                    </Show>
-                  </span>
-                </span>
-                <Icon name="plus" />
-              </button>
-            );
+            return <Pick name={t.how} facts={[t.blurb, grams(waterOf(r.steps)), lengthOf(r.steps)]} end="plus" pick={() => pick(t)} />;
           }}
         </For>
         <button type="button" class="btn" onClick={() => pick(ways[0], true)}>
@@ -219,40 +196,21 @@ function editRecipe(from: Recipe, added?: (id: string) => void) {
           <p class="lead">Coffees you’ve already brewed this way keep their own numbers. Changes here are for new ones.</p>
         </Show>
         <TextField label="Name" value={r().name} onChange={(name) => edit({ name })} />
-        <Field label="Brewer" hint={itsBrewer()?.holds ? `${itsBrewer()!.brewing === 'espresso' ? 'With an' : 'Holds'} ${factOf('brewer', itsBrewer()!)}` : undefined}>
-          {(f) => (
-            <select
-              id={f}
-              value={itsBrewer() ? r().brewerId! : ''}
-              onChange={(e) => {
-                if (e.currentTarget.value !== '+') return edit({ brewerId: e.currentTarget.value || null });
-                e.currentTarget.value = itsBrewer() ? r().brewerId! : '';
-                openGearSearch('brewer', (g) => edit({ brewerId: g.id }), { title: 'Which brewer?' });
-              }}
-            >
-              <option value="">Not set</option>
-              <For each={gearByName('brewer')}>{(g) => <option value={g.id}>{g.name}</option>}</For>
-              <option value="+">Another brewer…</option>
-            </select>
-          )}
-        </Field>
+        <PickField
+          label="Brewer"
+          value={itsBrewer()?.name ?? 'Not set'}
+          hint={itsBrewer()?.holds ? `${itsBrewer()!.brewing === 'espresso' ? 'With its' : 'Holds'} ${factOf('brewer', itsBrewer()!)}` : undefined}
+          open={() => whichBrewer({ on: () => itsBrewer()?.id ?? null, pick: (g) => edit({ brewerId: g?.id ?? null }), add: () => openGearSearch('brewer', (g) => edit({ brewerId: g.id })) })}
+        />
         <Show when={itsBrewer()?.brewing === 'aeropress'}>
           <Choice label="Which way up" options={[{ value: 'upright', label: 'Upright' }, { value: 'inverted', label: 'Inverted' }]} value={isInverted(r()) ? 'inverted' : 'upright'} onChange={(way) => (way === 'inverted') !== isInverted(draft.now()) && turn(way === 'inverted')} />
         </Show>
         <div class="grid">
-          <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && edit({ dose: Math.min(200, n) })} />}</Field>
-          <Field label="Temp">
-            {(f) => (
-              <NumberInput
-                id={f}
-                unit={`°${settings().temp}`}
-                digits={0}
-                value={r().temp === null ? null : settings().temp === 'F' ? toF(r().temp!) : r().temp}
-                onChange={(n) => edit({ temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) })}
-              />
-            )}
-          </Field>
+          <Field label="Coffee">{(f) => <DoseInput id={f} value={r().dose} onChange={(dose) => edit({ dose })} />}</Field>
           <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => edit({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
+          <Show when={from.temp !== null || r().temp !== null || !heatsItself(itsBrewer()?.brewing)}>
+            <Field label="Temp">{(f) => <TempInput id={f} value={r().temp} onChange={(temp) => edit({ temp })} />}</Field>
+          </Show>
           <SearchField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} search={(typed) => suggest(typed, itsBrewer()?.filters.length ? itsBrewer()!.filters : FILTERS, recipes().map((x) => x.filter).filter(Boolean))} />
         </div>
 

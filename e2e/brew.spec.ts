@@ -218,3 +218,30 @@ test('the dial-in starts from other numbers for the same brewer, and keeps them 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(method).toHaveAccessibleName('Method Cone, slowly. Change');
 });
+
+test('beans and brewers are picked from the same lists wherever they’re asked for', async ({ page }) => {
+  await withSample(page);
+  await tab(page, 'Journal');
+  await page.getByRole('main').getByRole('button', { name: /Hario V60/ }).first().click();
+  const cup = sheet(page);
+  await cup.getByText('Correct the numbers').click();
+  await cup.getByRole('button', { name: /^Brewer Hario V60 02/ }).click();
+  await sheet(page, 'Which brewer?').getByRole('button', { name: /^AeroPress Original, inverted/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(cup.getByRole('button', { name: 'Brewer AeroPress Original, inverted. Change' })).toBeVisible();
+  await cup.getByRole('button', { name: /^Beans / }).click();
+  await sheet(page, 'Which beans?').getByRole('button', { name: /^Kenya Mito/ }).click();
+  await expect(cup.getByRole('button', { name: 'Beans Kenya Mito. Change' })).toBeVisible();
+  await cup.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button', { name: /Kenya Mito.*AeroPress Original, inverted/ })).toBeVisible();
+
+  // A method's brewer, the same way. A machine that heats its own water still shows the temperature it was given.
+  await tab(page, 'Settings');
+  await page.getByRole('button', { name: /^Hario V60 02.*250 g/ }).click();
+  await sheet(page).getByRole('button', { name: /^Brewer / }).click();
+  await sheet(page, 'Which brewer?').getByRole('button', { name: /^Bodum/ }).click();
+  await expect(sheet(page).getByRole('button', { name: /^Brewer Bodum/ })).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});

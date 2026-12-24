@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js';
 import { Icon, type IconName } from './icons';
 import { settings } from './db';
-import { clock, type Cup, degrees, grams, grindText, parseNumber, roastWord, tagged } from './model';
+import { clock, type Cup, degrees, grams, grindText, parseNumber, roastWord, tagged, toC, toF } from './model';
 import { askUnsavedWith, closeSheet, leave, type OpenSheet, openSheet, saveSheet, sheets } from './nav';
 import { Bean, Weave } from './scene';
 
@@ -263,6 +263,70 @@ export function NumberInput(props: {
     </span>
   );
 }
+
+const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/** Grams of coffee in a cup. There's always some. */
+export const DoseInput = (props: { id: string; value: number; focus?: boolean; onChange: (n: number) => void }) => (
+  <NumberInput id={props.id} unit="g" by={0.5} focus={props.focus} value={props.value} onChange={(n) => n && props.onChange(within(n, 0.5, 200))} />
+);
+
+/** Water temperature: typed in the owner's unit, kept in Celsius. */
+export const TempInput = (props: { id: string; value: number | null; focus?: boolean; onChange: (celsius: number | null) => void }) => {
+  const fahrenheit = () => settings().temp === 'F';
+  return (
+    <NumberInput
+      id={props.id}
+      unit={`°${settings().temp}`}
+      by={1}
+      digits={0}
+      focus={props.focus}
+      value={props.value !== null && fahrenheit() ? toF(props.value) : props.value}
+      onChange={(n) => props.onChange(n === null ? null : fahrenheit() ? toC(within(n, 32, 212)) : within(n, 0, 100))}
+    />
+  );
+};
+
+/** One of several to choose from: beans, a brewer, a method, a grinder. They look and work the same wherever they're offered. */
+export const Pick = (props: { mark?: JSX.Element; name: string; about?: string; facts?: (string | null | undefined | false)[]; children?: JSX.Element; on?: boolean; end?: IconName; pick: () => void; edit?: () => void }) => (
+  <div class={['pick', { on: !!props.on }]}>
+    <button type="button" class="pick-main" onClick={() => props.pick()}>
+      {props.mark}
+      <span class="pick-text">
+        <strong>{props.name}</strong>
+        <Show when={props.about}>
+          <span class="about">{props.about}</span>
+        </Show>
+        <Show when={props.facts?.some(Boolean)}>
+          <span class="facts">
+            <For each={props.facts!.filter(Boolean)}>{(x) => <span>{x}</span>}</For>
+          </span>
+        </Show>
+        {props.children}
+      </span>
+      <Show when={props.on || props.end}>
+        <Icon name={props.on ? 'check' : props.end!} />
+      </Show>
+    </button>
+    <Show when={props.edit}>
+      <button type="button" class="text-btn" aria-label={`Edit ${props.name}`} onClick={() => props.edit!()}>
+        Edit
+      </button>
+    </Show>
+  </div>
+);
+
+/** A field answered by picking from a list of those. */
+export const PickField = (props: { label: string; value: string; hint?: string; whole?: boolean; open: () => void }) => (
+  <Field label={props.label} hint={props.hint} whole={props.whole}>
+    {(id) => (
+      <button type="button" id={id} class="picker" aria-label={`${props.label} ${props.value}. Change`} onClick={() => props.open()}>
+        <span>{props.value}</span>
+        <Icon name="down" size={18} />
+      </button>
+    )}
+  </Field>
+);
 
 export function Choice<T extends string | number>(props: {
   label: string;
