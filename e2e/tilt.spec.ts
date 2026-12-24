@@ -48,10 +48,14 @@ test('shaken, the water splashes, and then lies still', async ({ page }) => {
   await expect.poll(clip).toMatch(/^polygon/);
   // Phones disagree on which way is plus: this one says up, as Android does.
   await page.evaluate(() => {
-    // By the frame, not the clock: a slow machine might only draw a few in a second.
+    // By the clock, so a fast screen isn't shaken faster, but never far in one frame: a slow machine might only draw a few in a second.
     let n = 0;
+    let last = performance.now();
     const shake = () => {
-      const shaking = n++ > 5 && !document.body.dataset.enough;
+      const now = performance.now();
+      n += Math.min(1, (now - last) / 16.7);
+      last = now;
+      const shaking = n > 5 && !document.body.dataset.enough;
       const e = new Event('devicemotion');
       Object.assign(e, { accelerationIncludingGravity: { x: shaking ? Math.sin(n * 0.4) * 18 : 0, y: 9.81, z: 0 } });
       window.dispatchEvent(e);
