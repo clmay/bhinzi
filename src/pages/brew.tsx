@@ -185,14 +185,10 @@ function Tool(props: { kind: 'grinder' | 'kettle'; gear: Gear | null }) {
   const label = () => (props.kind === 'grinder' ? 'Grinder' : 'Kettle');
   return (
     <button type="button" class="tool" aria-label={props.gear ? `${label()} ${props.gear.name}. Change` : `Add a ${props.kind}`} onClick={() => openTools(props.kind)}>
-      <span class="tool-top">
+      <Show when={props.gear} fallback={<Icon name="plus" size={20} />}>
         <GearIcon gear={{ kind: props.kind, brewing: 'other' }} />
-        <Show when={props.gear} fallback={<strong>Add a {props.kind}</strong>}>
-          <span>{label()}</span>
-        </Show>
-        <Icon name={props.gear ? 'swap' : 'plus'} size={16} />
-      </span>{' '}
-      <Show when={props.gear}>{(g) => <strong>{g().name}</strong>}</Show>
+      </Show>
+      <span>{props.gear?.name ?? `Add a ${props.kind}`}</span>
     </button>
   );
 }

@@ -31,3 +31,20 @@ test('“Until I tap” fits its field', async ({ page }) => {
   });
   expect(text).toBeLessThanOrEqual(room);
 });
+
+test('names on the Brew card keep to one line, however long', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await SCREENS.brew(page);
+  const card = page.getByRole('region', { name: 'Your next cup' });
+  await card.getByRole('button', { name: /^Kettle / }).click();
+  await sheet(page).getByRole('button', { name: 'Add a kettle' }).click();
+  const name = 'A kettle with a name that goes on and on';
+  await sheet(page).getByRole('combobox').fill(name);
+  await sheet(page).getByRole('option', { name: `Add “${name}”` }).click();
+  await sheet(page).getByRole('button', { name: 'Add kettle' }).click();
+  const kettle = card.getByRole('button', { name: `Kettle ${name}. Change` });
+  await expect(kettle).toBeVisible();
+  for (const el of [kettle.locator('span'), card.getByRole('heading'), card.locator('.method strong')])
+    expect(await el.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(1.6);
+  expect(await kettle.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(50);
+});
