@@ -17,7 +17,7 @@ a { color: inherit; }
 .skip:focus { top: 12px; }
 .bar { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: 28px; min-height: var(--bar); padding: env(safe-area-inset-top) var(--pad) 0; background: #200c02; }
 .wordmark { display: inline-grid; gap: 3px; margin-right: auto; font-weight: 800; font-size: 1.75rem; line-height: 0.95; letter-spacing: -0.045em; text-decoration: none; }
-.wordmark svg { display: block; width: 100%; height: 0.36em; }
+.wordmark svg { display: block; width: calc(100% + 0.068em); height: 0.36em; }
 .bar ul { display: flex; gap: 6px; }
 .bar li a { display: block; padding: 10px 14px; border-radius: 12px; font-weight: 600; font-size: 1.0625rem; text-decoration: none; }
 .menu { display: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; font-weight: 600; }
