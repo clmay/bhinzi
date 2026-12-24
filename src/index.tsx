@@ -27,6 +27,7 @@ tintBrowser();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', tintBrowser);
 // The brew screen's drawings, fetched once everything else is up.
 setTimeout(() => {
-  void import('./world');
-  void loadScene(sceneFor(bag()?.origin ?? ''));
+  // Only a head start: both are asked for again when they're needed.
+  void import('./world').catch(() => {});
+  void loadScene(sceneFor(bag()?.origin ?? '')).catch(() => {});
 }, 1500);
