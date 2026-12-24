@@ -109,7 +109,7 @@ function reworded(r: Raw): Raw {
   let changed = false;
   const steps = (Array.isArray(r?.steps) ? r.steps : []).map((s: Raw) => {
     if (typeof s?.name !== 'string') return s;
-    if (s.name === 'Flip' && s.secs === null && Object.hasOwn(SETTLES, s.note)) {
+    if (s.name === 'Flip' && s.secs === null && Object.hasOwn(SETTLES, text(s.note))) {
       changed = true;
       return { ...s, secs: 10, note: SETTLES[s.note] };
     }
@@ -123,6 +123,9 @@ function reworded(r: Raw): Raw {
   return changed || reseed ? { ...r, ...(changed ? { steps } : {}), ...(reseed ? { seeds } : {}) } : r;
 }
 
+/** A damaged file can have anything where words should be, even something that can't be turned into words. */
+const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
 const ROASTS: Record<string, number> = { light: 0, medium: 5, dark: 10 };
 
 /** Returns the records that changed or were made. */
@@ -130,21 +133,21 @@ export function upgrade(rows: Raw[]): Raw[] {
   const out: Raw[] = [];
   const made = new Map<string, Raw>();
   for (const r of rows) {
-    if (!r || typeof r !== 'object') continue;
+    if (!r || typeof r !== 'object' || typeof r.id !== 'string') continue;
     if (r.type === 'bag') {
       const now = {
         ...r,
         origin: r.origin ?? '',
         notes: Array.isArray(r.notes) ? tagged(r.notes.filter((n) => typeof n === 'string')) : [],
-        roast: typeof r.roast === 'number' ? r.roast : (ROASTS[r.roast] ?? null),
+        roast: typeof r.roast === 'number' ? r.roast : (ROASTS[text(r.roast)] ?? null),
       };
-      if (r.origin === undefined || r.roast !== now.roast || String(now.notes) !== String(r.notes)) out.push(now);
+      if (r.origin === undefined || r.roast !== now.roast || JSON.stringify(now.notes) !== JSON.stringify(r.notes)) out.push(now);
     } else if (r.type === 'recipe' && r.brewerId === undefined) {
       const { holds, ...rest } = r;
       let brewerId: string | null = null;
       if (typeof holds === 'number' && holds > 0) {
-        const brewing = brewingOf(String(r.name));
-        const name = brewing === 'aeropress' ? 'AeroPress' : String(r.name);
+        const brewing = brewingOf(text(r.name));
+        const name = brewing === 'aeropress' ? 'AeroPress' : text(r.name);
         const key = `${name}|${holds}`;
         const gear = made.get(key) ?? {
           id: `${r.id}-brewer`, type: 'gear', kind: 'brewer', name, brewing, holds, createdAt: r.createdAt, updatedAt: r.updatedAt, deletedAt: r.deletedAt ?? null,
@@ -168,7 +171,7 @@ export function upgrade(rows: Raw[]): Raw[] {
     out.push({
       ...rest,
       ...(c.grinderId === undefined ? { grinderId: null, fine: -1 } : {}),
-      ...(c.brewerId === undefined ? { brewerId: g?.id ?? null, method: g?.name ?? recipe ?? '', ...(r && isInverted({ name: String(r.name), inverted: r.inverted }) ? { inverted: true } : {}) } : {}),
+      ...(c.brewerId === undefined ? { brewerId: g?.id ?? null, method: g?.name ?? recipe ?? '', ...(r && isInverted({ name: text(r.name), inverted: r.inverted }) ? { inverted: true } : {}) } : {}),
     });
   }
   // Cups and dial-ins used to take their pours from the recipe as it stood. They get their own copy, so editing it can't reach them.

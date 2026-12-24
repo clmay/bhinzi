@@ -243,3 +243,17 @@ test('a flip gets back the time to settle that we took from it, once, and the ow
   // Never touched, a time of their own, and a time taken off on purpose.
   expect(upgrade([of(flip(10, 'Then let it settle.'), flip(25, 'Let it settle.'), flip(null, ours))])).toEqual([]);
 });
+
+test('nonsense where words should be doesn’t stop the rest of a file', () => {
+  const odd = { toString: 0 };
+  const t = { createdAt: 1, updatedAt: 1, deletedAt: null };
+  const records = [
+    { ...t, id: 'a', type: 'bag', name: odd, roast: odd, notes: odd },
+    { ...t, id: 'b', type: 'bag', name: 'Fine', roast: 'medium', notes: [odd] },
+    { ...t, id: 'c', type: 'recipe', name: odd, holds: 200, steps: [{ name: 'Flip', to: null, secs: null, note: odd }] },
+    { ...t, id: odd, type: 'recipe', name: 'x', holds: 200 },
+  ];
+  const kept = readBackup(JSON.stringify({ bhinzi: 3, records }));
+  expect(kept.map((r) => r.id)).toEqual(expect.arrayContaining(['a', 'b', 'c']));
+  expect(kept.find((r) => r.id === 'b')).toMatchObject({ name: 'Fine', roast: 5 });
+});
