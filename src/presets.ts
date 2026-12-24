@@ -1,7 +1,8 @@
 // Techniques that work, one or more for each way of brewing. Filter coffee is 1 to 16 or so, at 95 °C (AeroPress 92).
 // A new recipe is one of these, sized to the brewer. Where the coffee steeps, all the water goes in at once, so pouring and
 // waiting are one step with one time; only a pour-over's pours are timed one by one. A step has a time only if the clock
-// is what ends it, or sets its pace: one that's over when it's done, like a flip, waits for a tap.
+// is what ends it, or sets its pace: letting it settle after a flip is one of those.
+// One that's over when it's done, like a stir, waits for a tap.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
@@ -93,7 +94,7 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
       step('Steep', 200, 90, 'Pour in slow circles, then screw on the cap and filter.'),
-      step('Flip', null, null, 'Hold the cup against the cap and turn both over.'),
+      step('Flip', null, 10, 'Hold the cup against the cap and turn both over, then let it settle.'),
       step('Press', null, 30, 'Press gently. Stop when you hear a hiss.'),
     ],
   },

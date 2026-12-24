@@ -432,7 +432,7 @@ test('water from elsewhere is in the cup, but not asked of the kettle', () => {
 test('only a step that the clock ends or paces has a time', () => {
   const timed = new Set(TECHNIQUES.flatMap((t) => t.steps.filter((s) => s.secs !== null).map((s) => `${t.brewing} ${s.name}`)));
   expect([...timed].sort()).toEqual([
-    'aeropress Bloom', 'aeropress Press', 'aeropress Steep', 'espresso Shot', 'french Bloom', 'french Settle', 'french Steep',
+    'aeropress Bloom', 'aeropress Flip', 'aeropress Press', 'aeropress Steep', 'espresso Shot', 'french Bloom', 'french Settle', 'french Steep',
     'other Bloom', 'other Steep', 'pourover Bloom', 'pourover First pour', 'pourover Second pour', 'release Bloom', 'release Steep',
   ]);
 });

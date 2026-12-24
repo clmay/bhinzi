@@ -65,10 +65,7 @@ const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
   ['Stir', 'Three gentle stirs.', 'Stir gently three times.'],
   ['Stir', 'Three times, gently.', 'Stir gently three times.'],
   ['Settle', 'Let the grounds sink.', 'Wait for the grounds to sink.'],
-  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Hold the cup against the cap and turn both over.', 10],
-  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Hold the cup against the cap and turn both over.'],
-  ['Flip', 'Turn it over onto the cup, and let it settle.', 'Hold the cup against the cap and turn both over.'],
-  ['Flip', 'Then let it settle.', 'Let it settle.', 10],
+  ['Flip', 'Turn it over onto the cup, then let it settle.', 'Hold the cup against the cap and turn both over, then let it settle.'],
   ['Press', 'Slow and steady. Stop at the hiss.', 'Press slowly and steadily. Stop when you hear a hiss.'],
   ['Press', 'Press gently. Stop at the hiss.', 'Press gently. Stop when you hear a hiss.'],
   ['Press', 'Flip onto the cup and press gently. Stop at the hiss.', 'Turn the press over onto the cup, then press slowly. Stop when you hear a hiss.'],
@@ -95,6 +92,16 @@ const REWORDED: [name: string, was: string, now: string, secs?: number][] = [
   ['Stop', 'When the stream turns pale, take it off the heat and cool the base under the tap.', 'When the stream turns pale, take the pot off the heat and cool the base under the tap.'],
 ];
 /**
+ * Letting it settle after a flip is a wait, but for a while we took its ten seconds away. These are the words we left it with,
+ * and what it says with its time back.
+ */
+const SETTLES: Record<string, string> = {
+  'Hold the cup against the cap and turn both over.': 'Hold the cup against the cap and turn both over, then let it settle.',
+  'Turn it over onto the cup, and let it settle.': 'Hold the cup against the cap and turn both over, then let it settle.',
+  'Let it settle.': 'Then let it settle.',
+};
+
+/**
  * A recipe, a cup, or a coffee's dial-in, with its steps as we'd write them today. The user's own words stay. Once a step has
  * the new words it's left alone, so a time given back to it stays too.
  */
@@ -102,6 +109,10 @@ function reworded(r: Raw): Raw {
   let changed = false;
   const steps = (Array.isArray(r?.steps) ? r.steps : []).map((s: Raw) => {
     if (typeof s?.name !== 'string') return s;
+    if (s.name === 'Flip' && s.secs === null && Object.hasOwn(SETTLES, s.note)) {
+      changed = true;
+      return { ...s, secs: 10, note: SETTLES[s.note] };
+    }
     const hit = REWORDED.find(([name, was, , secs]) => s.name === name && s.note === was && (secs === undefined || secs === s.secs));
     const now: Raw = settleTopUp({ ...s, name: s.name, ...(hit ? { note: hit[2], ...(hit[3] ? { secs: null } : {}) } : {}) });
     if (!hit && now.secs === s.secs && now.elsewhere === s.elsewhere) return s;
