@@ -35,5 +35,5 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1434, strictPort: true },
   ssr: { resolve: { conditions: ['browser', 'development'] } },
-  test: { environment: 'node', server: { deps: { inline: [/solid-js/, /@solidjs\//] } } },
+  test: { include: ['src/**/*.test.ts'], environment: 'node', server: { deps: { inline: [/solid-js/, /@solidjs\//] } } },
 });
