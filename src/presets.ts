@@ -1,5 +1,6 @@
 // Techniques that work, one or more for each way of brewing. Filter coffee is 1 to 16 or so, at 95 °C (AeroPress 92).
-// A new recipe is one of these, sized to the brewer.
+// A new recipe is one of these, sized to the brewer. Where the coffee steeps, all the water goes in at once, so pouring and
+// waiting are one step with one time; only a pour-over's pours are timed one by one.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
@@ -75,8 +76,7 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 40, 30, 'Wet all the coffee, then swirl.'),
-      step('Pour', 200, 15, 'Then set the plunger on top to seal.'),
-      step('Steep', null, 75, 'Leave it be. Swirl at the end.'),
+      step('Steep', 200, 90, 'Pour it all in and set the plunger on top to seal. Swirl at the end.'),
       step('Press', null, 30, 'Slow and steady. Stop at the hiss.'),
     ],
   },
@@ -91,8 +91,7 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Medium-fine',
     steps: [
       step('Bloom', 40, 30, 'Wet all the coffee, then swirl.'),
-      step('Pour', 200, 15, 'Then screw the cap on.'),
-      step('Steep', null, 75, 'Leave it be. Swirl at the end.'),
+      step('Steep', 200, 90, 'Pour it all in and screw the cap on. Swirl at the end.'),
       step('Press', null, 30, 'Flip onto the cup and press gently. Stop at the hiss.'),
     ],
   },
@@ -152,8 +151,7 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Medium-coarse',
     steps: [
       step('Bloom', 90, 30, 'Wet all the coffee, then stir gently.'),
-      step('Pour', 500, 30, 'Slow and steady.'),
-      step('Steep', null, 180, 'Lid on, plunger up.'),
+      step('Steep', 500, 210, 'Pour it all in, then lid on, plunger up.'),
       step('Stir', null, 30, 'Break the crust and skim the foam.'),
       step('Settle', null, 300, 'Let the grounds sink.'),
       step('Press', null, 20, 'Press only to the surface, then pour.'),
@@ -169,8 +167,7 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Medium',
     steps: [
       step('Bloom', 55, 30, 'Valve shut. Wet all the coffee, then swirl.'),
-      step('Pour', 300, 30, 'Slow circles.'),
-      step('Steep', null, 90, 'Lid on.'),
+      step('Steep', 300, 120, 'Pour it all in, then lid on.'),
       step('Stir', null, 15, 'Three gentle stirs.'),
       step('Release', null, 60, 'Set it on the cup and let it drain.'),
     ],
@@ -196,7 +193,7 @@ export const TECHNIQUES: Technique[] = [
     dose: 15,
     temp: 95,
     grindWord: 'Medium',
-    steps: [step('Bloom', 45, 30, 'Wet all the coffee.'), step('Pour', 250, 45, 'Slow and steady.'), step('Brew', null, 120, 'Leave it be.')],
+    steps: [step('Bloom', 45, 30, 'Wet all the coffee.'), step('Steep', 250, 165, 'Pour it all in, then leave it be.')],
   },
 ];
 

@@ -319,6 +319,11 @@ test('everything poured over coffee by hand starts with a bloom', () => {
   for (const t of TECHNIQUES.filter((x) => !['espresso', 'drip', 'moka'].includes(x.brewing))) expect(t.steps[0].name, `${t.brewing} ${t.how}`).toBe('Bloom');
 });
 
+test('coffee that steeps gets its water and its wait in one step', () => {
+  for (const t of TECHNIQUES.filter((x) => ['aeropress', 'french', 'release', 'other'].includes(x.brewing)))
+    expect(t.steps[1], `${t.brewing} ${t.how}`).toMatchObject({ name: 'Steep', to: expect.any(Number), secs: expect.any(Number) });
+});
+
 test('running low, by cups, by weight, or never', () => {
   const s = { lowCups: 3, lowWeight: 50 };
   expect([60, 45].map((left) => isLow({ ...s, lowBy: 'cups' }, left, 15))).toEqual([false, true]);
