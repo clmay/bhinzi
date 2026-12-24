@@ -2,7 +2,7 @@ import { For, Show } from 'solid-js';
 import { restoreBackup, exportText } from '../backup';
 import { emptyTrash, eraseAll, eraseSample, hasSample, patchSettings, recipes, restore, settings, trash, undoable } from '../db';
 import { Icon } from '../icons';
-import { dayName, grams, lengthOf, OZ, plural, type Rec, timeOfDay, waterOf } from '../model';
+import { dayName, grams, lengthOf, OZ, type Rec, timeOfDay, waterOf } from '../model';
 import { openSheet } from '../nav';
 import { saveFile } from '../platform';
 import { ask, Choice, NumberInput, now, setTheme, theme, Title, toast } from '../ui';
@@ -35,8 +35,8 @@ export function RestoreButton(props: { label: string; class?: string }) {
           const file = el.files?.[0];
           if (!file) return;
           try {
-            const { count, undo } = restoreBackup(await file.text());
-            if (count) toast(`Brought in ${plural(count, 'thing')}`, undo);
+            const { count, what, undo } = restoreBackup(await file.text());
+            if (count) toast(what ? `Brought in ${what}` : 'Brought up to date', undo);
             else toast('Everything in that file is already here');
           } catch (err) {
             toast(err instanceof Error ? err.message : "That file couldn't be read.");

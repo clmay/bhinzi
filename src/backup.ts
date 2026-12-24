@@ -168,10 +168,20 @@ export function readBackup(text: string): Rec[] {
   return [...latest.values()].map(clean).filter((r: Rec | null) => r !== null);
 }
 
+const KINDS: [Rec['type'], string, string][] = [['bag', 'bag', 'bags'], ['recipe', 'recipe', 'recipes'], ['cup', 'cup', 'cups'], ['gear', 'piece of gear', 'pieces of gear']];
+/** "3 bags, 2 recipes, and 1 piece of gear". What was in the trash comes along without a mention. */
+export function tally(records: Rec[]): string {
+  const parts = KINDS.flatMap(([type, one, many]) => {
+    const n = records.filter((r) => r.type === type && r.deletedAt === null).length;
+    return n ? [`${n} ${n === 1 ? one : many}`] : [];
+  });
+  return new Intl.ListFormat('en-US').format(parts);
+}
+
 /** Add a backup to what's here. The newer version of a record wins, so nothing recent is lost. */
-export function restoreBackup(text: string): { count: number; undo: () => void } {
+export function restoreBackup(text: string): { count: number; what: string; undo: () => void } {
   const records = readBackup(text);
-  let count = 0;
+  const came: Rec[] = [];
   const undo = undoable(() => {
     for (const r of records) {
       const mine = current(r.id);
@@ -179,11 +189,11 @@ export function restoreBackup(text: string): { count: number; undo: () => void }
       if (mine && mine.type !== r.type) continue;
       if (r.type === 'settings' ? mine : mine && mine.updatedAt >= r.updatedAt) continue;
       put(r, false);
-      if (r.type !== 'settings') count++;
+      if (r.type !== 'settings') came.push(r);
     }
     adoptGrinds();
   });
-  return { count, undo };
+  return { count: came.length, what: tally(came), undo };
 }
 
 // ---------- Prototype 1 ----------

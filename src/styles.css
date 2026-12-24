@@ -484,7 +484,7 @@ details[open] summary svg { rotate: 180deg; }
 /* ---------- Toast ---------- */
 .toast-place { position: fixed; z-index: 20; inset: auto 0 calc(env(safe-area-inset-bottom) + 84px); display: grid; justify-items: center; padding: 0 16px; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 6px 20px; border-radius: 26px; background: var(--ink); color: var(--page); font-weight: 500; box-shadow: var(--lift); pointer-events: auto; animation: rise 0.25s; }
-.toast > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.toast > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .sheet .toast-place { inset: calc(env(safe-area-inset-top) + 10px) 0 auto; }
 .toast button { min-height: 44px; padding: 0 10px; margin-right: -10px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .toast :focus-visible { outline-color: var(--page); }

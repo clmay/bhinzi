@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest';
-import { clean, exportText, fromPrototype1, readBackup, restoreBackup } from './backup';
+import { clean, exportText, fromPrototype1, readBackup, restoreBackup, tally } from './backup';
 import { cups, current, eraseAll, patch, put, remove } from './db';
 import { bag, cup, noon, recipe } from './fixtures';
 import { upgrade } from './upgrade';
@@ -18,7 +18,7 @@ test('a backup comes back whole, and never replaces something newer', () => {
   remove(r.id);
   expect(restoreBackup(text).count).toBe(0);
   eraseAll();
-  expect(restoreBackup(text).count).toBe(3);
+  expect(restoreBackup(text)).toMatchObject({ count: 3, what: '1 bag, 1 recipe, and 1 cup' });
   expect(current<Bag>(b.id)?.name).toBe('Aviv');
   expect(cups()).toHaveLength(1);
 });
@@ -148,4 +148,10 @@ test('a backup remembers which water isn’t from the kettle', () => {
 test('a bag whose tasting notes are damaged keeps the ones that can be read', () => {
   const text = JSON.stringify({ bhinzi: 3, records: [{ ...bag(), notes: ['Peach', 0, null, 'Honey'] }] });
   expect((readBackup(text)[0] as Bag).notes).toEqual(['peach', 'honey']);
+});
+
+test('what a backup brought is counted by kind, without what was thrown away', () => {
+  const gone = { ...bag(), deletedAt: 1 };
+  expect(tally([bag(), bag(), recipe(), gone])).toBe('2 bags and 1 recipe');
+  expect(tally([gone])).toBe('');
 });
