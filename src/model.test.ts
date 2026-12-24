@@ -289,9 +289,9 @@ test('which way up an AeroPress recipe goes', () => {
   expect(TECHNIQUES.filter((t) => t.brewing === 'aeropress').map((t) => recipeFor(gear(), t, null).inverted)).toEqual([false, true, true]);
   // The first recipe is made the way its owner said.
   expect([undefined, false, true].map((inverted) => usualFor(gear({ inverted })).how)).toEqual(['Upright', 'Upright', 'Inverted']);
-  // Turning it over changes nothing about the coffee.
+  // Turning it over changes the steps, not the numbers.
   const [up, over] = TECHNIQUES.filter((t) => t.brewing === 'aeropress');
-  const same = (t: typeof up) => [t.dose, waterOf(t.steps), t.temp, t.grindWord, t.filter, t.steps.map((s) => [s.name, s.to, s.secs])];
+  const same = (t: typeof up) => [t.dose, waterOf(t.steps), t.temp, t.grindWord, t.filter];
   expect(same(over)).toEqual(same(up));
 });
 
