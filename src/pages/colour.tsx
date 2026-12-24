@@ -1,6 +1,7 @@
 // Choosing what a bag wears: from a photo of it, from a few to start with, or by moving the colours themselves.
-import { createSignal, For, Show } from 'solid-js';
+import { createSignal, For, Show, untrack } from 'solid-js';
 import { type Dot, dotColour, type Hue, type Mix, mixFrom, mixOf, PRESETS, surprise, wear, write } from '../colour';
+import { draftOf } from '../draft';
 import { Icon } from '../icons';
 import { openSheet } from '../nav';
 import { Weave } from '../scene';
@@ -160,12 +161,14 @@ function Picker(props: { name: string; roaster: string; hue: Hue; onChange: (hue
 
 /** The bag's colours as they are, and the way to change them. */
 export function ColourField(props: { name: string; roaster: string; hue: Hue; onChange: (hue: Hue) => void }) {
-  const open = () =>
+  const open = () => {
+    const draft = draftOf({ hue: untrack(() => props.hue) });
     openSheet({
       title: 'Colour',
-      done: 'Done',
-      view: () => <Picker name={props.name} roaster={props.roaster} hue={props.hue} onChange={props.onChange} />,
+      form: { changed: draft.changed, word: () => 'Use this colour', save: () => props.onChange(draft.now().hue) },
+      view: () => <Picker name={props.name} roaster={props.roaster} hue={draft.it().hue} onChange={(hue) => draft.edit({ hue })} />,
     });
+  };
   return (
     <div class="field">
       <span class="label">Colour</span>

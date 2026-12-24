@@ -1,10 +1,11 @@
 // The dial-in: everything about the next cup of one coffee, pours and times included. The recipe stays as it is.
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { bagOf, cups, plain, settings, undoable } from '../db';
+import { bagOf, cups, plain, settings } from '../db';
 import { Icon } from '../icons';
 import { grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, roastWord, scaleSteps, standing, startFor, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, grinder, params, recipe, steps, tweak, tweaked, untweak } from '../next';
+import { print } from '../draft';
+import { bag, brewer, dropDials, grinder, keepDials, params, recipe, steps, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { Beans, Field, NumberInput, toast } from '../ui';
 import { StepList } from './recipes';
 
@@ -25,7 +26,7 @@ export function openStartFrom() {
   );
   const found = () => past().filter((x) => mentions([x.c.coffee, ...x.about], text()));
   const take = (name: string, to: Params, its: Step[]) => {
-    const undo = undoable(() => tweak(plain(to), scaleSteps(plain(its), to.water)));
+    const undo = undoableTweak(() => tweak(plain(to), scaleSteps(plain(its), to.water)));
     closeSheet(() => toast(`Starting from ${name}`, undo));
   };
   const numbers = (x: Params) => `${grams(x.dose)}, ${grams(x.water)}, ${x.grind === null ? grindText(x, recipe()!.grindWord).toLowerCase() : `grind ${grindText(x, '')}`}`;
@@ -84,9 +85,19 @@ export function openDialIn(at: Spot) {
   if (!params() || !recipe()) return;
   const p = () => params()!;
   const fahrenheit = () => settings().temp === 'F';
+  tryDials();
+  const now = () => print([params(), steps()]);
+  const was = now();
   openSheet({
     title: 'Dial in',
-    watch: () => [params(), steps()],
+    form: {
+      changed: () => now() !== was,
+      save: () => {
+        const undo = keepDials();
+        return () => toast('Saved', undo);
+      },
+    },
+    onClose: dropDials,
     view: () => (
       <Show when={params() && recipe()}>
         <p class="lead">
@@ -140,7 +151,7 @@ export function openDialIn(at: Spot) {
         />
         <Show when={tweaked()}>
           <button type="button" class="btn" onClick={untweak}>
-            <Icon name="undo" size={20} /> Undo these changes
+            <Icon name="undo" size={20} /> Reset to suggested
           </button>
         </Show>
       </Show>

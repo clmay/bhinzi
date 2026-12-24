@@ -1,14 +1,14 @@
 // Recipes: start from a ready-made one, change anything.
 import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
-import { cups, current, find, fresh, gear, gearByName, patch, patchSettings, put, recipes, settings, undoable } from '../db';
+import { cups, current, find, fresh, gear, gearByName, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, settleTopUp, type Step, toC, toF, waterOf } from '../model';
-import { closeSheet, openSheet } from '../nav';
+import { closeSheet, type Form, leave, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
 import { Field, IconButton, NumberInput, TextField, toast } from '../ui';
-import { editing } from './beans';
+import { draftOf, editing } from '../draft';
 import { openGearSearch, WayIcon } from './gear';
 import { Ways } from './welcome';
 
@@ -20,10 +20,12 @@ const copyName = (name: string) => {
   return `${name} ${n}`;
 };
 
+const newRecipe = (from: NewRecipe): Recipe => ({ ...(JSON.parse(JSON.stringify(from)) as Recipe), ...fresh(), sample: undefined, name: copyName(from.name) });
+
 export function addRecipe(from: NewRecipe): string {
-  const base = fresh();
-  put({ ...(JSON.parse(JSON.stringify(from)) as Recipe), ...base, sample: undefined, name: copyName(from.name) });
-  return base.id;
+  const r = newRecipe(from);
+  put(r);
+  return r.id;
 }
 
 /** Which brewer, then which way of using it. */
@@ -71,22 +73,22 @@ export function turnOver(inverted: boolean) {
 
 function openTechniques(g: Gear, then: (id: string) => void) {
   const ways = TECHNIQUES.filter((t) => t.brewing === g.brewing);
-  const add = (t: Technique, edit = false) => {
+  const add = (t: Technique) => {
     let id = '';
     const undo = undoable(() => {
       const made = recipeFor(g, t, grinder()?.id ?? null);
       // Two recipes for one brewer need telling apart.
       const second = recipes().some((r) => r.brewerId === g.id);
-      id = addRecipe(edit ? { ...made, name: 'My recipe' } : second ? { ...made, name: `${g.name}, ${t.how.toLowerCase()}` } : made);
+      id = addRecipe(second ? { ...made, name: `${g.name}, ${t.how.toLowerCase()}` } : made);
       then(id);
     });
-    return () => (edit ? openRecipe(id, undo) : toast(`${find<Recipe>('recipe', id)?.name} is ready`, undo));
+    return () => toast(`${find<Recipe>('recipe', id)?.name} is ready`, undo);
   };
   let picked = false;
   const pick = (t: Technique, edit = false) => {
     if (picked) return;
     picked = true;
-    closeSheet(add(t, edit));
+    closeSheet(edit ? () => editRecipe(newRecipe({ ...recipeFor(g, t, grinder()?.id ?? null), name: 'My recipe' }), then) : add(t));
   };
   openSheet({
     title: g.name,
@@ -172,87 +174,102 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
   );
 }
 
-/** `drop`: this recipe is new, and this takes it away again. */
-export function openRecipe(id: string, drop?: () => void) {
-  const recipe = () => find<Recipe>('recipe', id);
-  const itsBrewer = () => find<Gear>('gear', recipe()?.brewerId);
-  const saved = editing<Recipe>(() => current<Recipe>(id));
-  openSheet({
-    title: () => recipe()?.name || 'Recipe',
-    watch: recipe,
-    onClose: () => {
-      const is = current<Recipe>(id);
-      if (!is || is.deletedAt !== null) return;
-      if (!is.name.trim()) patch<Recipe>(id, { name: 'My recipe' });
-      if (drop) toast(`${is.name.trim() || 'My recipe'} is ready`, drop);
-      else saved();
-    },
-    view: () => (
-      <Show when={recipe()}>
-        {(r) => (
-          <>
-            <Show when={cups().some((c) => c.recipeId === id)}>
-              <p class="lead">Coffees you’ve already brewed this way keep their own numbers. Changes here are for new ones.</p>
-            </Show>
-            <TextField label="Name" value={r().name} onChange={(name) => patch<Recipe>(id, { name })} />
-            <Field label="Brewer" hint={itsBrewer()?.holds ? `${itsBrewer()!.brewing === 'espresso' ? 'With an' : 'Holds'} ${factOf('brewer', itsBrewer()!)}` : undefined}>
-              {(f) => (
-                <select
-                  id={f}
-                  value={itsBrewer() ? r().brewerId! : ''}
-                  onChange={(e) => {
-                    if (e.currentTarget.value !== '+') return patch<Recipe>(id, { brewerId: e.currentTarget.value || null });
-                    e.currentTarget.value = itsBrewer() ? r().brewerId! : '';
-                    openGearSearch('brewer', (g) => patch<Recipe>(id, { brewerId: g.id }), { title: 'Which brewer?' });
-                  }}
-                >
-                  <option value="">Not set</option>
-                  <For each={gearByName('brewer')}>{(g) => <option value={g.id}>{g.name}</option>}</For>
-                  <option value="+">Another brewer…</option>
-                </select>
-              )}
-            </Field>
-            <Show when={itsBrewer()?.brewing === 'aeropress'}>
-              <label class="check wide">
-                Inverted
-                <input type="checkbox" class="switch" checked={isInverted(r())} onChange={(e) => patch<Recipe>(id, { inverted: e.currentTarget.checked })} />
-              </label>
-            </Show>
-            <div class="grid">
-              <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && patch<Recipe>(id, { dose: Math.min(200, n) })} />}</Field>
-              <Field label="Water temp">
-                {(f) => (
-                  <NumberInput
-                    id={f}
-                    unit={`°${settings().temp}`}
-                    digits={0}
-                    value={r().temp === null ? null : settings().temp === 'F' ? toF(r().temp!) : r().temp}
-                    onChange={(n) => patch<Recipe>(id, { temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) })}
-                  />
-                )}
-              </Field>
-              <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => patch<Recipe>(id, { grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
-              <TextField label="Filter" value={r().filter} onChange={(filter) => patch<Recipe>(id, { filter })} known={itsBrewer()?.filters.length ? itsBrewer()!.filters : ['Paper', 'Metal', 'Cloth']} />
-            </div>
+export function openRecipe(id: string) {
+  const r = current<Recipe>(id);
+  if (r) editRecipe(r);
+}
 
-            <div class="section-head">
-              <h2>Steps</h2>
-              <span>
-                {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(', ')}
-              </span>
-            </div>
-            <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => patch<Recipe>(id, { steps: fn(current<Recipe>(id)!.steps) })} />
-            <div class="actions">
-              <button type="button" class="btn" onClick={() => { const from = current<Recipe>(id)!; closeSheet(() => openRecipe(addRecipe({ ...from, seeds: [] }))); }}>
-                <Icon name="plus" size={20} /> Duplicate
-              </button>
-              <button type="button" class="btn danger" onClick={() => { const name = r().name; closeSheet(() => deleteWithUndo(id, name)); }}>
-                <Icon name="trash" size={20} /> Delete
-              </button>
-            </div>
-          </>
-        )}
-      </Show>
+/** `added`: this recipe is new, and there's none until it's saved. */
+function editRecipe(from: Recipe, added?: (id: string) => void) {
+  const id = from.id;
+  const old = added ? undefined : editing<Recipe>(id);
+  if (!added && !old) return;
+  const draft = old ?? draftOf(from);
+  const { it: r, edit } = draft;
+  const itsBrewer = () => find<Gear>('gear', r().brewerId);
+  const named = () => !!r().name.trim();
+  const adding = (): Form => ({
+    fresh: true,
+    changed: draft.changed,
+    can: named,
+    word: () => (named() ? 'Add recipe' : 'Name it to add it'),
+    save: () => {
+      const made = { ...draft.now(), name: draft.now().name.trim() };
+      const undo = undoable(() => {
+        put(made);
+        added!(id);
+      });
+      return () => toast(`${made.name} is ready`, undo);
+    },
+  });
+  openSheet({
+    title: () => r().name || 'Recipe',
+    done: added ? 'Cancel' : undefined,
+    form: old?.form ?? adding(),
+    view: () => (
+      <>
+        <Show when={cups().some((c) => c.recipeId === id)}>
+          <p class="lead">Coffees you’ve already brewed this way keep their own numbers. Changes here are for new ones.</p>
+        </Show>
+        <TextField label="Name" value={r().name} onChange={(name) => edit({ name })} />
+        <Field label="Brewer" hint={itsBrewer()?.holds ? `${itsBrewer()!.brewing === 'espresso' ? 'With an' : 'Holds'} ${factOf('brewer', itsBrewer()!)}` : undefined}>
+          {(f) => (
+            <select
+              id={f}
+              value={itsBrewer() ? r().brewerId! : ''}
+              onChange={(e) => {
+                if (e.currentTarget.value !== '+') return edit({ brewerId: e.currentTarget.value || null });
+                e.currentTarget.value = itsBrewer() ? r().brewerId! : '';
+                openGearSearch('brewer', (g) => edit({ brewerId: g.id }), { title: 'Which brewer?' });
+              }}
+            >
+              <option value="">Not set</option>
+              <For each={gearByName('brewer')}>{(g) => <option value={g.id}>{g.name}</option>}</For>
+              <option value="+">Another brewer…</option>
+            </select>
+          )}
+        </Field>
+        <Show when={itsBrewer()?.brewing === 'aeropress'}>
+          <label class="check wide">
+            Inverted
+            <input type="checkbox" class="switch" checked={isInverted(r())} onChange={(e) => edit({ inverted: e.currentTarget.checked })} />
+          </label>
+        </Show>
+        <div class="grid">
+          <Field label="Coffee">{(f) => <NumberInput id={f} unit="g" value={r().dose} onChange={(n) => n && edit({ dose: Math.min(200, n) })} />}</Field>
+          <Field label="Water temp">
+            {(f) => (
+              <NumberInput
+                id={f}
+                unit={`°${settings().temp}`}
+                digits={0}
+                value={r().temp === null ? null : settings().temp === 'F' ? toF(r().temp!) : r().temp}
+                onChange={(n) => edit({ temp: n === null ? null : Math.min(100, settings().temp === 'F' ? toC(n) : n) })}
+              />
+            )}
+          </Field>
+          <Field label="Grind">{(f) => <NumberInput id={f} digits={2} value={r().grinderId === (grinder()?.id ?? null) ? r().grind : null} placeholder={r().grindWord || 'Number'} onChange={(n) => edit({ grind: n === null ? null : onDial(grinder(), n), grinderId: grinder()?.id ?? null })} />}</Field>
+          <TextField label="Filter" value={r().filter} onChange={(filter) => edit({ filter })} known={itsBrewer()?.filters.length ? itsBrewer()!.filters : ['Paper', 'Metal', 'Cloth']} />
+        </div>
+
+        <div class="section-head">
+          <h2>Steps</h2>
+          <span>
+            {[grams(waterOf(r().steps)), lengthOf(r().steps)].filter(Boolean).join(', ')}
+          </span>
+        </div>
+        <StepList steps={r().steps} brewing={itsBrewer()?.brewing} change={(fn) => edit({ steps: fn(draft.now().steps) })} />
+        <Show when={!added}>
+          <div class="actions">
+            <button type="button" class="btn" onClick={() => leave(() => editRecipe(newRecipe({ ...current<Recipe>(id)!, seeds: [] }), () => {}))}>
+              <Icon name="plus" size={20} /> Duplicate
+            </button>
+            <button type="button" class="btn danger" onClick={() => { const name = current<Recipe>(id)!.name; closeSheet(() => deleteWithUndo(id, name)); }}>
+              <Icon name="trash" size={20} /> Delete
+            </button>
+          </div>
+        </Show>
+      </>
     ),
   });
 }

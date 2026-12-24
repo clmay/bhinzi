@@ -1,13 +1,13 @@
 // Brewers, grinders, and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
-import { current, find, gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
+import { gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
-import { closeSheet, openSheet } from '../nav';
+import { closeSheet, openSheet, saveSheet } from '../nav';
 import { addGear, deleteWithUndo, grinder, kettle } from '../next';
 import { Field, NumberInput, TextField, toast } from '../ui';
-import { editing } from './beans';
+import { draftOf, editing } from '../draft';
 import { addBrewer } from './brew';
 
 /** Most used first, by our best guess; then the drip machine and the catch-all, side by side at the foot. */
@@ -189,35 +189,34 @@ function ends(g: Pick<Gear, 'min' | 'max' | 'finer'>, n: number | null, end: 'fi
 }
 
 function openNewGear(kind: GearKind, name: string, brewing: Brewing, then: (g: Gear, undo: () => void) => void, back?: () => void) {
-  const [draft, setDraft] = createSignal(blankGear(kind, name, brewing));
-  const edit: Edit = (change) => setDraft((d) => ({ ...d, ...change }) as typeof d);
+  const draft = draftOf(blankGear(kind, name, brewing));
+  const { it, edit } = draft;
   let done = false;
-  const add = () => {
-    if (done || !draft().name.trim()) return;
-    done = true;
-    let g!: Gear;
-    // oxlint-disable-next-line solid/reactivity -- runs at once, on a tap
-    const undo = undoable(() => (g = addGear({ ...draft(), name: draft().name.trim() })));
-    closeSheet(() => then(g, undo));
-  };
   openSheet({
     title: { brewer: 'Your brewer', grinder: 'Your grinder', kettle: 'Your kettle' }[kind],
     done: back ? 'Back' : 'Cancel',
     onClose: () => !done && back?.(),
+    form: {
+      fresh: true,
+      changed: draft.changed,
+      can: () => !!it().name.trim(),
+      word: () => 'Add it',
+      save: () => {
+        done = true;
+        let g!: Gear;
+        const undo = undoable(() => (g = addGear({ ...draft.now(), name: draft.now().name.trim() })));
+        return () => then(g, undo);
+      },
+    },
     view: () => (
-      <form onSubmit={(e) => { e.preventDefault(); add(); }}>
-        <TextField label="Name" value={draft().name} onChange={(n) => edit({ name: n })} focus={!name} />
+      <form onSubmit={(e) => { e.preventDefault(); saveSheet(); }}>
+        <TextField label="Name" value={it().name} onChange={(n) => edit({ name: n })} focus={!name} />
         <Show when={kind === 'brewer'}>
-          <Way value={draft().brewing} onChange={(b) => edit({ brewing: b })} />
+          <Way value={it().brewing} onChange={(b) => edit({ brewing: b })} />
         </Show>
-        <Numbers gear={draft()} edit={edit} />
+        <Numbers gear={it()} edit={edit} />
         <button type="submit" hidden />
       </form>
-    ),
-    foot: () => (
-      <button type="button" class="btn primary" disabled={!draft().name.trim()} onClick={add}>
-        Add it
-      </button>
     ),
   });
 }
@@ -233,41 +232,33 @@ const Way = (props: { value: Brewing; onChange: (b: Brewing) => void }) => (
 );
 
 function openGear(id: string) {
-  const g = () => find<Gear>('gear', id);
-  const saved = editing<Gear>(() => current<Gear>(id));
-  const edit: Edit = (change) => patch<Gear>(id, change);
+  const draft = editing<Gear>(id, (was, is) => {
+    // Recipes named after their brewer go on being named after it.
+    for (const r of recipes()) if (r.brewerId === id && r.name.startsWith(was.name)) patch<Recipe>(r.id, { name: is.name + r.name.slice(was.name.length) });
+  });
+  if (!draft) return;
+  const { it, edit } = draft;
   openSheet({
-    title: () => g()?.name || 'Gear',
-    watch: g,
-    onClose: () => {
-      if (current<Gear>(id)?.name.trim() === '') edit({ name: 'My gear' });
-      // Recipes named after their brewer go on being named after it.
-      saved((was, is) => {
-        for (const r of recipes()) if (r.brewerId === id && r.name.startsWith(was.name)) patch<Recipe>(r.id, { name: is.name + r.name.slice(was.name.length) });
-      });
-    },
+    title: () => it().name || 'Gear',
+    form: draft.form,
     view: () => (
-      <Show when={g()}>
-        {(it) => (
-          <>
-            <TextField label="Name" value={it().name} onChange={(name) => edit({ name })} />
-            <Show when={it().kind === 'brewer'}>
-              <Way value={it().brewing} onChange={(brewing) => edit({ brewing })} />
-            </Show>
-            <Numbers gear={it()} edit={edit} />
-            <div class="actions">
-              <Show when={it().kind !== 'brewer' && inUse(it()) === false}>
-                <button type="button" class="btn" onClick={() => use(it())}>
-                  <Icon name="check" size={20} /> Use this one
-                </button>
-              </Show>
-              <button type="button" class="btn danger" onClick={() => { const name = it().name; closeSheet(() => deleteWithUndo(id, name)); }}>
-                <Icon name="trash" size={20} /> Delete
-              </button>
-            </div>
-          </>
-        )}
-      </Show>
+      <>
+        <TextField label="Name" value={it().name} onChange={(name) => edit({ name })} />
+        <Show when={it().kind === 'brewer'}>
+          <Way value={it().brewing} onChange={(brewing) => edit({ brewing })} />
+        </Show>
+        <Numbers gear={it()} edit={edit} />
+        <div class="actions">
+          <Show when={it().kind !== 'brewer' && inUse(it()) === false}>
+            <button type="button" class="btn" onClick={() => use(it())}>
+              <Icon name="check" size={20} /> Use this one
+            </button>
+          </Show>
+          <button type="button" class="btn danger" onClick={() => { const name = it().name; closeSheet(() => deleteWithUndo(id, name)); }}>
+            <Icon name="trash" size={20} /> Delete
+          </button>
+        </div>
+      </>
     ),
   });
 }

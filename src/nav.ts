@@ -7,15 +7,25 @@ import { isNew } from './db';
 export type Tab = 'brew' | 'beans' | 'journal' | 'settings';
 const TABS: Tab[] = ['brew', 'beans', 'journal', 'settings'];
 
+/** Something to fill in or change. It's kept when the user saves it, and at no other time. */
+export interface Form {
+  changed: () => boolean;
+  /** Keeps it. What it returns runs once the sheet is gone. */
+  save: () => (() => void) | void;
+  /** Whether it can be saved as it stands. */
+  can?: () => boolean;
+  /** What the saving button says, if not "Save". */
+  word?: () => string;
+  /** Something new: it can be saved without a change. */
+  fresh?: boolean;
+}
+
 export interface SheetSpec {
   title: string | (() => string);
   view: () => JSX.Element;
-  /** A button bar that stays in reach under the content. */
-  foot?: (changed: () => boolean) => JSX.Element;
-  /** What the closing button says. Without it, "Save" once `watch` has changed and "Close" until then; '' for no button. */
+  /** What the closing button says, if not "Close". It never saves: a form with changes says "Cancel", and asks. */
   done?: string;
-  /** What can be changed here. Changes are kept as they're made. */
-  watch?: () => unknown;
+  form?: Form;
   /** `back`: by the Back button, rather than one on the sheet. */
   onClose?: (back: boolean) => void;
   /** Keeps its height while its contents change, as a search does. */
@@ -35,7 +45,8 @@ const [sheets, setSheets] = createSignal<OpenSheet[]>([]);
 export { sheets, tab };
 
 /** Open sheets that aren't on their way out. */
-let stack: (OpenSheet & { leave: () => void })[] = [];
+type Stacked = OpenSheet & { leave: () => void; settled?: boolean };
+let stack: Stacked[] = [];
 let ids = 0;
 let after: (() => void) | undefined;
 let going = false;
@@ -79,14 +90,52 @@ export function closeSheet(then?: () => void, count = 1) {
   after = then;
   history.go(-Math.min(count, stack.length));
 }
-export const closeAll = (then?: () => void) => closeSheet(then, stack.length);
+
+const unsaved = (s: Stacked) => !s.settled && !!s.form && untrack(s.form.changed);
+
+/** A number still being typed is taken when its field loses the focus. */
+function finishTyping() {
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  flush();
+}
+
+let askUnsaved: (form: Form, save: () => void, discard: () => void) => void = (_form, _save, discard) => discard();
+/** How to ask what becomes of unsaved changes. */
+export const askUnsavedWith = (fn: typeof askUnsaved) => void (askUnsaved = fn);
+
+/** Close the top sheet, or `count` of them, as the user would: if that would lose changes, they're asked first. */
+export function leave(then?: () => void, count = 1) {
+  if (going || !stack.length) return;
+  finishTyping();
+  const s = stack.slice(-count).findLast(unsaved);
+  if (!s) return closeSheet(then, count);
+  const settle = (after?: (() => void) | void) => {
+    s.settled = true;
+    leave(() => {
+      after?.();
+      then?.();
+    }, count);
+  };
+  askUnsaved(s.form!, () => settle(s.form!.save()), () => settle());
+}
+export const leaveAll = (then?: () => void) => leave(then, stack.length);
+
+/** Keep what's in the top sheet, and close it. */
+export function saveSheet() {
+  const s = stack.at(-1);
+  if (going || !s?.form || s.settled) return;
+  finishTyping();
+  if (s.form.can && !untrack(s.form.can)) return;
+  s.settled = true;
+  const after = s.form.fresh || untrack(s.form.changed) ? s.form.save() : undefined;
+  closeSheet(after ?? undefined);
+}
 
 function trim(to: number, back = false) {
   const closed: OpenSheet[] = [];
   while (stack.length > to) {
     const s = stack[stack.length - 1];
     stack = stack.slice(0, -1);
-    // A number still being typed is taken when its field loses the focus.
     (document.activeElement as HTMLElement | null)?.blur?.();
     s.leave();
     // Long enough for the way out to play.
@@ -105,12 +154,22 @@ export function startNav() {
   // Sheets don't survive a reload.
   if (depth()) history.replaceState({ d: 0 }, '');
   tidy();
+  window.addEventListener('beforeunload', (e) => stack.some(unsaved) && e.preventDefault());
   window.addEventListener('popstate', () => {
     if (guard && !going && !stack.length) {
       history.pushState({ d: 0, live: true }, '');
       return guard();
     }
     const back = !going;
+    if (back && depth() < stack.length) {
+      finishTyping();
+      if (stack.slice(depth()).some(unsaved)) {
+        // Stay, and ask.
+        const to = depth();
+        for (let d = to + 1; d <= stack.length; d++) history.pushState({ d }, '');
+        return leave(undefined, stack.length - to);
+      }
+    }
     going = false;
     // Forward (or a reload) can land on an entry for a sheet that's no longer there.
     if (depth() > stack.length) history.replaceState({ ...history.state, d: stack.length }, '');

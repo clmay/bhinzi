@@ -8,11 +8,12 @@ import { lacksCountry, searchPlaces } from '../origin';
 import {
   type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
 } from '../model';
-import { closeAll, closeSheet, go, openSheet } from '../nav';
+import { closeSheet, go, leave, leaveAll, openSheet, saveSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
 import { CupNumbers, Field, Beans, NumberInput, now, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
+import { draftOf, editing } from '../draft';
 import { ColourField } from './colour';
 
 /** Every answer given before, most recent first, each once. */
@@ -138,139 +139,109 @@ const again = (b: Bag): Partial<Bag> => ({
 });
 
 export function openNewBag(then?: (b: Bag) => void, from?: Partial<Bag>) {
-  const [draft, setDraft] = createSignal<Draft>({
+  const draft = draftOf<Draft>({
     type: 'bag', name: '', roaster: '', origin: '', roasted: '', size: null, price: null, gone: 0, roast: null, process: '', notes: [], link: '', hue: nextHue(bags()), finishedAt: null,
     ...from,
   });
-  let added = false;
-  const add = () => {
-    if (added) return;
-    added = true;
-    const bag: Bag = { ...draft(), name: draft().name.trim(), roaster: draft().roaster.trim(), ...fresh() };
-    const undo = undoable(() => {
-      put(bag);
-      if (then) then(bag);
-      // The first bag is what gets brewed next.
-      else if (!chosen()) pickBag(bag);
-    });
-    closeSheet(() => toast(`${bag.name} is on the shelf`, undo));
-  };
+  const named = () => !!draft.it().name.trim();
   openSheet({
     title: from ? 'Another bag' : 'New beans',
     done: 'Cancel',
-    onClose: () => {
-      const d = draft();
-      if (!added && d.name.trim() && !from) toast(`${d.name.trim()} wasn't added`, () => openNewBag(then, d), 'Carry on');
+    form: {
+      fresh: true,
+      changed: draft.changed,
+      can: named,
+      word: () => (named() ? 'Add to the shelf' : 'Name it to add it'),
+      save: () => {
+        const d = draft.now();
+        const bag: Bag = { ...d, name: d.name.trim(), roaster: d.roaster.trim(), ...fresh() };
+        const undo = undoable(() => {
+          put(bag);
+          if (then) then(bag);
+          // The first bag is what gets brewed next.
+          else if (!chosen()) pickBag(bag);
+        });
+        return () => toast(`${bag.name} is on the shelf`, undo);
+      },
     },
     view: () => (
-      <form onSubmit={(e) => { e.preventDefault(); if (draft().name.trim()) add(); }}>
-        <Fields bag={draft()} edit={(change) => setDraft((d) => ({ ...d, ...change }))} isNew />
+      <form onSubmit={(e) => { e.preventDefault(); saveSheet(); }}>
+        <Fields bag={draft.it()} edit={draft.edit} isNew />
         <button type="submit" hidden />
       </form>
-    ),
-    foot: () => (
-      <button type="button" class="btn primary" disabled={!draft().name.trim()} onClick={add}>
-        {draft().name.trim() ? 'Add to the shelf' : 'Name it to add it'}
-      </button>
     ),
   });
 }
 
-/** Edit a record in a sheet: changes save as they're made, and one Undo takes back the whole visit. */
-export function editing<T extends { id: string; updatedAt: number }>(load: () => T | undefined) {
-  const was = JSON.stringify(load() ?? null);
-  /** `also`: what else has to follow the change; Undo takes that back too. */
-  return (also?: (was: T, is: T) => void) => {
-    const is = load() as (T & { deletedAt?: number | null }) | undefined;
-    if (!is || is.deletedAt != null) return;
-    const old = JSON.parse(was) as T;
-    if (JSON.stringify({ ...is, updatedAt: 0 }) === JSON.stringify({ ...old, updatedAt: 0 })) return;
-    const back = undoable(() => also?.(old, is));
-    toast('Saved', () => {
-      back();
-      put(old as never);
-    });
-  };
-}
-
 export function openBag(id: string) {
-  const bag = () => find<Bag>('bag', id);
-  const saved = editing<Bag>(() => current<Bag>(id));
-  const edit: Edit = (change) => patch<Bag>(id, change);
+  const draft = editing<Bag>(id, renamedCoffee);
+  if (!draft) return;
+  const { it: b, edit } = draft;
   const best = createBest(id);
   openSheet({
-    title: () => bag()?.name || 'Coffee',
-    watch: bag,
-    onClose: () => {
-      // A bag can't go without a name.
-      if (current<Bag>(id)?.name.trim() === '') edit({ name: 'Coffee' });
-      saved(renamedCoffee);
-    },
+    title: () => b().name || 'Coffee',
+    form: draft.form,
     view: () => (
-      <Show when={bag()}>
-        {(b) => (
-          <>
-            <div class="card banner" {...wear(b().hue)}>
-              <BagFacts bag={b()} dose={params()?.dose} />
-              <Show when={leftIn(b(), cups()) !== null}>
-                <Meter bag={b()} />
-              </Show>
-              <Show when={!b().finishedAt}>
-                <button type="button" class="btn start" onClick={() => { pickBag(current<Bag>(id)!); closeAll(() => go('brew')); }}>
-                  Brew this next
-                </button>
-              </Show>
-            </div>
-            <Show when={best()}>
-              {(c) => (
-                <button type="button" class="card best" onClick={() => { const cup = c(); pickBag(current<Bag>(id)!); makeAgain(cup); closeAll(() => go('brew')); }}>
-                  <span>
-                    <small>Best cup so far. Tap to make it again</small>
-                    <CupNumbers cup={c()} />
-                  </span>
-                  <Beans value={c().rating} />
-                </button>
-              )}
-            </Show>
-            <Show when={leftIn(b(), cups()) !== null}>
-              <Field label="Left in the bag" hint="Counts down as you brew. If it's off, type what's really there.">
-                {(fid) => (
-                  <NumberInput
-                    id={fid}
-                    unit={settings().bagUnit}
-                    value={leftIn(b(), cups())! / (settings().bagUnit === 'oz' ? OZ : 1)}
-                    onChange={(n) => {
-                      if (n !== null) setLeft(id, n * (settings().bagUnit === 'oz' ? OZ : 1));
-                    }}
-                  />
-                )}
-              </Field>
-            </Show>
-            <Drunk bag={b()} />
-            <Fields bag={b()} edit={edit} />
-            <div class="actions">
-              <button type="button" class="btn" onClick={() => { const b = current<Bag>(id)!; closeSheet(() => openNewBag(pickBag, again(b))); }}>
-                <Icon name="plus" size={20} /> Bought another
+      <>
+        <div class="card banner" {...wear(b().hue)}>
+          <BagFacts bag={b()} dose={params()?.dose} />
+          <Show when={leftIn(b(), cups()) !== null}>
+            <Meter bag={b()} />
+          </Show>
+          <Show when={!b().finishedAt}>
+            <button type="button" class="btn start" onClick={() => leaveAll(() => { pickBag(current<Bag>(id)!); go('brew'); })}>
+              Brew this next
+            </button>
+          </Show>
+        </div>
+        <Show when={best()}>
+          {(c) => (
+            <button type="button" class="card best" onClick={() => { const cup = c(); leaveAll(() => { pickBag(current<Bag>(id)!); makeAgain(cup); go('brew'); }); }}>
+              <span>
+                <small>Best cup so far. Tap to make it again</small>
+                <CupNumbers cup={c()} />
+              </span>
+              <Beans value={c().rating} />
+            </button>
+          )}
+        </Show>
+        <Show when={leftIn(b(), cups()) !== null}>
+          <Field label="Left in the bag" hint="Counts down as you brew. If it's off, type what's really there.">
+            {(fid) => (
+              <NumberInput
+                id={fid}
+                unit={settings().bagUnit}
+                value={leftIn(b(), cups())! / (settings().bagUnit === 'oz' ? OZ : 1)}
+                onChange={(n) => {
+                  if (n !== null) edit(setLeft(draft.now(), n * (settings().bagUnit === 'oz' ? OZ : 1)));
+                }}
+              />
+            )}
+          </Field>
+        </Show>
+        <Drunk bag={b()} />
+        <Fields bag={b()} edit={edit} />
+        <div class="actions">
+          <button type="button" class="btn" onClick={() => leave(() => openNewBag(pickBag, again(current<Bag>(id)!)))}>
+            <Icon name="plus" size={20} /> Bought another
+          </button>
+          <Show
+            when={b().finishedAt}
+            fallback={
+              <button type="button" class="btn" onClick={() => leave(() => finishBag(id))}>
+                <Icon name="check" size={20} /> Finished it
               </button>
-              <Show
-                when={b().finishedAt}
-                fallback={
-                  <button type="button" class="btn" onClick={() => closeSheet(() => finishBag(id))}>
-                    <Icon name="check" size={20} /> Finished it
-                  </button>
-                }
-              >
-                <button type="button" class="btn" onClick={() => edit({ finishedAt: null })}>
-                  <Icon name="undo" size={20} /> Back on the shelf
-                </button>
-              </Show>
-              <button type="button" class="btn danger" onClick={() => { const name = b().name; closeSheet(() => deleteWithUndo(id, name)); }}>
-                <Icon name="trash" size={20} /> Delete
-              </button>
-            </div>
-          </>
-        )}
-      </Show>
+            }
+          >
+            <button type="button" class="btn" onClick={() => leave(() => toast(`${current<Bag>(id)!.name} is back on the shelf`, undoable(() => patch<Bag>(id, { finishedAt: null }))))}>
+              <Icon name="undo" size={20} /> Back on the shelf
+            </button>
+          </Show>
+          <button type="button" class="btn danger" onClick={() => { const name = b().name; closeSheet(() => deleteWithUndo(id, name)); }}>
+            <Icon name="trash" size={20} /> Delete
+          </button>
+        </div>
+      </>
     ),
   });
 }
@@ -340,18 +311,17 @@ function Drunk(props: { bag: Bag }) {
 }
 
 /** Correct what's in the bag, and remember when, so its history stays as it was. */
-function setLeft(id: string, grams: number) {
-  const b = current<Bag>(id);
-  if (!b || b.size === null) return;
-  const gone = b.size - usedFrom(id, cups()) - Math.min(b.size, grams);
+function setLeft(b: Bag, grams: number): Partial<Bag> {
+  if (b.size === null) return {};
+  const gone = b.size - usedFrom(b.id, cups()) - Math.min(b.size, grams);
   const by = gone - b.gone;
-  if (Math.abs(by) < 0.05) return;
+  if (Math.abs(by) < 0.05) return {};
   const fixes = [...(b.fixes ?? [])];
   const last = fixes.at(-1);
   // Second thoughts within the hour are the same correction.
   if (last && Date.now() - last.at < 3_600_000) fixes[fixes.length - 1] = { at: Date.now(), by: last.by + by };
   else fixes.push({ at: Date.now(), by });
-  patch<Bag>(id, { gone, fixes });
+  return { gone, fixes };
 }
 
 /** Dial-ins brought in from prototype 1 go by the coffee's name, so they learn the new one. */
@@ -368,19 +338,17 @@ function renamedCoffee(was: Bag, is: Bag) {
 
 /** Straight to the one number that's wrong. In grams, like the coffee it's compared with. */
 export function correctLeft(id: string) {
-  const bag = () => find<Bag>('bag', id);
+  const draft = editing<Bag>(id);
+  if (!draft) return;
+  const { it: b } = draft;
   openSheet({
     title: 'What’s in the bag?',
-    watch: bag,
+    form: draft.form,
     view: () => (
-      <Show when={bag()}>
-        {(b) => (
-          <>
-            <NumberInput label="Left in the bag, in grams" unit="g" value={leftIn(b(), cups())} onChange={(n) => n !== null && setLeft(id, n)} />
-            <p class="explain">Weigh it, or make a good guess. A full bag was {grams(b().size!)}.</p>
-          </>
-        )}
-      </Show>
+      <>
+        <NumberInput label="Left in the bag, in grams" unit="g" value={leftIn(b(), cups())} onChange={(n) => n !== null && draft.edit(setLeft(draft.now(), n))} />
+        <p class="explain">Weigh it, or make a good guess. A full bag was {grams(b().size!)}.</p>
+      </>
     ),
   });
 }

@@ -38,6 +38,12 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await sheet(page).getByRole('button', { name: 'Change the colour' }).click();
     await expect(sheet(page, 'Colour')).toBeVisible();
   }),
+  'unsaved changes': on('Beans', async (page) => {
+    await open(/Tanzania Aviv Estate/)(page);
+    await sheet(page).getByRole('textbox', { name: 'Coffee' }).fill('Something else');
+    await sheet(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(sheet(page, 'Unsaved changes')).toBeVisible();
+  }),
   'a cup': on('Journal', open(/out of 5/)),
   'a recipe': on('Settings', open(/AeroPress Original.*2:30/)),
   'some gear': on('Settings', open(/Baratza Encore/)),

@@ -1,6 +1,6 @@
 // The next cup: which bag, which recipe, which numbers. And starting, stopping, and finishing it.
 import { PLAIN } from './colour';
-import { createMemo, createRoot } from 'solid-js';
+import { createMemo, createRoot, createSignal } from 'solid-js';
 import { adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
 import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted } from './model';
 import { askToKeep } from './keep';
@@ -9,6 +9,34 @@ import { clearToast, now, toast } from './ui';
 
 /** Which coffee, brewed which way. */
 const keyOf = (bagId: string | null | undefined, recipeId: string | undefined) => `${bagId ?? ''}|${recipeId ?? ''}`;
+
+/** Numbers being tried out on the dial-in sheet. They only become the coffee's own once saved. */
+let trial: Settings['dials'] | null = null;
+const [trying, setTrying] = createSignal<Settings['dials'] | null>(null);
+const setTrial = (dials: Settings['dials'] | null) => {
+  trial = dials;
+  setTrying(dials);
+};
+const dialsNow = () => plain(trial ?? settings().dials);
+const setDials = (dials: Settings['dials']) => (trial ? setTrial(dials) : patchSettings({ dials }));
+
+export const tryDials = () => setTrial(plain(settings().dials));
+export const dropDials = () => setTrial(null);
+/** Returns a way to take it back. */
+export function keepDials(): () => void {
+  const dials = trial;
+  setTrial(null);
+  return undoable(() => dials && patchSettings({ dials }));
+}
+/** Change the numbers, and hand back a way to undo that, whether or not they're only being tried. */
+export function undoableTweak(fn: () => void): () => void {
+  if (!trial) return undoable(fn);
+  const was = trial;
+  fn();
+  return () => {
+    if (trial) setTrial(was);
+  };
+}
 
 export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked } = createRoot(() => {
   const openBags = createMemo(() => bags().filter((b) => !b.finishedAt));
@@ -31,7 +59,7 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
     const r = recipe();
     return r && startFor(bag(), r, cups(), now(), grinder(), brewer()?.brewing);
   });
-  const dial = () => settings().dials[keyOf(bag()?.id, recipe()?.id)] as Dial | undefined;
+  const dial = () => (trying() ?? settings().dials)[keyOf(bag()?.id, recipe()?.id)] as Dial | undefined;
   const tweaks = (): Partial<Params> => {
     const t = dial();
     if (!t) return {};
@@ -60,13 +88,13 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
 /** Change the next cup of this coffee, and the ones that follow from it. `pours` go with the water they add up to. */
 export function tweak(change: Partial<Params>, pours?: Step[]) {
   const key = keyOf(bag()?.id, recipe()?.id);
-  const dials = plain(settings().dials);
+  const dials = dialsNow();
   const old = dials[key] as Dial | undefined;
   const mill = grinder()?.id ?? null;
   const { grind, nudge, ...rest } = old?.params ?? ({} as Partial<Params>);
   const kept = old?.grinderId === mill ? { ...(grind === undefined ? {} : { grind }), ...(nudge === undefined ? {} : { nudge }) } : {};
   const its = pours ?? old?.steps;
-  patchSettings({ dials: { ...dials, [key]: { grinderId: mill, params: { ...rest, ...kept, ...change }, ...(its ? { steps: plain(its) } : {}) } } });
+  setDials({ ...dials, [key]: { grinderId: mill, params: { ...rest, ...kept, ...change }, ...(its ? { steps: plain(its) } : {}) } });
 }
 
 /** A recipe to make this cup again with: the one it came from, or another for the same method. */
@@ -100,9 +128,9 @@ export function finishBag(id: string) {
 }
 
 /** What's still to be brewed for other coffees stays. */
-const dialsWithout = (key: string) => Object.fromEntries(Object.entries(plain(settings().dials)).filter(([k]) => k !== key));
+const dialsWithout = (key: string) => Object.fromEntries(Object.entries(dialsNow()).filter(([k]) => k !== key));
 
-export const untweak = () => patchSettings({ dials: dialsWithout(keyOf(bag()?.id, recipe()?.id)) });
+export const untweak = () => setDials(dialsWithout(keyOf(bag()?.id, recipe()?.id)));
 
 /** Picking a bag also picks the recipe last used for that coffee. */
 export function pickBag(b: Bag | null) {

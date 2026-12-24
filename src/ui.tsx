@@ -1,10 +1,10 @@
 // The parts every screen is made of.
 import type { JSX } from '@solidjs/web';
-import { createMemo, createSignal, createUniqueId, For, onSettled, Show, untrack } from 'solid-js';
+import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js';
 import { Icon, type IconName } from './icons';
 import { settings } from './db';
 import { clock, type Cup, degrees, grams, grindText, parseNumber, roastWord, tagged } from './model';
-import { closeSheet, type OpenSheet, openSheet, sheets } from './nav';
+import { askUnsavedWith, closeSheet, leave, type OpenSheet, openSheet, saveSheet, sheets } from './nav';
 import { Bean, Weave } from './scene';
 
 // ---------- Brand ----------
@@ -465,12 +465,10 @@ function Frame(props: { sheet: OpenSheet }) {
     // Older news would only cover the new sheet.
     clearToast();
   });
-  const print = () => JSON.stringify(props.sheet.watch?.() ?? null, (k, v) => (k === 'updatedAt' ? undefined : v));
-  const was = untrack(print);
   /** Something typed that its field hasn't handed over yet. */
   const [typing, setTyping] = createSignal(false);
   let before = '';
-  const changed = createMemo(() => !!props.sheet.watch && (typing() || print() !== was));
+  const changed = createMemo(() => !!props.sheet.form && (typing() || props.sheet.form.changed()));
   const onTop = () => sheets().filter((s) => !s.leaving()).at(-1)?.id === props.sheet.id;
   // Selecting text can end outside the sheet; only a press that began there closes it.
   let pressed = false;
@@ -483,13 +481,13 @@ function Frame(props: { sheet: OpenSheet }) {
         // Only this dialog's own Escape: a file picker inside it fires the same event.
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        closeSheet();
+        leave();
       }}
       onFocusIn={(e) => (before = (e.target as HTMLInputElement).value ?? '')}
       onInput={(e) => setTyping((e.target as HTMLInputElement).value !== before)}
       onFocusOut={() => setTyping(false)}
       onPointerDown={(e) => (pressed = e.target === e.currentTarget)}
-      onClick={(e) => pressed && e.target === e.currentTarget && closeSheet()}
+      onClick={(e) => pressed && e.target === e.currentTarget && leave()}
     >
       <div class="sheet-box">
         <header>
@@ -499,15 +497,19 @@ function Frame(props: { sheet: OpenSheet }) {
           </h2>
           {/* Pressing it leaves a field being typed in alone until the tap is over. Otherwise the number is
               taken half-way, a warning may appear, the sheet grows, and the button slips from under the finger. */}
-          <Show when={props.sheet.done !== ''}>
-            <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => closeSheet()}>
-              {props.sheet.done ?? (changed() ? 'Save' : 'Close')}
-            </button>
-          </Show>
+          <button type="button" class="text-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => leave()}>
+            {changed() ? 'Cancel' : (props.sheet.done ?? 'Close')}
+          </button>
         </header>
         <div class="sheet-body">{props.sheet.view()}</div>
-        <Show when={props.sheet.foot}>
-          <footer>{props.sheet.foot!(changed)}</footer>
+        <Show when={props.sheet.form}>
+          {(form) => (
+            <footer>
+              <button type="button" class="btn primary" disabled={!(form().fresh || changed()) || form().can?.() === false} onMouseDown={(e) => e.preventDefault()} onClick={saveSheet}>
+                {form().word?.() ?? 'Save'}
+              </button>
+            </footer>
+          )}
         </Show>
       </div>
       {/* Nothing outside an open dialog can be tapped, so the message comes inside. */}
@@ -550,6 +552,15 @@ export function ask(title: string, text: string, answers: { label: string; sub?:
     ),
   });
 }
+
+askUnsavedWith((form, save, discard) =>
+  ask(
+    'Unsaved changes',
+    '',
+    [...(form.can?.() === false ? [] : [{ label: form.word?.() ?? 'Save', run: save }]), { label: 'Discard changes', danger: true, run: discard }],
+    'Keep editing',
+  ),
+);
 
 // ---------- Toast ----------
 

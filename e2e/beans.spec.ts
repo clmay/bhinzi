@@ -97,8 +97,8 @@ test('a bag wears the colours it’s given, by hand, by key, or from a photo', a
   await picker.locator('input[type=file]').setInputFiles({ name: 'bag.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await expect(card).toHaveAttribute('data-hue', /^mix:\d+;1[34]\d,\d+$/);
   const chosen = (await card.getAttribute('data-hue'))!;
-  await picker.getByRole('button', { name: 'Done' }).click();
-  await sheet(page).getByRole('button', { name: /^(Save|Close)$/ }).click();
+  await picker.getByRole('button', { name: 'Use this colour' }).click();
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
   await page.reload();
   await expect(page.getByRole('button', { name: /Tanzania Aviv Estate/ })).toHaveAttribute('data-hue', chosen);
 });
