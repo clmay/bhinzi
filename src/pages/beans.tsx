@@ -93,7 +93,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         )}
       </Show>
       <SearchField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} search={(typed) => suggest(typed, ROASTERS, known((b) => b.roaster))} placeholder="Who roasted it" />
-      <SearchField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} search={(typed) => searchPlaces(typed, known((b) => b.origin))} placeholder="Where it grew" hint={lacksCountry(props.bag.origin) ? 'Add the country to see its landscape while you brew.' : undefined} />
+      <SearchField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} search={(typed) => searchPlaces(typed, known((b) => b.origin))} placeholder="Where it grew" hint={lacksCountry(props.bag.origin) ? 'Add the country' : undefined} />
       <Field label="Roasted on">
         {(id) => (
           <input id={id} type="date" max={isoDay(now())} value={props.bag.roasted} class={{ unset: !props.bag.roasted }} onChange={(e) => {
@@ -191,7 +191,7 @@ export function openBag(id: string) {
           {(c) => (
             <button type="button" class="card best" onClick={() => { const cup = c(); leaveAll(() => { pickBag(current<Bag>(id)!); makeAgain(cup); go('brew'); }); }}>
               <span>
-                <small>Best cup so far. Tap to make it again</small>
+                <small>Brew your best cup again</small>
                 <CupNumbers cup={c()} />
               </span>
               <Beans value={c().rating} />
@@ -199,7 +199,7 @@ export function openBag(id: string) {
           )}
         </Show>
         <Show when={leftIn(b(), cups()) !== null}>
-          <LeftField bag={b()} set={(g) => edit(setLeft(draft.now(), g))} hint={() => 'Counts down as you brew. If it’s off, type what’s really there.'} />
+          <LeftField bag={b()} set={(g) => edit(setLeft(draft.now(), g))} hint={() => ''} />
         </Show>
         <Drunk bag={b()} />
         <Fields bag={b()} edit={edit} />
@@ -351,7 +351,7 @@ function LeftField(props: { bag: Bag; set: (grams: number) => void; hint: (unit:
     }
   };
   return (
-    <Field label="Left in the bag" hint={`${unit() === settings().bagUnit ? '' : `That’s ${weight(left(), settings().bagUnit)}. `}${props.hint(unit())}`}>
+    <Field label="Left in the bag" hint={`${unit() === settings().bagUnit ? '' : `That’s ${weight(left(), settings().bagUnit)}. `}${props.hint(unit())}`.trim() || undefined}>
       {(id) => (
         <div class="remaining">
           <NumberInput
@@ -381,7 +381,7 @@ export function correctLeft(id: string) {
     form: draft.form,
     view: () => (
       <>
-        <LeftField bag={b()} set={(g) => draft.edit(setLeft(draft.now(), g))} hint={(unit) => `Weigh it, or make a good guess. A full bag was ${weight(b().size!, unit)}.`} />
+        <LeftField bag={b()} set={(g) => draft.edit(setLeft(draft.now(), g))} hint={(unit) => `Full: ${weight(b().size!, unit)}`} />
       </>
     ),
   });
@@ -428,7 +428,6 @@ export function BeansPage() {
           <div class="empty">
             <Cloth class="border" />
             <h2>{done().length ? 'No open bags' : 'No beans yet'}</h2>
-            <p>Add a bag and Bhinzi keeps count of it, minds how fresh it is, and remembers what tasted good.</p>
             <button type="button" class="btn primary" onClick={() => openNewBag()}>
               <Icon name="plus" size={20} /> Add beans
             </button>

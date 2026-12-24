@@ -16,10 +16,10 @@ test('an origin is found by its old name or its new one, from the keyboard alone
   await expect(origin).toHaveValue('Kayanza, Burundi');
   await origin.fill('Nowhere Hills');
   await origin.press('Tab');
-  await expect(beans.getByText('Add the country to see its landscape while you brew.')).toBeVisible();
+  await expect(beans.getByText('Add the country', { exact: true })).toBeVisible();
   await origin.fill('Tangara, Burundi');
   await origin.press('Tab');
-  await expect(beans.getByText('Add the country')).toHaveCount(0);
+  await expect(beans.getByText('Add the country', { exact: true })).toHaveCount(0);
   await beans.getByRole('button', { name: '12 oz' }).click();
   await beans.getByRole('button', { name: /^Add/ }).last().click();
   await page.reload();

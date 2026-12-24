@@ -174,7 +174,7 @@ function Numbers(props: { gear: Gear | ReturnType<typeof blankGear>; edit: Edit 
     <Show
       when={props.gear.kind === 'grinder'}
       fallback={
-        <Field label={props.gear.brewing === 'espresso' ? 'Basket' : 'Holds'} hint={props.gear.brewing === 'espresso' ? 'The coffee your usual basket is made for. It’s often stamped on it.' : props.gear.kind === 'kettle' ? 'Its maximum fill line.' : 'As much water as it takes in one brew. 1 ml is 1 g.'}>
+        <Field label={props.gear.brewing === 'espresso' ? 'Basket' : 'Holds'}>
           {(id) => <NumberInput id={id} unit={props.gear.brewing === 'espresso' ? 'g' : 'ml'} digits={0} placeholder="Not set" value={props.gear.holds} onChange={(holds) => props.edit({ holds: holds || null })} />}
         </Field>
       }
@@ -184,7 +184,6 @@ function Numbers(props: { gear: Gear | ReturnType<typeof blankGear>; edit: Edit 
         <Field label="Coarsest">{(id) => <NumberInput id={id} digits={2} placeholder="Not set" value={props.gear.finer === 'low' ? props.gear.max : props.gear.min} onChange={(n) => props.edit(ends(props.gear, n, 'coarse'))} />}</Field>
         <Field label="One step">{(id) => <NumberInput id={id} digits={3} value={props.gear.step} onChange={(n) => n && props.edit({ step: n })} />}</Field>
       </div>
-      <p class="hint">The numbers on its dial, or clicks from closed.</p>
     </Show>
   );
 }
@@ -356,7 +355,7 @@ export function GearList() {
           <Icon name="plus" size={18} /> Add
         </button>
       </div>
-      <Show when={rows().length} fallback={<p class="lead">Add your brewer, grinder, and kettle, and Bhinzi minds their limits.</p>}>
+      <Show when={rows().length} fallback={<p class="lead">No gear yet</p>}>
         <div class="rows">
           <For each={rows()}>
             {(g) => (

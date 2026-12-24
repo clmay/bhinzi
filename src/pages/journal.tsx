@@ -73,7 +73,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
           </span>
           <CupNumbers cup={c()} />
         </div>
-        <Show when={!c().tossed} fallback={<p class="lead">This one was stopped part-way. Its coffee came off the bag.</p>}>
+        <Show when={!c().tossed} fallback={<p class="lead">Stopped part-way</p>}>
           <Rate value={c().rating} onChange={(rating) => edit({ rating })} />
           <Choice label="Flavour" options={[{ value: -1, label: 'Sour' }, { value: 0, label: 'Just right' }, { value: 1, label: 'Bitter' }]} value={c().taste} onChange={answer('taste')} />
           <Choice label="Strength" options={[{ value: -1, label: 'Weak' }, { value: 0, label: 'Just right' }, { value: 1, label: 'Strong' }]} value={c().body} onChange={answer('body')} />
@@ -183,7 +183,6 @@ export function JournalPage() {
           <div class="empty">
             <Cloth class="border" />
             <h2>No cups yet</h2>
-            <p>Each brew lands here by itself, with everything needed to make it again.</p>
             <button type="button" class="btn primary" onClick={() => go('brew')}>
               Brew your first cup
             </button>

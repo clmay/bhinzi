@@ -80,7 +80,6 @@ function openHow() {
             </Show>
           </>
         }>
-          <p class="lead">One tap. It opens like any other app, and works offline.</p>
           <button type="button" class="btn primary" onClick={() => { void installer()!.prompt(); closeSheet(); }}>
             Install Bhinzi
           </button>
@@ -108,7 +107,9 @@ export const KeepCard = (props: { always?: boolean }) => {
         <Bean size={30} />
         <button type="button" class="keep-main" onClick={openHow}>
           <strong>{forgetful() ? 'This is a private window' : onPhone() ? 'Put Bhinzi on your home screen' : 'Install Bhinzi'}</strong>
-          <small>{forgetful() ? 'Your coffee is gone when it closes. Here’s how to keep it.' : 'It opens like any other app, and works offline.'}</small>
+          <Show when={forgetful()}>
+            <small>Your coffee is gone when it closes</small>
+          </Show>
         </button>
         <Show when={!forgetful() && !props.always} fallback={<Icon name="right" size={18} />}>
           <button type="button" class="icon-btn" aria-label="Not now" onClick={() => { setLater(true); localStorage.setItem(DISMISSED, '1'); }}>

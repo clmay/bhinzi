@@ -85,7 +85,6 @@ export const WelcomePage = () => (
     <div class="welcome-top">
       <Wordmark />
       <h1>How do you brew?</h1>
-      <p class="lead">Pick each one you use.</p>
     </div>
     <Ways then={(g, undo, again) => whichWayUp(g, undo, again, () => {})} />
     <Show
