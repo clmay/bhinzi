@@ -257,7 +257,7 @@ test('a correction shows in the bag’s history when it was made, not from the s
 });
 
 test('a total time is only given when it can be known', () => {
-  expect(lengthOf(inverted.steps)).toBe('2:00');
+  expect(lengthOf(inverted.steps)).toBe('2:00+');
   expect(lengthOf(TECHNIQUES.find((t) => t.brewing === 'moka')!.steps)).toBe('');
 });
 
@@ -421,4 +421,12 @@ test('water from elsewhere is in the cup, but not asked of the kettle', () => {
   expect(prep(cold)[0].detail).toBe('At least 160 g');
   expect(prep(cold)[1]).toMatchObject({ what: 'Have 120 g of other water ready', detail: 'For Top up, not from the kettle' });
   expect(prep(inverted.steps)[0].detail).toBe('At least 280 g');
+});
+
+test('only a step that the clock ends or paces has a time', () => {
+  const timed = new Set(TECHNIQUES.flatMap((t) => t.steps.filter((s) => s.secs !== null).map((s) => `${t.brewing} ${s.name}`)));
+  expect([...timed].sort()).toEqual([
+    'aeropress Bloom', 'aeropress Press', 'aeropress Steep', 'espresso Shot', 'french Bloom', 'french Settle', 'french Steep',
+    'other Bloom', 'other Steep', 'pourover Bloom', 'pourover First pour', 'pourover Second pour', 'release Bloom', 'release Steep',
+  ]);
 });

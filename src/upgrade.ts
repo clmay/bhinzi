@@ -1,5 +1,5 @@
 // Tags weren't always lower case, and a roast was one of three words. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import { type Brewing, isInverted, scaleSteps, tagged } from './model';
+import { type Brewing, isInverted, isTopUp, scaleSteps, tagged } from './model';
 
 type Raw = Record<string, any>;
 
@@ -23,6 +23,40 @@ function withBloom(r: Raw): Raw {
   const to = Math.min(Math.round((r.dose * 3) / 5) * 5, Math.round(first.to / 2));
   const seal = /plunger/.test(first.note) ? 'Then set the plunger on top to seal.' : 'Slow and steady.';
   return { ...r, steps: [{ name: 'Bloom', to, secs: 30, note: 'Wet all the coffee, then swirl.' }, { ...first, note: seal }, ...r.steps.slice(1)] };
+}
+
+/** Steps we once gave a time they had no use for: what they said, how long it was, and what they say now. */
+const UNTIMED: [name: string, secs: number, was: string[], now: string][] = [
+  ['Drain', 50, ['Let it run through.'], 'Let it run through. About 50 seconds is usual.'],
+  ['Drain', 60, ['Let it run through.'], 'Let it run through. About a minute is usual.'],
+  ['Drain', 75, ['Let it run through.'], 'Let it run through. A little over a minute is usual.'],
+  ['Flip', 10, ['Turn it over onto the cup, then let it settle.'], 'Turn it over onto the cup, and let it settle.'],
+  ['Flip', 10, ['Then let it settle.'], 'Let it settle.'],
+  ['Stir', 30, ['Break the crust and skim the foam.'], 'Break the crust, and skim the foam.'],
+  ['Press', 20, ['Press only to the surface, then pour.'], 'Only as far as the surface, then pour.'],
+  ['Stir', 15, ['Three gentle stirs.'], 'Three times, gently.'],
+  ['Release', 60, ['Set it on the cup and let it drain.'], 'Set it on the cup and let it drain. About a minute is usual.'],
+  ['Stop', 15, ['Off the heat as it turns pale. Cool the base under the tap.'], 'Off the heat as it turns pale, and cool the base under the tap.'],
+];
+/**
+ * A recipe, a cup, or a coffee's dial-in, without those times. Only steps still exactly as we wrote them: the new words tell
+ * them apart, so a time given to one later stays. A top-up loses its time whoever wrote it.
+ */
+function untimed(r: Raw): Raw {
+  let changed = false;
+  const steps = (Array.isArray(r?.steps) ? r.steps : []).map((s: Raw) => {
+    if (typeof s?.name === 'string' && isTopUp({ name: s.name }) && s.secs != null) {
+      changed = true;
+      return { ...s, secs: null };
+    }
+    const hit = UNTIMED.find(([name, secs, was]) => s?.name === name && s.secs === secs && was.includes(s.note));
+    if (!hit) return s;
+    changed = true;
+    return { ...s, secs: null, note: hit[3] };
+  });
+  const seeds = Array.isArray(r?.seeds) ? r.seeds.map(untimed) : [];
+  const reseed = seeds.some((s: Raw, i: number) => s !== r.seeds[i]);
+  return changed || reseed ? { ...r, ...(changed ? { steps } : {}), ...(reseed ? { seeds } : {}) } : r;
 }
 
 const ROASTS: Record<string, number> = { light: 0, medium: 5, dark: 10 };
@@ -84,6 +118,11 @@ export function upgrade(rows: Raw[]): Raw[] {
       if (its) own.set(r.id, { ...r, ...its });
     } else if (r?.type === 'recipe' && Array.isArray(r.seeds) && r.seeds.some((s: Raw) => s && !s.steps && poursOf(r, s.params?.water)))
       own.set(r.id, { ...r, seeds: r.seeds.map((s: Raw) => (s && !s.steps ? { ...s, ...poursOf(r, s.params?.water) } : s)) });
+  }
+  for (const [id, r] of new Map([...all, ...own])) {
+    if (r?.type !== 'recipe' && r?.type !== 'cup') continue;
+    const now = untimed(r);
+    if (now !== r) own.set(id, now);
   }
   return [...made.values(), ...own.values()];
 }

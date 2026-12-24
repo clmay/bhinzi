@@ -1,6 +1,7 @@
 // Techniques that work, one or more for each way of brewing. Filter coffee is 1 to 16 or so, at 95 °C (AeroPress 92).
 // A new recipe is one of these, sized to the brewer. Where the coffee steeps, all the water goes in at once, so pouring and
-// waiting are one step with one time; only a pour-over's pours are timed one by one.
+// waiting are one step with one time; only a pour-over's pours are timed one by one. A step has a time only if the clock
+// is what ends it, or sets its pace: one that's over when it's done, like a flip or a top-up, waits for a tap.
 import { type Brewing, type Gear, needs, type Recipe, resize, scaleSteps, type Step, waterOf } from './model';
 
 export type NewRecipe = Omit<Recipe, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
@@ -33,7 +34,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 45, 45, 'Wet all the coffee, then swirl.'),
       step('First pour', 150, 45, 'Slow circles, from the middle out.'),
       step('Second pour', 250, 40, 'Keep it gentle, then give one last swirl.'),
-      step('Drain', null, 50, 'Let it run through.'),
+      step('Drain', null, null, 'Let it run through. About 50 seconds is usual.'),
     ],
   },
   {
@@ -48,7 +49,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 60, 40, 'Wet all the coffee.'),
       step('First pour', 190, 40, 'Small circles in the middle.'),
       step('Second pour', 330, 40, 'Small circles again.'),
-      step('Drain', null, 60, 'Let it run through.'),
+      step('Drain', null, null, 'Let it run through. About a minute is usual.'),
     ],
   },
   {
@@ -63,7 +64,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 80, 45, 'Wet all the coffee.'),
       step('First pour', 280, 60, 'Slow circles, from the middle out.'),
       step('Second pour', 500, 60, 'Keep the level steady.'),
-      step('Drain', null, 75, 'Let it run through.'),
+      step('Drain', null, null, 'Let it run through. A little over a minute is usual.'),
     ],
   },
   {
@@ -92,9 +93,9 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 30, 30, 'Wet all the coffee, then swirl.'),
       step('Steep', 145, 50, 'Pour in smooth, gentle circles. Screw the cap and filter on, then wait.'),
-      step('Flip', null, 10, 'Turn it over onto the cup, then let it settle.'),
+      step('Flip', null, null, 'Turn it over onto the cup, and let it settle.'),
       step('Press', null, 20, 'Press gently. Stop at the hiss.'),
-      step('Top up', 200, 30, 'Add water to the cup to bring it to full.'),
+      step('Top up', 200, null, 'Add water to the cup until it’s full.'),
     ],
   },
   {
@@ -154,9 +155,9 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 90, 30, 'Wet all the coffee, then stir gently.'),
       step('Steep', 500, 210, 'Pour it all in, then lid on, plunger up.'),
-      step('Stir', null, 30, 'Break the crust and skim the foam.'),
+      step('Stir', null, null, 'Break the crust, and skim the foam.'),
       step('Settle', null, 300, 'Let the grounds sink.'),
-      step('Press', null, 20, 'Press only to the surface, then pour.'),
+      step('Press', null, null, 'Only as far as the surface, then pour.'),
     ],
   },
   {
@@ -170,8 +171,8 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 55, 30, 'Valve shut. Wet all the coffee, then swirl.'),
       step('Steep', 300, 120, 'Pour it all in, then lid on.'),
-      step('Stir', null, 15, 'Three gentle stirs.'),
-      step('Release', null, 60, 'Set it on the cup and let it drain.'),
+      step('Stir', null, null, 'Three times, gently.'),
+      step('Release', null, null, 'Set it on the cup and let it drain. About a minute is usual.'),
     ],
   },
   {
@@ -184,7 +185,7 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Fine',
     steps: [
       step('Brew', 150, null, 'Medium-low heat, lid open. Wait for a steady, honey-coloured stream.'),
-      step('Stop', null, 15, 'Off the heat as it turns pale. Cool the base under the tap.'),
+      step('Stop', null, null, 'Off the heat as it turns pale, and cool the base under the tap.'),
     ],
   },
   {

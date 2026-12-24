@@ -406,10 +406,13 @@ export const methodOf = (c: Pick<Cup, 'method' | 'inverted'>) => (c.method ? `${
 const informs = (c: Cup, r: Recipe) =>
   c.recipeId ? c.recipeId === r.id : !!c.brewerId && c.brewerId === r.brewerId && !!c.inverted === isInverted(r);
 
+/** Topping up a cup is over when the cup is full: it never has a time. */
+export const isTopUp = (s: { name: string }) => /^\s*top(ping)?[\s-]*(up|off)\b/i.test(s.name);
+
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
-/** How long a recipe takes, if it can be told: a wait of unknown length in the middle makes the sum a lie. */
-export const lengthOf = (steps: Step[]) => (timeOf(steps) && steps.slice(0, -1).every((s) => s.secs !== null) ? clock(timeOf(steps)) : '');
+/** How long a recipe takes: "2:00", or "1:40+" when some of its steps take as long as they take. */
+export const lengthOf = (steps: Step[]) => (timeOf(steps) ? `${clock(timeOf(steps))}${steps.some((s) => s.secs === null) ? '+' : ''}` : '');
 
 export const timeOf = (steps: Step[]) => steps.reduce((n, s) => n + (s.secs ?? 0), 0);
 

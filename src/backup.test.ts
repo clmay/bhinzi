@@ -197,3 +197,21 @@ test('what is in a backup, at this format', () => {
     }
   `);
 });
+
+test('steps we timed for no reason lose their time, once; the owner’s own keep theirs, but for top-ups', () => {
+  const t = { createdAt: 5, updatedAt: 6, deletedAt: null };
+  const stir = { name: 'Stir', to: null, secs: 15, note: 'Three gentle stirs.' };
+  const mine = { ...stir, note: 'My way' };
+  const top = { name: 'Top off', to: 272, secs: 30, note: 'Bring it to full and enjoy! ' };
+  const steps = [stir, mine, top];
+  const now = [{ ...stir, secs: null, note: 'Three times, gently.' }, mine, { ...top, secs: null }];
+  const rows = [
+    { ...t, id: 'r', type: 'recipe', brewerId: null, dose: 14, steps, seeds: [{ coffee: 'x', params: { water: 272 }, steps }] },
+    { ...t, id: 'c', type: 'cup', recipeId: 'r', brewerId: null, grinderId: null, params: { water: 272 }, steps },
+  ];
+  const after = upgrade(rows);
+  expect(after).toMatchObject([{ id: 'r', steps: now, seeds: [{ steps: now }] }, { id: 'c', steps: now }]);
+  expect(upgrade(after)).toEqual([]);
+  // Timed again, on purpose.
+  expect(upgrade([{ ...after[0], steps: [{ ...now[0], secs: 15 }] }])).toEqual([]);
+});
