@@ -102,7 +102,7 @@ export const colophon = (base: string) => `
     <h2>Ideas</h2>
     <p>
       ${out('https://www.briendieterle.com', 'Brien Dieterle')}, the maker of the excellent app
-      ${out('https://apps.apple.com/us/app/focalpaint/id1532688085', 'FocalPaint')}, for the hippo facts, a sun that knows the time, and water
+      ${out('https://apps.apple.com/us/app/focalpaint/id1532688085', 'FocalPaint')}, for suggesting the hippo facts, a sun that knows the time, and water
       that sloshes.
     </p>
   </section>
