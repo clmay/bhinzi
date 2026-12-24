@@ -4,7 +4,7 @@ import { createMemo, For, Show } from 'solid-js';
 import { cups, gear, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, degrees, type Gear, grams, fineOf, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, plural, stepName, suggestion, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, degrees, type Gear, grams, fineOf, fixFor, grindText, heatsItself, leftIn, lengthOf, phaseOf, plural, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { aged, bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, source, start, startBrew, steps, titleOf, tweak } from '../next';
@@ -15,7 +15,7 @@ import { openDialIn, pickDialIn, pickMethod, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { GearIcon, openTools, WayIcon } from './gear';
-import { openNewRecipe, openRecipe, turnOver } from './recipes';
+import { openNewRecipe, openRecipe } from './recipes';
 import { beginWith, Ways, whichWayUp } from './welcome';
 
 /** "Day 9 · Peak · 14 cups left" */
@@ -153,6 +153,13 @@ function Amounts() {
   );
 }
 
+/** The method's name, and which way up, which is always shown however little room there is. */
+const title = () => {
+  const all = titleOf(recipe()!);
+  const way = /, (upright|inverted)$/.exec(all)?.[0] ?? '';
+  return [all.slice(0, all.length - way.length), way];
+};
+
 /** Whose numbers these are, and what the last review changed in them. Tapping it offers others. */
 function DialIn() {
   const name = () => {
@@ -267,18 +274,15 @@ export function BrewPage() {
             <button type="button" class="tool method" aria-label={`Method ${titleOf(recipe()!)}${recipe()!.filter ? ` ${recipe()!.filter} filter` : ''}. Change`} onClick={() => pickMethod()}>
               <WayIcon brewing={brewer()?.brewing ?? 'other'} />
               <span class="method-name">
-                <strong>{titleOf(recipe()!)}</strong>{' '}
+                <strong>
+                  <span>{title()[0]}</span>
+                  <span>{title()[1]}</span>
+                </strong>{' '}
                 <Show when={recipe()!.filter}>
                   <small>{recipe()!.filter} filter</small>
                 </Show>
               </span>
             </button>
-            <Show when={brewer()?.brewing === 'aeropress'}>
-              <div class="flip" role="group" aria-label="Which way up">
-                <button type="button" aria-pressed={isInverted(recipe()!) ? 'false' : 'true'} onClick={() => turnOver(false)}>Upright</button>
-                <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
-              </div>
-            </Show>
             <DialIn />
           </div>
           <Amounts />

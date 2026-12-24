@@ -2,7 +2,7 @@ import { expect, sheet, tab, test, withAeroPress, withSample } from './app';
 
 test('from nothing to a rated cup in the journal, still there after a reload', async ({ page }) => {
   await withAeroPress(page);
-  await expect(page.getByRole('button', { name: 'Inverted', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Method AeroPress Original, inverted/ })).toBeVisible();
   await page.getByRole('button', { name: 'Start brewing' }).click();
   await expect(page.getByRole('checkbox', { name: /^Stand the press upside down/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
@@ -90,8 +90,13 @@ test('two methods for one AeroPress are told apart everywhere, and neither is to
   await withAeroPress(page);
   const main = page.getByRole('main');
   await expect(main.getByText('AeroPress Original, inverted')).toBeVisible();
-  await page.getByRole('button', { name: 'Upright', exact: true }).click();
+  await page.getByRole('button', { name: /^Method / }).click();
+  await sheet(page).getByRole('button', { name: 'Add a method', exact: true }).click();
+  await sheet(page, 'Add a method').getByRole('button', { name: /AeroPress/ }).click();
+  await sheet(page).getByRole('button', { name: /^Upright/ }).click();
   await expect(main.getByText('AeroPress Original, upright')).toBeVisible();
+  // Which way up is the method's own business.
+  await expect(main.getByRole('button', { name: /^(Upright|Inverted)$/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: /^Method / }).click();
   for (const way of ['inverted', 'upright']) await expect(sheet(page).getByText(`AeroPress Original, ${way}`)).toBeVisible();
@@ -275,7 +280,7 @@ test('beans and brewers are picked from the same lists wherever they’re asked 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('whatever the brewer, turning to another of its methods leaves the numbers alone', async ({ page }) => {
+test('an upright method and an inverted one share the coffee’s numbers', async ({ page }) => {
   await withSample(page);
   const main = page.getByRole('main');
   await main.getByRole('button', { name: /^Method / }).click();
@@ -288,11 +293,17 @@ test('whatever the brewer, turning to another of its methods leaves the numbers 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const amounts = () => main.locator('.number').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
   const was = await amounts();
-  for (const way of ['Inverted', 'Upright']) {
-    await main.getByRole('button', { name: way, exact: true }).click();
-    await expect(main.getByRole('button', { name: way, exact: true })).toHaveAttribute('aria-pressed', 'true');
-    expect(await amounts()).toEqual(was);
-  }
+  const method = main.getByRole('button', { name: /^Method / });
+  await method.click();
+  await sheet(page).getByRole('button', { name: 'Add a method', exact: true }).click();
+  await sheet(page, 'Add a method').getByRole('button', { name: /^AeroPress/ }).click();
+  await sheet(page).getByRole('button', { name: /^Inverted/ }).click();
+  await expect(method).toHaveAccessibleName(/, inverted/);
+  expect(await amounts()).toEqual(was);
+  await method.click();
+  await sheet(page).getByRole('button', { name: /^AeroPress.*upright/ }).first().click();
+  await expect(method).toHaveAccessibleName(/, upright/);
+  expect(await amounts()).toEqual(was);
 });
 
 test('adding gear from Settings leaves the next cup alone, and from the card it’s put to use', async ({ page }) => {

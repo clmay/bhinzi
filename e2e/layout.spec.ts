@@ -1,4 +1,4 @@
-import { expect, sheet, test } from './app';
+import { expect, sheet, test, withAeroPress } from './app';
 import { SCREENS } from './screens';
 
 for (const [name, visit] of Object.entries(SCREENS))
@@ -52,4 +52,13 @@ test('names on the Brew card keep to one line, however long', async ({ page }) =
   for (const el of [kettle.locator('span'), card.getByRole('heading'), card.locator('.method strong').first(), card.locator('.dialin small')])
     expect(await el.evaluate((e) => e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).fontSize))).toBeLessThan(1.6);
   expect(await kettle.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(50);
+});
+
+test('which way up an AeroPress goes is always in sight on the Brew card', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await withAeroPress(page);
+  const way = page.locator('.method strong span').nth(1);
+  await expect(way).toHaveText(', inverted');
+  const { end, room } = await way.evaluate((e) => ({ end: e.getBoundingClientRect().right, room: e.closest('.method')!.getBoundingClientRect().right }));
+  expect(end).toBeLessThanOrEqual(room);
 });

@@ -1,11 +1,11 @@
 // Recipes: start from a ready-made one, change anything.
 import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
-import { cups, current, find, fresh, gear, gearByName, patchSettings, put, recipes, undoable } from '../db';
+import { current, find, fresh, gear, gearByName, put, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, clock, type Gear, grams, heatsItself, isInverted, lengthOf, onDial, parseClock, poured, type Recipe, repour, sameSteps, saysWay, scaleSteps, type Step, waterOf } from '../model';
 import { closeSheet, type Form, leave, openSheet } from '../nav';
-import { brewer, deleteWithUndo, grinder, recipe, titleOf } from '../next';
+import { deleteWithUndo, grinder, titleOf } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
 import { FILTERS, STEPS, suggest } from '../suggest';
 import { Choice, Combo, DoseInput, Field, IconButton, NumberInput, Pick, PickField, SearchField, TempInput, TextField, toast } from '../ui';
@@ -53,16 +53,6 @@ export function openNewRecipe(then: (id: string) => void) {
       </div>
     ),
   });
-}
-
-/** The same AeroPress the other way up: its own recipe, with its own steps. */
-export function turnOver(inverted: boolean) {
-  const g = brewer();
-  if (!g || !recipe() || isInverted(recipe()!) === inverted) return;
-  const lately = (id: string) => cups().find((c) => c.recipeId === id)?.at ?? 0;
-  const other = recipes().filter((r) => r.brewerId === g.id && isInverted(r) === inverted).sort((a, b) => lately(b.id) - lately(a.id))[0];
-  const t = TECHNIQUES.find((x) => x.brewing === 'aeropress' && !!x.inverted === inverted)!;
-  patchSettings({ recipeId: other?.id ?? addRecipe({ ...recipeFor(g, t, grinder()?.id ?? null), name: `${g.name}, ${inverted ? 'inverted' : 'upright'}` }) });
 }
 
 function openTechniques(g: Gear, then: (id: string) => void) {

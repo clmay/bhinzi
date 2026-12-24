@@ -199,12 +199,9 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .dialin strong { flex: none; }
 .dialin small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .method strong { max-width: 100%; font-weight: 700; letter-spacing: -0.02em; }
+.method strong:has(span) { display: flex; }
+.method strong span:last-child { flex: none; white-space: pre; }
 .method small { font-size: 0.875rem; font-weight: 500; }
-/* Slim to the eye, but not to the finger. */
-.flip { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 15px; background: color-mix(in srgb, var(--on) 12%, transparent); }
-.flip button { position: relative; min-height: 26px; border-radius: 13px; font-size: 0.8125rem; font-weight: 600; text-align: center; }
-.flip button::after { content: ''; position: absolute; inset: -6px 0; }
-.flip [aria-pressed='true'] { background: var(--on); color: var(--a); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile { position: relative; display: grid; align-content: space-between; min-width: 0; min-height: 64px; padding: 8px 14px 7px; border-radius: 18px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); }
