@@ -1,4 +1,5 @@
 // What the app knows, and every rule about it. No UI, no storage.
+import { type Hue, PRESETS } from './colour';
 // Stored units: grams, °C, seconds, 'YYYY-MM-DD', epoch ms.
 
 export interface Base {
@@ -186,19 +187,11 @@ export type Rec = Bag | Recipe | Cup | Gear | Settings;
 
 // ---------- Colour ----------
 
-export const HUES = [
-  'sunrise', 'lake', 'clay', 'savanna', 'indigo', 'caramel', 'dusk', 'latte',
-  'cobalt', 'mist', 'paper', 'charcoal', 'cherry', 'rose', 'plum', 'leaf',
-] as const;
-export type Hue = (typeof HUES)[number];
-/** What a cup without a bag wears. */
-export const PLAIN: Hue = 'dusk';
-
 /** The colour used least on the shelf, so neighbours differ. */
 export function nextHue(bags: Bag[]): Hue {
   const open = bags.filter((b) => !b.finishedAt);
   const uses = (h: Hue) => open.filter((b) => b.hue === h).length * 1000 + bags.filter((b) => b.hue === h).length;
-  return [...HUES].sort((a, b) => uses(a) - uses(b))[0];
+  return PRESETS.map((p) => p.hue).sort((a, b) => uses(a) - uses(b))[0];
 }
 
 // ---------- Bags ----------

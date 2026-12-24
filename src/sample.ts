@@ -1,9 +1,10 @@
 // Something to play with: a shelf of real coffees from roasters in Eugene, Oregon, and two weeks of made-up cups, dated back from today and brewed
 // with whatever the user owns. Marked, so all of it can be taken away again. The gear catalogue is not part of this.
+import { PRESETS } from './colour';
 import coffees from './data/coffees.json';
 import type { Coffee } from './catalog';
 import { bags, cups, fresh, gear, patchSettings, put, recipes, settings } from './db';
-import { ageOn, type Bag, baseParams, type Cup, fineOf, type Gear, type Hue, HUES, isoDay, onDial, type Recipe, scaleSteps, startOn, timeOf } from './model';
+import { ageOn, type Bag, baseParams, type Cup, fineOf, type Gear, isoDay, onDial, type Recipe, scaleSteps, startOn, timeOf } from './model';
 import { recipeFor, usualFor } from './presets';
 
 const DAY = 86_400_000;
@@ -59,7 +60,7 @@ export function loadSample(now = Date.now()) {
     const c = (coffees as Coffee[]).find((x) => x.name === s.name)!;
     const bag: Bag = {
       ...base(Math.max(1, s.roasted - 3)), type: 'bag', ...c, notes: [...c.notes], roasted: isoDay(now - s.roasted * DAY), size: s.size, gone: s.gone ?? 0,
-      hue: HUES[i % HUES.length] as Hue, finishedAt: s.done ? Math.round(now - s.done * DAY) : null,
+      hue: PRESETS[i % PRESETS.length].hue, finishedAt: s.done ? Math.round(now - s.done * DAY) : null,
     };
     return { s, bag, used: 0, dose: 17 };
   });

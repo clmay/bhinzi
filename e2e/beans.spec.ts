@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, sheet, tab, test, withAeroPress, withSample } from './app';
+import { SCREENS } from './screens';
 
 test('an origin is found by its old name or its new one, from the keyboard alone', async ({ page }) => {
   await withAeroPress(page);
@@ -60,4 +61,44 @@ test('a backup from a newer app says to update, and changes nothing', async ({ p
   await tab(page, 'Settings');
   await page.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"bhinzi":999,"records":[]}') });
   await expect(page.getByRole('status').filter({ hasText: 'newer Bhinzi' })).toBeVisible();
+});
+
+test('a bag wears the colours it’s given, by hand, by key, or from a photo', async ({ page }) => {
+  await SCREENS.colour(page);
+  const picker = sheet(page, 'Colour');
+  const card = picker.locator('.banner');
+  await picker.getByRole('button', { name: 'Cobalt' }).click();
+  await expect(card).toHaveAttribute('data-hue', 'cobalt');
+  await picker.getByRole('button', { name: 'Two' }).click();
+  await expect(picker.getByRole('button', { name: /^Colour \d/ })).toHaveCount(2);
+
+  const dot = picker.getByRole('button', { name: /^Colour 1/ });
+  const was = await card.getAttribute('data-hue');
+  await dot.press('ArrowRight');
+  await expect(card).not.toHaveAttribute('data-hue', was!);
+  // It lies on top of the first, which is nearly the same blue.
+  const top = picker.getByRole('button', { name: /^Colour 2/ });
+  await top.scrollIntoViewIfNeeded();
+  const at = (await top.boundingBox())!;
+  await page.mouse.move(at.x + 22, at.y + 22);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 80, at.y - 60, { steps: 5 });
+  await page.mouse.up();
+  await expect(top).toHaveAccessibleName(/Hue (1\d\d|2[0-3]\d) /);
+
+  // A green picture.
+  const png = await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 60, height: 60 });
+    const x = c.getContext('2d')!;
+    x.fillStyle = '#7cc46a';
+    x.fillRect(0, 0, 60, 60);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await picker.locator('input[type=file]').setInputFiles({ name: 'bag.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await expect(card).toHaveAttribute('data-hue', /^mix:\d+;1[34]\d,\d+$/);
+  const chosen = (await card.getAttribute('data-hue'))!;
+  await picker.getByRole('button', { name: 'Done' }).click();
+  await sheet(page).getByRole('button', { name: /^(Save|Close)$/ }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /Tanzania Aviv Estate/ })).toHaveAttribute('data-hue', chosen);
 });

@@ -1,9 +1,10 @@
 import { beforeEach, expect, test } from 'vitest';
 import { clean, exportText, fromPrototype1, readBackup, restoreBackup, tally } from './backup';
+import { HUES } from './colour';
 import { cups, current, eraseAll, patch, put, remove } from './db';
 import { bag, cup, noon, recipe } from './fixtures';
 import { upgrade } from './upgrade';
-import { type Bag, BREWS, type Cup, HUES, type Recipe, startFor } from './model';
+import { type Bag, BREWS, type Cup, type Recipe, startFor } from './model';
 
 beforeEach(eraseAll);
 
@@ -201,7 +202,7 @@ test('what is in a backup, at this format', () => {
       "brewing": "pourover drip espresso aeropress french release moka other",
       "colours": "sunrise lake clay savanna indigo caramel dusk latte cobalt mist paper charcoal cherry rose plum leaf",
       "cup": "adjust aim at bagId body brewerId coffee createdAt day deletedAt espresso fine grindWord grinderId hue id inverted method note params rating recipeId roaster sample secs steps taste tossed type updatedAt",
-      "format": 4,
+      "format": 5,
       "gear": "brewing createdAt deletedAt filters finer holds id inverted kind max min name sample start step type updatedAt",
       "params": "dose grind nudge temp water",
       "recipe": "brewerId createdAt deletedAt dose filter grind grindWord grinderId id inverted name sample seeds steps temp type updatedAt",

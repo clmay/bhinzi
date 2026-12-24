@@ -1,10 +1,11 @@
 // Home: the next cup, ready to start.
+import { PLAIN, wear } from '../colour';
 import type { JSX } from '@solidjs/web';
 import { createMemo, For, Show } from 'solid-js';
 import { cups, find, gear, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, PLAIN, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { bag, brewer, finishBag, grinder, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, tweak, tweaked, untweak } from '../next';
@@ -253,7 +254,7 @@ export function BrewPage() {
             </Show>
           </div>
         }>
-        <section class="card hero" data-hue={bag()?.hue ?? PLAIN} aria-label="Your next cup">
+        <section class="card hero" {...wear(bag()?.hue ?? PLAIN)} aria-label="Your next cup">
           <Show
             when={openBags().length}
             fallback={

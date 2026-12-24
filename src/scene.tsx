@@ -1,6 +1,6 @@
 // The patterns from art.ts, as components.
 import { BEAN, CREASE, MOTIFS, TILES } from './art';
-import { type Hue, HUES } from './model';
+import { type Hue, HUES, mixOf, wear } from './colour';
 
 /** Eleven motifs in an eleven-by-eleven grid, each row starting four further on, so nothing lines up. */
 const cloth = (() => {
@@ -24,7 +24,11 @@ export const Cloth = (props: { class?: string }) => (
 
 /** A woven band. The pattern goes with the bag's colour. */
 export const Weave = (props: { hue?: Hue; n?: number; class?: string }) => {
-  const tile = () => TILES[props.n ?? Math.max(0, HUES.indexOf(props.hue as Hue)) % TILES.length];
+  const tile = () => {
+    const hue = props.hue ?? HUES[0];
+    const named = HUES.indexOf(hue);
+    return TILES[(props.n ?? (named < 0 ? Math.floor(mixOf(hue).dots[0].h / 45) : named)) % TILES.length];
+  };
   return <span class={['weave', props.class]} style={{ mask: tile(), '-webkit-mask': tile() }} aria-hidden="true" />;
 };
 
@@ -36,7 +40,7 @@ export const Bean = (props: { size?: number }) => (
 );
 
 export const Swatch = (props: { hue: Hue }) => (
-  <span class="swatch" data-hue={props.hue}>
+  <span class="swatch" {...wear(props.hue)}>
     <Bean size={24} />
   </span>
 );

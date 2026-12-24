@@ -1,9 +1,10 @@
 // Every cup, and the one sheet that rates, notes, and corrects it.
+import { PLAIN, wear } from '../colour';
 import { createMemo, For, Show } from 'solid-js';
 import { bagOf, bags, cups, current, find, gear, patch, settings } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, methodOf, onDial, parseClock, PLAIN, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
+  ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, methodOf, onDial, parseClock, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { deleteWithUndo, makeAgain, pickBag, recipeFor } from '../next';
@@ -60,7 +61,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
       <Show when={cup()}>
         {(c) => (
           <>
-            <div class="card banner" data-hue={c().hue}>
+            <div class="card banner" {...wear(c().hue)}>
               <Show when={justMade}>
                 <strong class="banner-name">{title(c())}</strong>
               </Show>

@@ -1,17 +1,19 @@
 // The shelf: every bag, and the one sheet that adds or edits a bag.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
+import { wear } from '../colour';
 import { type Coffee, coffeeList, searchCoffees } from '../catalog';
 import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, undoable, recipes } from '../db';
 import { Icon } from '../icons';
 import { lacksCountry, searchPlaces } from '../origin';
 import {
-  type Bag, type Cup, cupOf, grams, HUES, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
+  type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, methodOf,
 } from '../model';
 import { closeAll, closeSheet, go, openSheet } from '../nav';
 import { bag as chosen, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
 import { CupNumbers, Field, Beans, NumberInput, now, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
+import { ColourField } from './colour';
 
 /** Every answer given before, most recent first, each once. */
 function known(pick: (b: Bag) => string | string[]): string[] {
@@ -89,7 +91,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
       <Show when={twin()}>
         {(t) => (
           <button type="button" class="btn small" onClick={() => props.edit(again(t()))}>
-            <span class="swatch tiny" data-hue={t().hue} /> Same as last time? Fill it in
+            <span class="swatch tiny" {...wear(t().hue)} /> Same as last time? Fill it in
           </button>
         )}
       </Show>
@@ -124,18 +126,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
           )}
         </Field>
         <TextField label="Link" type="url" value={props.bag.link} onChange={(link) => props.edit({ link })} placeholder="https://" />
-        <div class="field" role="group" aria-label="Colour">
-          <span class="label">Colour</span>
-          <div class="hues">
-            <For each={HUES}>
-              {(h) => (
-                <button type="button" class="swatch" data-hue={h} aria-label={h} aria-pressed={props.bag.hue === h ? 'true' : 'false'} onClick={() => props.edit({ hue: h })}>
-                  <Icon name="check" size={18} />
-                </button>
-              )}
-            </For>
-          </div>
-        </div>
+        <ColourField name={props.bag.name} roaster={props.bag.roaster} hue={props.bag.hue} onChange={(hue) => props.edit({ hue })} />
       </details>
     </>
   );
@@ -219,7 +210,7 @@ export function openBag(id: string) {
       <Show when={bag()}>
         {(b) => (
           <>
-            <div class="card banner" data-hue={b().hue}>
+            <div class="card banner" {...wear(b().hue)}>
               <BagFacts bag={b()} dose={params()?.dose} />
               <Show when={leftIn(b(), cups()) !== null}>
                 <Meter bag={b()} />
@@ -445,7 +436,7 @@ export function BeansPage() {
         <div class="shelf">
           <For each={open()}>
             {(b) => (
-              <button type="button" class="card bag" data-hue={b.hue} onClick={() => openBag(b.id)}>
+              <button type="button" class="card bag" {...wear(b.hue)} onClick={() => openBag(b.id)}>
                 <span class="roaster">{[b.roaster, b.origin].filter(Boolean).join(' · ') || ' '}</span>
                 <strong>{b.name}</strong>
                 <Show when={b.notes.length}>

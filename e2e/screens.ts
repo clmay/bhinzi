@@ -33,6 +33,11 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await sheet(page).getByRole('combobox', { name: 'Origin' }).pressSequentially('butany');
     await expect(sheet(page).getByRole('option').first()).toBeVisible();
   }),
+  colour: on('Beans', async (page) => {
+    await open(/Tanzania Aviv Estate/)(page);
+    await sheet(page).getByRole('button', { name: 'Change the colour' }).click();
+    await expect(sheet(page, 'Colour')).toBeVisible();
+  }),
   'a cup': on('Journal', open(/out of 5/)),
   'a recipe': on('Settings', open(/AeroPress Original.*2:30/)),
   'some gear': on('Settings', open(/Baratza Encore/)),

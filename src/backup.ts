@@ -1,13 +1,14 @@
 // Backup files, and the way in for data from prototype 1.
 import { adoptGrinds, current, keepsakes, put, undoable } from './db';
 import { brewingOf, upgrade } from './upgrade';
-import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step } from './model';
+import { type Hue, HUES, isHue } from './colour';
+import { ageOn, BREWS, coffeeKey, isoDay, type Axis, type Base, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step } from './model';
 
 /**
  * Raise this when a backup gains something that an older app would drop or change without a word: a field, or a new
  * choice for one. Older apps then say to update first. Every number up to this one must go on being read.
  */
-const FORMAT = 4;
+const FORMAT = 5;
 
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
@@ -20,7 +21,7 @@ const str = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max)
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
 const words = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x).map((x) => str(x, 80)) : []);
 const axis = (v: unknown): Axis => (v === -1 || v === 0 || v === 1 ? v : null);
-const hue = (v: unknown, i = 0): Hue => (HUES.includes(v as Hue) ? (v as Hue) : HUES[i % HUES.length]);
+const hue = (v: unknown): Hue => (isHue(v) ? v : HUES[0]);
 const okId = (v: unknown): v is string => typeof v === 'string' && v.length < 100 && !!v && !(v in Object.prototype);
 
 const params = (v: Raw = {}): Params => ({
