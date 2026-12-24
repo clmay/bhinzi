@@ -28,6 +28,8 @@ for (const theme of ['dark', 'light'])
       if (!name.startsWith('website') && !name.startsWith('colophon')) expect(odd).toEqual([]);
       // Colours are only right once nothing is fading.
       await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getTiming().iterations === Infinity || Number(a.effect?.getTiming().duration) < 1));
+      // Even the briefest fade shows its first colour until the next frame is drawn.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze();
       expect(violations.map((v) => `${v.id}: ${v.help}\n${v.nodes.map((n) => `  ${n.target.join(' ')}  ${n.any[0]?.message ?? ''}`).join('\n')}`)).toEqual([]);
     });
