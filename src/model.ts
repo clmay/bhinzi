@@ -265,17 +265,25 @@ export function paceOf(bag: Bag, cups: Cup[], now: number): { perDay: number; ou
   return { perDay, out: now + (left / perDay) * DAY };
 }
 
-/** What was in the bag after each cup, oldest first, beginning with the full bag. */
+/**
+ * What was in the bag after each cup, oldest first, beginning with what it held before any of them. Worked out backwards from
+ * what's left now: beans only ever go down, so if there turned out to be more than we thought, it was there all along.
+ */
 export function levelsOf(bag: Bag, cups: Cup[]): { at: number; left: number; cup?: Cup }[] {
   if (bag.size === null) return [];
-  const fixes = bag.fixes ?? [];
   const events = [
     ...cups.filter((c) => c.bagId === bag.id).map((cup) => ({ at: cup.at, by: cup.params.dose, cup })),
-    ...fixes.map((x) => ({ ...x, cup: undefined })),
+    ...(bag.fixes ?? []).map((x) => ({ at: x.at, by: Math.max(0, x.by), cup: undefined })),
   ].sort((a, b) => a.at - b.at);
-  let left = bag.size - (bag.gone - fixes.reduce((n, x) => n + x.by, 0));
   const first = Math.min(bag.createdAt, events[0]?.at ?? bag.createdAt);
-  return [{ at: first, left }, ...events.map((e) => ({ at: e.at, left: Math.max(0, (left -= e.by)), cup: e.cup }))];
+  let left = bag.size - bag.gone - usedFrom(bag.id, cups);
+  const levels: { at: number; left: number; cup?: Cup }[] = [];
+  for (const e of events.reverse()) {
+    levels.push({ at: e.at, left: Math.max(0, left), cup: e.cup });
+    // Never more than it was sold with.
+    left = Math.min(bag.size, left + e.by);
+  }
+  return [...levels, { at: first, left: Math.max(0, left) }].reverse();
 }
 
 // ---------- Gear ----------

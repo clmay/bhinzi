@@ -238,9 +238,7 @@ function Drunk(props: { bag: Bag }) {
   const from = () => levels()[0].at;
   const span = () => Math.max(86_400_000, (props.bag.finishedAt ?? now()) - from());
   const x = (t: number) => Math.min(W, ((t - from()) / span()) * W);
-  /** The most there's been. Not always what it began with: more can turn up in a bag that was down as empty. */
-  const most = () => Math.max(...levels().map((l) => l.left));
-  const y = (g: number) => 4 + (1 - g / (most() || 1)) * (H - 4);
+  const y = (g: number) => 4 + (1 - g / (levels()[0].left || 1)) * (H - 4);
   const line = () => levels().map((l, i) => (i ? `H${x(l.at).toFixed(1)}V${y(l.left).toFixed(1)}` : `M0 ${y(l.left).toFixed(1)}`)).join('') + `H${W}`;
   const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const amount = (g: number) => weight(g, settings().bagUnit);
@@ -260,9 +258,9 @@ function Drunk(props: { bag: Bag }) {
             ? `${day(levels()[at()!].at)}: ${amount(levels()[at()!].left)}`
             : pace() && pace()!.out > now()
               ? `At this rate it lasts until about ${day(pace()!.out)}`
-              : `From ${amount(most())} to ${amount(levels().at(-1)!.left)}`}
+              : `From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)}`}
         </p>
-        <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" role="img" aria-label={`From ${amount(most())} to ${amount(levels().at(-1)!.left)} in ${plural(levels().filter((l) => l.cup).length, 'cup')}`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)}>
+        <svg viewBox={`0 0 ${W} ${H + 2}`} preserveAspectRatio="none" role="img" aria-label={`From ${amount(levels()[0].left)} to ${amount(levels().at(-1)!.left)} in ${plural(levels().filter((l) => l.cup).length, 'cup')}`} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)}>
           <path class="under" d={`${line()}V${H}H0Z`} />
           <path class="over" d={line()} />
           <Show when={at() !== null && levels()[at()!]}>

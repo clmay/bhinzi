@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
+  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
@@ -255,6 +255,21 @@ test('a correction shows in the bag’s history when it was made, not from the s
   const r = recipe();
   const b = bag({ size: 170, gone: 30, fixes: [{ at: noon('2026-12-05'), by: 30 }], createdAt: noon('2026-12-01') });
   expect(levelsOf(b, [2, 8].map((d) => cup(b, r, noon(`2026-12-0${d}`)))).map((l) => l.left)).toEqual([170, 153, 123, 106]);
+});
+
+test('beans that turn up were there all along', () => {
+  const r = recipe();
+  const lefts = (x: Partial<Bag>, days: number[]) => {
+    const b = bag({ size: 170, createdAt: noon('2026-12-01'), ...x });
+    return levelsOf(b, days.map((d) => cup(b, r, noon(`2026-12-0${d}`)))).map((l) => l.left);
+  };
+  const more = (by: number) => ({ at: noon('2026-12-05'), by: -by });
+  // Down as empty, then found to have one more cup in it: before that cup, and after.
+  expect(lefts({ gone: 153, fixes: [more(17)] }, [6])).toEqual([17, 17, 0]);
+  // Cups made before it was put right had to come from somewhere too.
+  expect(lefts({ gone: 119, fixes: [more(51)] }, [2, 4])).toEqual([51, 34, 17, 17]);
+  // But it never held more than it was sold with.
+  expect(lefts({ gone: -10, fixes: [more(10)] }, [2, 4])).toEqual([170, 163, 146, 146]);
 });
 
 test('a total time is only given when it can be known', () => {

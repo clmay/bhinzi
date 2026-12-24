@@ -200,4 +200,8 @@ test('the chart holds a bag that was marked empty, then found to have more', asy
   expect(top).toBeGreaterThanOrEqual(0);
   expect(bottom).toBeLessThanOrEqual(room);
   expect(bottom - top).toBeGreaterThan(room * 0.8);
+  // It was there from the start, so the line starts at the top and only goes down.
+  const heights = await chart.locator('.over').evaluate((p) => [...p.getAttribute('d')!.matchAll(/(?:M0 |V)([-\d.]+)/g)].map((m) => Number(m[1])));
+  expect(heights).toEqual([...heights].sort((x, y) => x - y));
+  expect(heights[0]).toBe(top);
 });
