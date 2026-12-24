@@ -13,8 +13,8 @@
     <link rel="apple-touch-icon" href="/icon-maskable.png" />
     <title>Bhinzi</title>
     <script>
-      // Before first paint, so the wrong theme never flashes. Dark roast unless told otherwise.
-      var t = 'dark';
+      // Before first paint, so the wrong theme never flashes. It goes with the device unless told otherwise.
+      var t = 'auto';
       try {
         t = localStorage.getItem('bhinzi:theme') || t;
       } catch (e) {}

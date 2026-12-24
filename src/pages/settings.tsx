@@ -115,7 +115,7 @@ export function SettingsPage() {
       </section>
 
       <section class="stack">
-        <Choice label="Look" options={[{ value: 'dark', label: 'Dark roast' }, { value: 'light', label: 'Latte' }, { value: 'auto', label: 'Automatic' }]} value={theme()} onChange={setTheme} />
+        <Choice label="Look" options={[{ value: 'auto', label: 'Automatic', icon: 'halves' }, { value: 'dark', label: 'Dark roast', icon: 'moon' }, { value: 'light', label: 'Latte', icon: 'sun' }]} value={theme()} onChange={setTheme} />
         <Choice label="Temperature" options={[{ value: 'C', label: 'Celsius' }, { value: 'F', label: 'Fahrenheit' }]} value={settings().temp} onChange={(temp) => patchSettings({ temp })} />
         <div class="stack low">
           <Choice

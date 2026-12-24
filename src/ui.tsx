@@ -238,7 +238,7 @@ export function NumberInput(props: {
 export function Choice<T extends string | number>(props: {
   label: string;
   hideLabel?: boolean;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: IconName }[];
   value: T | null;
   onChange: (v: T) => void;
 }) {
@@ -252,6 +252,7 @@ export function Choice<T extends string | number>(props: {
         <For each={props.options}>
           {(o) => (
             <button type="button" aria-pressed={props.value === o.value ? 'true' : 'false'} onClick={() => props.onChange(o.value)}>
+              <Show when={o.icon}>{(icon) => <Icon name={icon()} size={20} />}</Show>
               {o.label}
             </button>
           )}
@@ -595,9 +596,9 @@ export type Theme = 'auto' | 'light' | 'dark';
 const stored = (): Theme => {
   try {
     const t = localStorage.getItem('bhinzi:theme');
-    return t === 'light' || t === 'auto' ? t : 'dark';
+    return t === 'light' || t === 'dark' ? t : 'auto';
   } catch {
-    return 'dark';
+    return 'auto';
   }
 };
 const [theme, putTheme] = createSignal<Theme>(stored());

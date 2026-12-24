@@ -298,6 +298,7 @@ textarea { resize: vertical; display: block; }
 .choice .number:has(.unit) input { padding-right: 32px; }
 .choice .number .unit { right: 11px; }
 .choice button { min-height: 50px; padding: 4px 6px; border-radius: 16px; background: var(--well); font-size: 1rem; font-weight: 600; text-align: center; transition: background-color 0.15s; }
+.choice button:has(svg) { display: grid; font-size: min(1rem, 4.2vw); justify-items: center; gap: 3px; padding-block: 9px 8px; }
 .choice button[aria-pressed='true'] { background: var(--ink); color: var(--page); }
 /* A line with a mark for each stop, and a thumb 30px wide that stands on one of them. */
 .roast { position: relative; }
