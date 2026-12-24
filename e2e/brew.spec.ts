@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, sheet, tab, test, withAeroPress, withSample } from './app';
 
 test('from nothing to a rated cup in the journal, still there after a reload', async ({ page }) => {
@@ -198,8 +198,8 @@ async function withTwoMethods(page: Page) {
   return { main, method, pick };
 }
 
-test('each coffee has its own numbers for each method, and an edited method asks before it changes them', async ({ page }) => {
-  const { main, method, pick } = await withTwoMethods(page);
+/** What the tests of a coffee's own numbers do over and over. */
+function onCard(page: Page, main: Locator, pick: (name: string) => Promise<void>) {
   const card = main.getByRole('region', { name: 'Your next cup' });
   const next = sheet(page, 'Next cup');
   const closed = () => expect(page.getByRole('dialog')).toHaveCount(0);
@@ -209,16 +209,32 @@ test('each coffee has its own numbers for each method, and an edited method asks
     await closed();
   };
   const amount = (what: string, n: string) => expect(main.getByRole('button', { name: `${what}, ${n}. Change` })).toBeVisible();
-  await expect(main.getByText(/dial-in/i)).toHaveCount(0);
+  const setWater = async (n: string) => {
+    await main.getByRole('button', { name: /^Water, / }).click();
+    await next.getByLabel('Water', { exact: true }).fill(n);
+    await next.getByLabel('Water', { exact: true }).press('Enter');
+    await next.getByRole('button', { name: 'Save' }).click();
+    await closed();
+  };
+  /** Logged without a word about how it was. */
+  const logIt = async () => {
+    await card.getByRole('button', { name: /Log the cup/ }).click();
+    await page.goBack();
+    await closed();
+  };
+  return { next, closed, beans, amount, setWater, logIt };
+}
 
+test('each coffee has its own numbers for each method', async ({ page }) => {
+  const { main, method, pick } = await withTwoMethods(page);
+  const { next, closed, beans, amount, setWater, logIt } = onCard(page, main, pick);
+  await expect(main.getByText(/dial-in/i)).toHaveCount(0);
+  await setWater('300');
   await main.getByRole('button', { name: /^Water, / }).click();
-  await next.getByLabel('Water', { exact: true }).fill('300');
-  await next.getByLabel('Water', { exact: true }).press('Enter');
   await next.getByRole('button', { name: 'Water, back to 240 g' }).click();
   await expect(next.getByLabel('Water', { exact: true })).toHaveValue('240');
-  await next.getByLabel('Water', { exact: true }).fill('300');
-  await next.getByLabel('Water', { exact: true }).press('Enter');
-  await next.getByRole('button', { name: 'Save' }).click();
+  await next.getByRole('button', { name: 'Cancel' }).click();
+  await sheet(page, 'Unsaved changes').getByRole('button', { name: 'Discard changes' }).click();
   await closed();
   await amount('Water', '300 g');
   await expect(main.locator('.plan li').first()).toContainText('to 300 g');
@@ -238,25 +254,30 @@ test('each coffee has its own numbers for each method, and an edited method asks
   await beans('Brand New');
 
   // Once brewed, it starts from there.
-  await card.getByRole('button', { name: /Log the cup/ }).click();
-  await page.goBack();
-  await closed();
+  await logIt();
   await amount('Water', '300 g');
+});
 
-  const edit = async (dose: string) => {
-    await tab(page, 'Settings');
-    await main.getByRole('button', { name: /^Cone 1/ }).click();
-    await sheet(page).getByLabel('Coffee').fill(dose);
-    await sheet(page).getByLabel('Coffee').press('Enter');
-    await sheet(page).getByRole('button', { name: 'Save' }).click();
-    await closed();
-    await tab(page, 'Brew');
-  };
+test('an edited method asks each coffee before it changes its numbers', async ({ page }) => {
+  const { main, pick } = await withTwoMethods(page);
+  const { closed, beans, amount, setWater, logIt } = onCard(page, main, pick);
+  await setWater('300');
+  await logIt();
+  await tab(page, 'Settings');
+  await main.getByRole('button', { name: /^Cone 1/ }).click();
+  await sheet(page).getByLabel('Coffee').fill('18');
+  await sheet(page).getByLabel('Coffee').press('Enter');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await closed();
+  await tab(page, 'Brew');
   const asks = main.getByRole('group', { name: 'Method changed' });
-  await expect(asks).toHaveCount(0);
-  await edit('18');
   await amount('Coffee', '18 g');
   await expect(asks).toContainText('15 → 18 g');
+  await asks.getByRole('button', { name: 'Use it' }).click();
+  await expect(asks).toHaveCount(0);
+  await amount('Coffee', '18 g');
+  await amount('Water', '300 g');
+  await page.getByRole('button', { name: 'Undo' }).click();
   await asks.getByRole('button', { name: 'Keep mine' }).click();
   await expect(asks).toHaveCount(0);
   await amount('Coffee', '15 g');
