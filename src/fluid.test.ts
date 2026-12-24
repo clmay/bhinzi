@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { fluid } from './fluid';
+import { CELLS, fluid } from './fluid';
 
 const [W, H, G] = [390, 844, 24000];
 /** Water filling the bottom of a phone, after some frames of being pulled this way and that. */
@@ -62,4 +62,19 @@ test('it can be topped up as it goes', () => {
   expect(water.count).toBeGreaterThan(before * 1.4);
   water.outline(() => 0, 1);
   expect(Math.abs(share(water) - 0.3)).toBeLessThan(0.04);
+});
+
+test('it can go on in bigger drops without losing any, or its way', () => {
+  const { water } = after(0.6, 25, (i) => [Math.sin(i / 8), 1]);
+  const had = share(water);
+  const speed = water.speed();
+  for (const cells of CELLS.slice(1)) {
+    const next = fluid(W, H, cells);
+    next.pour((x, y) => water.at(x, y) - 0.5, (x, y) => water.going(x, y));
+    expect(next.count).toBeLessThan(water.count);
+    next.step(1 / 60, 0, G);
+    next.outline(() => 0, 1);
+    expect(Math.abs(share(next) - had), `${cells}`).toBeLessThan(0.05);
+    expect(next.speed()).toBeGreaterThan(speed * 0.6);
+  }
 });

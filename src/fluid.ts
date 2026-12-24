@@ -2,8 +2,8 @@
 // of drops carry the movement, and a grid under them works out the pressure that keeps water from being squeezed.
 // Distances are in screen pixels, and y grows downwards.
 
-/** About how many cells the screen is divided into. More is finer, and slower. */
-const CELLS = 1300;
+/** About how many cells the screen is divided into, from the finest to what a slow phone can manage. */
+export const CELLS = [1300, 800, 480];
 /** A drop's radius, in cells. */
 const RADIUS = 0.3;
 /** How much of its own movement a drop keeps, rather than its neighbours'. All of it is noisy; none is syrup. Less once it's slow, to settle. */
@@ -18,8 +18,8 @@ const CARRY = 0.9;
 /** No drop crosses the screen faster than this, in pixels a second. */
 const FASTEST = 5200;
 
-export function fluid(w: number, h: number) {
-  const across = Math.max(8, Math.round(Math.sqrt((CELLS * w) / h)));
+export function fluid(w: number, h: number, about = CELLS[0]) {
+  const across = Math.max(8, Math.round(Math.sqrt((about * w) / h)));
   const size = w / across;
   const down = Math.max(8, Math.round(h / size));
   /** The cells are square, so the last row might not end quite at the edge: everything is stretched by a hair to fit. */
@@ -389,8 +389,8 @@ export function fluid(w: number, h: number) {
   };
 
   return {
-    /** Fills it with still water. `under`: how far a place is below the top, less than nothing if it's above. */
-    pour(under: (x: number, y: number) => number) {
+    /** Fills it. `under`: how far a place is below the top, less than nothing if it's above. The water is still, unless `going` says how it moves. */
+    pour(under: (x: number, y: number) => number, going?: (x: number, y: number) => [number, number]) {
       count = 0;
       weight.fill(0);
       squash.fill(0);
@@ -400,7 +400,7 @@ export function fluid(w: number, h: number) {
           if (count >= most || under(x, y * stretch) < 0) continue;
           px[count] = x + size;
           py[count] = y + size;
-          vx[count] = vy[count] = 0;
+          [vx[count], vy[count]] = going?.(x, y * stretch) ?? [0, 0];
           count++;
         }
     },
@@ -450,6 +450,11 @@ export function fluid(w: number, h: number) {
     },
     /** How fast it's flowing on the whole, in pixels a second. */
     speed: () => flow,
+    /** Which way it's going at a place, in pixels a second. */
+    going(x: number, y: number): [number, number] {
+      const c = Math.min(nx - 2, Math.max(1, Math.floor(x / size) + 1)) * ny + Math.min(ny - 2, Math.max(1, Math.floor(y / stretch / size) + 1));
+      return [(u[c] + u[c + ny]) / 2, (v[c] + v[c + 1]) / 2];
+    },
     /**
      * What to draw: the water, and a paler rim around it. `under` is as in pour, for calm water; `wild` is how far to go from that
      * to what the drops say, 0 to 1.

@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest';
-import { lean, surface, tank } from './tilt';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { lean, slosher, surface, tank } from './tilt';
 
 const deg = (r: number) => Math.round((r * 180) / Math.PI) + 0;
 
@@ -93,4 +93,33 @@ test('shallow water is slower, as it is in life, and nothing blows up on a slow 
     expect(Math.abs(water.height(0.3))).toBeLessThan(800);
   }
   expect(Math.abs(water.height(0))).toBeLessThan(1);
+});
+
+describe('water in the phone', () => {
+  /** A brew of `frames` on a phone rocked to and fro, filling from `from` to `to`, where working out a frame takes as long as `cost` says. */
+  const brew = (frames: number, from: number, to: number, cost: (i: number) => number) => {
+    const heard: Record<string, (e: unknown) => void> = {};
+    vi.stubGlobal('window', { orientation: 0, addEventListener: (name: string, fn: (e: unknown) => void) => (heard[name] = fn), removeEventListener: () => {} });
+    let clock = 0;
+    let frame = 0;
+    vi.stubGlobal('performance', { now: () => (clock += cost(frame)) });
+    const water = slosher();
+    const drawn: boolean[] = [];
+    for (; frame < frames; frame++) {
+      heard.deviceorientation({ beta: 60, gamma: Math.sin(frame / 12) * 40 });
+      drawn.push(!!water.step((frame + 1) * 16.7, 390, 844, from + ((to - from) * frame) / frames, () => 0).shape);
+    }
+    return drawn;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  test('it stays water all the way to full', () => {
+    expect(brew(300, 0.8, 1, () => 1).slice(20)).not.toContain(false);
+  });
+  test('a phone that falls behind as it fills gets bigger drops, not waves', () => {
+    expect(brew(300, 0.4, 1, (i) => (i > 60 && i < 130 ? 12 : 4)).slice(20)).not.toContain(false);
+  });
+  test('one that can’t keep up at all gets waves', () => {
+    expect(brew(300, 0.4, 0.6, () => 30).at(-1)).toBe(false);
+  });
 });

@@ -1,6 +1,6 @@
 // Which way is down, so the water on the brew screen can stay level when the phone doesn't.
 import { createSignal } from 'solid-js';
-import { fluid } from './fluid';
+import { CELLS, fluid } from './fluid';
 
 type Asks = { requestPermission?: () => Promise<'granted' | 'denied'> };
 const sensor = () => (typeof DeviceOrientationEvent === 'undefined' ? undefined : (DeviceOrientationEvent as unknown as Asks));
@@ -145,7 +145,7 @@ const G = 9.81;
 /** How far from level, in radians, or how hard a knock, in gravities, before still water has to be worked out drop by drop. */
 const STIRS = 0.035;
 const KNOCK = 0.12;
-/** A phone this slow, in milliseconds a frame, gets waves alone. */
+/** A phone this slow, in milliseconds a frame, gets coarser water; and only if the coarsest is too much for it, waves alone. */
 const SLOW = 9;
 
 /** Water in the phone: down is wherever the sensors say, and the water finds its own way there. */
@@ -156,6 +156,8 @@ export function slosher() {
   /** Being worked out drop by drop. Water that has settled is only a line, which costs nothing. */
   let awake = false;
   let slow = false;
+  /** Which of CELLS this phone can keep up with. It costs more the fuller it gets. */
+  let grade = 0;
   let cost = 0;
   let frames = 0;
   /** How much of what's drawn is the drops, and how much the line they settle to: 0 to 1. */
@@ -218,7 +220,7 @@ export function slosher() {
       last = t;
       // Quick, but never so far in a frame that the slope left behind makes no sense.
       const turn = Math.max(-9 * dt, Math.min(9 * dt, wrap(target - angle) * (1 - Math.exp(-dt * 24))));
-      if (slow || level > 0.985) {
+      if (slow) {
         awake = false;
         angle += turn;
         const s = surface(w, h, level, angle);
@@ -247,7 +249,7 @@ export function slosher() {
         awake = true;
         calm = 0;
         wild = 0;
-        drops ??= fluid(w, h);
+        drops ??= fluid(w, h, CELLS[grade]);
         drops.pour(under(surface(w, h, level, angle)));
       }
       const began = performance.now();
@@ -272,7 +274,15 @@ export function slosher() {
 
       frames++;
       cost += (performance.now() - began - cost) / Math.min(frames, 40);
-      if (frames > 40 && cost > SLOW) slow = true;
+      if (frames > 40 && cost > SLOW) {
+        frames = cost = 0;
+        if (++grade === CELLS.length) slow = true;
+        else {
+          // The same water, going the same way, in fewer and bigger drops.
+          drops = fluid(w, h, CELLS[grade]);
+          drops.pour((x, y) => water.at(x, y) - 0.5, (x, y) => water.going(x, y));
+        }
+      }
       return { angle, height: FLAT, lift, shape };
     },
     stop: () => {
