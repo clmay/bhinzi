@@ -11,7 +11,7 @@ import { factsFor, sceneFor } from '../origin';
 import { prepFor } from '../prep';
 import { loadScene } from '../scenes';
 import type { Scene as Scenery } from '../scenes/scene';
-import { allowTilt, mustAsk, offerTilt, slosher, surface, tiltWanted } from '../tilt';
+import { allowTilt, mustAsk, offerTilt, slosher, STILL, surface, tiltWanted } from '../tilt';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
@@ -140,19 +140,23 @@ export function LivePage(props: { live: Live }) {
       const level = base + shown * (1 - base);
       // Permission can come while the screen is open.
       if (!water && untrack(tiltWanted)) water = slosher();
-      const { angle, chop } = water && !calm.matches ? water.step(t) : { angle: 0, chop: 0 };
+      const { angle, height: slosh } = water && !calm.matches ? water.step(t, w, h, level) : STILL;
       /** Level with the ground, whichever way the screen leans. */
       const s = surface(w, h, level, angle);
-      const height = calm.matches ? 0 : Math.min(9 * (1 + chop), s.above / 2, s.depth / 2);
+      const height = calm.matches ? 0 : Math.min(8, s.above / 2, s.depth / 2);
       const point = (k: number, d: number) => `${(s.x + s.along.x * k + s.down.x * d).toFixed(1)}px ${(s.y + s.along.y * k + s.down.y * d).toFixed(1)}px`;
       const far = Math.hypot(w, h);
       const points: string[] = [];
       const behind: string[] = [];
-      for (let i = 0; i <= 56; i++) {
-        const k = (i / 28 - 1) * far;
+      const across = Math.max(1, s.to - s.from);
+      const lift = (k: number) => slosh((k - s.from) / across);
+      for (let i = 0; i <= 96; i++) {
+        const k = (i / 48 - 1) * far;
         const x = k + w / 2;
-        points.push(point(k, Math.sin(x / 95 + t / 900) * height + Math.sin(x / 41 - t / 1300) * height * 0.35));
-        behind.push(point(k, Math.sin(x / 80 - t / 1100 + 2) * height * 1.3 - height));
+        const up = lift(k);
+        // The waves of the slosh, and the ripples there always are.
+        points.push(point(k, Math.sin(x / 95 + t / 480) * height + Math.sin(x / 41 - t / 610) * height * 0.35 - up));
+        behind.push(point(k, Math.sin(x / 80 - t / 560 + 2) * height * 1.3 - height - up * 0.8));
       }
       const bed = `${point(far, far * 2)},${point(-far, far * 2)}`;
       fill.style.clipPath = `polygon(${points.join(',')},${bed})`;
@@ -164,8 +168,10 @@ export function LivePage(props: { live: Live }) {
         shine.style.transform = `translateY(${(h * (1 - level)).toFixed(1)}px)`;
         shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.82 - level) * 8, 4 * Math.cos(angle) - 2.6)));
       }
-      const up = Math.sin(t / 900) * height * 0.5;
-      const bob = `translate(${(s.middle.x - w / 2 + s.down.x * up).toFixed(1)}px, ${(s.middle.y + s.down.y * up).toFixed(1)}px) rotate(${(-angle).toFixed(4)}rad)`;
+      const mid = (s.from + s.to) / 2;
+      const up = Math.sin(t / 480) * height * 0.5 - lift(mid);
+      const slope = Math.atan2(lift(mid + 40) - lift(mid - 40), 80);
+      const bob = `translate(${(s.middle.x - w / 2 + s.down.x * up).toFixed(1)}px, ${(s.middle.y + s.down.y * up).toFixed(1)}px) rotate(${(-angle - slope).toFixed(4)}rad)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.
       const seen = props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (s.above - 70) / 60));
       for (const el of floats) {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { lean, surface } from './tilt';
+import { lean, surface, tank } from './tilt';
 
 const deg = (r: number) => Math.round((r * 180) / Math.PI) + 0;
 
@@ -47,4 +47,50 @@ test('there is as much water at every angle, and it lies where down is', () => {
   expect(surface(w, h, 0.25, Math.PI).y).toBeCloseTo(h * 0.25);
   // Empty is empty.
   expect(surface(w, h, 0, 0).y).toBe(h);
+});
+
+/** Tip a phone-sized tank a little, let go, and note where its left wall's water is, a hundred times a second. */
+const tipped = (width: number, depth: number, seconds = 6) => {
+  const water = tank();
+  water.step(0, 0.2, width, depth);
+  return Array.from({ length: seconds * 100 }, () => {
+    const y = water.height(0);
+    water.step(0.01, 0, width, depth);
+    return y;
+  });
+};
+
+test('tipped water starts on the slope it was left with, and keeps its volume', () => {
+  const water = tank();
+  water.step(0, 0.2, 390, 200);
+  // Right side down: the water is still up against the left, by the slope times half the width.
+  expect(water.height(0)).toBeGreaterThan(30);
+  expect(water.height(0)).toBeLessThan(40);
+  expect(water.height(1)).toBeCloseTo(-water.height(0));
+  for (let i = 0; i < 40; i++) {
+    water.step(0.016, 0, 390, 200);
+    let sum = 0;
+    for (let k = 0; k < 400; k++) sum += water.height((k + 0.5) / 400);
+    expect(Math.abs(sum / 400)).toBeLessThan(1e-9);
+  }
+});
+
+test('it sloshes to the other side quickly, comes back, and settles', () => {
+  const y = tipped(390, 200);
+  const crossed = y.findIndex((v) => v < 0);
+  expect(crossed).toBeGreaterThan(5);
+  expect(crossed).toBeLessThan(20);
+  expect(Math.min(...y)).toBeLessThan(-15);
+  expect(Math.max(...y.slice(400).map(Math.abs))).toBeLessThan(3);
+});
+
+test('shallow water is slower, as it is in life, and nothing blows up on a slow frame', () => {
+  const first = (y: number[]) => y.findIndex((v) => v < 0);
+  expect(first(tipped(390, 30))).toBeGreaterThan(first(tipped(390, 300)));
+  const water = tank();
+  for (let i = 0; i < 600; i++) {
+    water.step(0.05, i < 60 ? (i % 2 ? 0.45 : -0.4) : 0, 390, 700);
+    expect(Math.abs(water.height(0.3))).toBeLessThan(800);
+  }
+  expect(Math.abs(water.height(0))).toBeLessThan(1);
 });

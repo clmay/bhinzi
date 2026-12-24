@@ -87,41 +87,88 @@ export function surface(w: number, h: number, level: number, angle: number) {
     to = Math.min(to, Math.max(...ends));
   }
   const mid = (from + to) / 2;
-  return { x, y, down, along, depth, above: a + b - depth, middle: { x: x + along.x * mid, y: y + along.y * mid } };
+  return { x, y, down, along, depth, above: a + b - depth, from, to, middle: { x: x + along.x * mid, y: y + along.y * mid } };
 }
 
 /** How far the page is turned from the way the phone is made. The old answer first: Safari's new one can count from the wrong side. */
 const screenAngle = () => (window as { orientation?: number }).orientation ?? screen.orientation?.angle ?? 0;
 
-/** Water with some weight to it: it overshoots, comes back, and gets choppy when it's thrown about. */
+/** Pixels per second per second. A phone-sized tank would really have about 55,000, and slosh three times a second: a blur behind the words. */
+const GRAVITY = 24000;
+const WAVES = 9;
+
+/**
+ * The top of water in a tank, as the standing waves it's made of: linear wave theory, in which each has a pace of its own, set by
+ * gravity, how long it is, and how deep the water. Turning the tank leaves the top where it was, so it's no longer level, and
+ * the waves are how it gets there.
+ */
+export function tank() {
+  const size = new Float64Array(WAVES + 1);
+  const speed = new Float64Array(WAVES + 1);
+  return {
+    /** `turn`: how far the tank has turned since the last step, in radians, its right side going down. */
+    step(dt: number, turn: number, width: number, depth: number) {
+      for (let n = 1; n <= WAVES; n++) {
+        // The slope it's left with, as waves. Only the lopsided ones have a part in it.
+        if (n % 2) size[n] += (4 * turn * width) / (n * Math.PI) ** 2;
+        const k = (n * Math.PI) / width;
+        const pull = GRAVITY * k * Math.tanh(k * depth);
+        // Short waves die out first.
+        const drag = 1.5 + 0.22 * n * n;
+        // Small enough steps for the quickest wave.
+        const steps = Math.ceil((dt * Math.sqrt(pull)) / 0.25) || 1;
+        const h = dt / steps;
+        for (let i = 0; i < steps; i++) {
+          speed[n] += (-pull * size[n] - drag * speed[n]) * h;
+          size[n] += speed[n] * h;
+        }
+      }
+    },
+    /** How far above level the water is, `at` 0 for the left wall to 1 for the right. */
+    height(at: number) {
+      const u = Math.PI * Math.min(1, Math.max(0, at));
+      let y = 0;
+      for (let n = 1; n <= WAVES; n++) y += size[n] * Math.cos(n * u);
+      return y;
+    },
+  };
+}
+
+const FLAT = () => 0;
+/** With no sensor, or none wanted. */
+export const STILL = { angle: 0, height: FLAT };
+
+/** Water in the phone: down is wherever the sensor says, and the water finds its own way there. */
 export function slosher() {
+  const water = tank();
   let target = 0;
   let angle = 0;
-  let speed = 0;
-  let chop = 0;
   let last = 0;
   let turned = screenAngle();
   const hear = (e: DeviceOrientationEvent) => {
     if (e.beta === null || e.gamma === null) return;
     const way = screenAngle();
     const now = lean(e.beta, e.gamma, way);
-    const by = wrap(now - target);
     // When the page turns to face the user, the water stays where it was.
-    if (way !== turned) angle += by;
-    else chop = Math.min(2.2, chop + Math.abs(by) * 5);
+    if (way !== turned) angle += wrap(now - target);
     turned = way;
     target = now;
   };
   window.addEventListener('deviceorientation', hear);
   return {
-    /** Call once a frame. */
-    step(t: number) {
+    /** Call once a frame, with the size of the screen and how full it is. */
+    step(t: number, w: number, h: number, level: number) {
       const dt = Math.min(0.05, last ? (t - last) / 1000 : 0);
       last = t;
-      speed += (wrap(target - angle) * 46 - speed * 3.4) * dt;
-      angle += speed * dt;
-      chop *= Math.exp(-dt * 1.1);
-      return { angle, chop };
+      // Quick, but never so far in a frame that the slope left behind makes no sense.
+      const turn = Math.max(-9 * dt, Math.min(9 * dt, wrap(target - angle) * (1 - Math.exp(-dt * 24))));
+      angle += turn;
+      const s = surface(w, h, level, angle);
+      const width = Math.max(1, s.to - s.from);
+      water.step(dt, turn, width, Math.max(1, (level * w * h) / width));
+      // It can't dip below the floor, or leap past the roof.
+      const most = Math.max(1, Math.min(s.above, s.depth, width / 2.5));
+      return { angle, height: (at: number) => most * Math.tanh(water.height(at) / most) };
     },
     stop: () => window.removeEventListener('deviceorientation', hear),
   };
