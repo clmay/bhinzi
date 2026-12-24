@@ -13,15 +13,15 @@
     <link rel="apple-touch-icon" href="/bhinzi/app/icon-maskable.png" />
     <title>Bhinzi</title>
     <script>
-      // Before first paint, so the wrong theme never flashes. Dark roast unless told otherwise.
-      var t = 'dark';
+      // Before first paint, so the wrong theme never flashes. It goes with the device unless told otherwise.
+      var t = 'auto';
       try {
         t = localStorage.getItem('bhinzi:theme') || t;
       } catch (e) {}
       if (t !== 'auto') document.documentElement.dataset.theme = t;
     </script>
-    <script type="module" crossorigin src="/bhinzi/app/assets/index-CAoULxj9.js"></script>
-    <link rel="stylesheet" crossorigin href="/bhinzi/app/assets/index-CCJJWHr9.css">
+    <script type="module" crossorigin src="/bhinzi/app/assets/index-DQfinNwJ.js"></script>
+    <link rel="stylesheet" crossorigin href="/bhinzi/app/assets/index-UhsQSjgM.css">
   <link rel="manifest" href="/bhinzi/app/manifest.webmanifest"></head>
   <body>
     <div id="root"></div>
