@@ -79,7 +79,7 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 40, 30, 'Wet all the grounds, then swirl.'),
       step('Steep', 200, 90, 'Pour in the water, then insert the plunger to seal. Swirl just before pressing.'),
-      step('Press', null, 30, 'Press slowly and steadily. Stop when it hisses.'),
+      step('Press', null, 30, 'Press slowly and steadily. Stop when you hear a hiss.'),
     ],
   },
   {
@@ -95,7 +95,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 30, 30, 'Wet all the grounds, then swirl.'),
       step('Steep', 145, 50, 'Pour in slow circles, then screw on the cap and filter.'),
       step('Flip', null, null, 'Hold the cup against the cap and turn both over.'),
-      step('Press', null, 20, 'Press gently. Stop when it hisses.'),
+      step('Press', null, 20, 'Press gently. Stop when you hear a hiss.'),
       topUp(200),
     ],
   },
@@ -111,7 +111,7 @@ export const TECHNIQUES: Technique[] = [
     steps: [
       step('Bloom', 40, 30, 'Wet all the grounds, then stir.'),
       step('Steep', 160, 60, 'Pour in the water and stir once, then screw on the cap and filter.'),
-      step('Press', null, 30, 'Turn it over onto the cup, then press slowly. Stop when it hisses.'),
+      step('Press', null, 30, 'Turn the press over onto the cup, then press slowly. Stop when you hear a hiss.'),
       topUp(280),
     ],
   },
@@ -173,7 +173,7 @@ export const TECHNIQUES: Technique[] = [
       step('Bloom', 55, 30, 'With the valve closed, wet all the grounds, then swirl.'),
       step('Steep', 300, 120, 'Pour in the water, then put the lid on.'),
       step('Stir', null, null, 'Stir gently three times.'),
-      step('Release', null, null, 'Open the valve over the cup and let it drain, about a minute.'),
+      step('Release', null, null, 'Open the valve over the cup and let the coffee drain, about a minute.'),
     ],
   },
   {
@@ -186,7 +186,7 @@ export const TECHNIQUES: Technique[] = [
     grindWord: 'Fine',
     steps: [
       step('Brew', 150, null, 'Heat on medium-low with the lid open until the coffee flows steadily.'),
-      step('Stop', null, null, 'When the stream turns pale, take it off the heat and cool the base under the tap.'),
+      step('Stop', null, null, 'When the stream turns pale, take the pot off the heat and cool the base under the tap.'),
     ],
   },
   {

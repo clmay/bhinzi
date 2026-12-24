@@ -27,6 +27,6 @@ test('the list fits the method', () => {
   expect(list('drip')[0].what).toBe('Fill the tank to 750 g');
   expect(ids('drip').at(-1)).toBe('go');
   expect(list('moka').map((x) => x.what)).toContain('Fill the base with 150 g');
-  expect(list('aeropress', 'Inverted').map((x) => x.what)).toContain('Stand it upside down');
-  expect(list('aeropress', 'Upright').map((x) => x.what)).not.toContain('Stand it upside down');
+  expect(list('aeropress', 'Inverted').map((x) => x.what)).toContain('Stand the press upside down');
+  expect(list('aeropress', 'Upright').map((x) => x.what)).not.toContain('Stand the press upside down');
 });

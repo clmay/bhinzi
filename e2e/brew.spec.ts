@@ -4,7 +4,7 @@ test('from nothing to a rated cup in the journal, still there after a reload', a
   await withAeroPress(page);
   await expect(page.getByRole('button', { name: 'Inverted' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Start brewing' }).click();
-  await expect(page.getByRole('checkbox', { name: /^Stand it upside down/ })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: /^Stand the press upside down/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
   await page.getByRole('button', { name: 'Start the clock' }).click();
   for (const step of ['Bloom', 'Steep', 'Flip', 'Press']) {
