@@ -17,7 +17,7 @@ npm run build
 
 | File | Holds |
 | --- | --- |
-| `src/model.ts` | Every rule: freshness, stock, scaling, dialling in, the brew clock. No UI. |
+| `src/model.ts` | Every rule: freshness, stock, scaling, what each coffee changes about a method, the brew clock. No UI. |
 | `src/db.ts` | Bags, recipes, cups, and gear, plus settings, in memory and in IndexedDB |
 | `src/backup.ts` | Backup files, and importing data from prototype 1 |
 | `src/prep.ts` | What to lay out before the clock starts |
