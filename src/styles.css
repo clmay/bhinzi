@@ -66,6 +66,15 @@
 [data-hue='indigo'] { --a: #a5d2e6; --m: #83b6da; --b: #6b98cd; --on: #071c39; }
 [data-hue='caramel'] { --a: #f2cc97; --m: #e4ae70; --b: #cf8c50; --on: #2b1405; }
 [data-hue='latte'] { --a: #f6e6cb; --m: #ead0a9; --b: #d5ab7c; --on: #2e190c; }
+/* Closer to what bags are printed in than to an evening. The dark ones have light text, and thinner panes. */
+[data-hue='cobalt'] { --a: #2c52ab; --m: #254496; --b: #1d357d; --on: #ffe7a3; --pane: 9%; }
+[data-hue='mist'] { --a: #b9e8d8; --m: #abd9de; --b: #a2c5e8; --on: #0b2430; }
+[data-hue='paper'] { --a: #fffaf0; --m: #f7eedd; --b: #e8dac0; --on: #17110d; }
+[data-hue='charcoal'] { --a: #55545a; --m: #403f45; --b: #2c2b30; --on: #f8efdf; --pane: 9%; }
+[data-hue='cherry'] { --a: #b02a30; --m: #94212d; --b: #721829; --on: #ffe8d6; --pane: 9%; }
+[data-hue='rose'] { --a: #fccbc7; --m: #f3a6ab; --b: #e08397; --on: #360a18; }
+[data-hue='plum'] { --a: #dcc3ec; --m: #c0a3dc; --b: #a389cb; --on: #1f0d35; }
+[data-hue='leaf'] { --a: #d3e392; --m: #a0ca78; --b: #6fae68; --on: #0d230f; }
 
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; scrollbar-gutter: stable; background: var(--page); }
@@ -189,7 +198,7 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .hero h2 { font-size: clamp(30px, 9vw, 40px); font-weight: 800; line-height: 0.95; letter-spacing: -0.04em; margin: 0 0 9px; overflow-wrap: break-word; hyphens: auto; }
 .hero h2.long { font-size: 1.75rem; line-height: 1; }
 .no-beans { display: grid; justify-items: center; gap: 8px; padding: 4px 0 2px; }
-.no-beans .btn { width: 100%; min-height: 66px; border-radius: 20px; background: color-mix(in srgb, #fff 34%, transparent); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+.no-beans .btn { width: 100%; min-height: 66px; border-radius: 20px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
 .no-beans p { font-size: 0.9375rem; font-weight: 500; }
 .pill { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: color-mix(in srgb, var(--on) 11%, transparent); font-size: 0.9375rem; font-weight: 600; }
 .method { display: flex; align-items: center; gap: 10px; margin-right: -4px; }
@@ -202,7 +211,7 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .flip [aria-pressed='true'] { background: var(--on); color: var(--a); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.tile { position: relative; display: grid; align-content: space-between; min-width: 0; min-height: 88px; padding: 11px 15px 10px; border-radius: 20px; background: color-mix(in srgb, #fff 34%, transparent); }
+.tile { position: relative; display: grid; align-content: space-between; min-width: 0; min-height: 88px; padding: 11px 15px 10px; border-radius: 20px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); }
 .tile:has(.number:focus-visible) { box-shadow: 0 0 0 2px var(--on); }
 .tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; font-size: 0.875rem; font-weight: 600; }
 /* Which grinder the number belongs to. Taller to the finger than to the eye, and over the button that fills the tile. */

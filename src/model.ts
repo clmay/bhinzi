@@ -186,7 +186,10 @@ export type Rec = Bag | Recipe | Cup | Gear | Settings;
 
 // ---------- Colour ----------
 
-export const HUES = ['sunrise', 'lake', 'clay', 'savanna', 'indigo', 'caramel', 'dusk', 'latte'] as const;
+export const HUES = [
+  'sunrise', 'lake', 'clay', 'savanna', 'indigo', 'caramel', 'dusk', 'latte',
+  'cobalt', 'mist', 'paper', 'charcoal', 'cherry', 'rose', 'plum', 'leaf',
+] as const;
 export type Hue = (typeof HUES)[number];
 /** What a cup without a bag wears. */
 export const PLAIN: Hue = 'dusk';

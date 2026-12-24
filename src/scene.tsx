@@ -22,9 +22,9 @@ export const Cloth = (props: { class?: string }) => (
   <div class={['cloth', props.class]} style={{ mask: cloth, '-webkit-mask': cloth }} aria-hidden="true" />
 );
 
-/** A woven band. Each bag colour has a pattern of its own. */
+/** A woven band. The pattern goes with the bag's colour. */
 export const Weave = (props: { hue?: Hue; n?: number; class?: string }) => {
-  const tile = () => TILES[props.n ?? Math.max(0, HUES.indexOf(props.hue as Hue))];
+  const tile = () => TILES[props.n ?? Math.max(0, HUES.indexOf(props.hue as Hue)) % TILES.length];
   return <span class={['weave', props.class]} style={{ mask: tile(), '-webkit-mask': tile() }} aria-hidden="true" />;
 };
 
