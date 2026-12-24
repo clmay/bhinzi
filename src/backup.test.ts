@@ -24,6 +24,10 @@ test('a backup comes back whole, and never replaces something newer', () => {
   expect(cups()).toHaveLength(1);
 });
 
+test('a backup is named for the second it was made', () => {
+  expect(exportText(new Date(2026, 11, 4, 9, 5, 7).getTime()).name).toBe('bhinzi-2026-12-04-090507.json');
+});
+
 test('damaged files are refused or repaired, never stored as they are', () => {
   for (const text of ['', '{}', '[]', 'null', '{"bhinzi":0,"records":[]}', '{"bhinzi":"4","records":[]}']) expect(() => readBackup(text)).toThrow("isn’t a Bhinzi backup");
   expect(clean({ id: '__proto__', type: 'bag' })).toBeNull();

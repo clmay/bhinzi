@@ -13,7 +13,8 @@ const FORMAT = 5;
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
   const records = keepsakes().map((r) => (r.type === 'settings' ? { ...r, live: null, dials: {}, before: null } : r));
-  return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: FORMAT, exportedAt: now, records }) };
+  const time = new Date(now).toTimeString().slice(0, 8).replaceAll(':', '');
+  return { name: `bhinzi-${isoDay(now)}-${time}.json`, text: JSON.stringify({ bhinzi: FORMAT, exportedAt: now, records }) };
 }
 
 type Raw = Record<string, any>;
