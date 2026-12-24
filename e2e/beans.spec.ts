@@ -54,3 +54,10 @@ test('a file that isn’t a backup changes nothing', async ({ page }) => {
   await tab(page, 'Beans');
   await expect(page.getByRole('button', { name: /Tanzania Aviv Estate/ })).toBeVisible();
 });
+
+test('a backup from a newer app says to update, and changes nothing', async ({ page }) => {
+  await withSample(page);
+  await tab(page, 'Settings');
+  await page.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"bhinzi":999,"records":[]}') });
+  await expect(page.getByRole('status').filter({ hasText: 'newer Bhinzi' })).toBeVisible();
+});

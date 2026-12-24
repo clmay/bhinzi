@@ -3,7 +3,7 @@ import { clean, exportText, fromPrototype1, readBackup, restoreBackup, tally } f
 import { cups, current, eraseAll, patch, put, remove } from './db';
 import { bag, cup, noon, recipe } from './fixtures';
 import { upgrade } from './upgrade';
-import { type Bag, type Recipe, startFor } from './model';
+import { type Bag, BREWS, type Cup, HUES, type Recipe, startFor } from './model';
 
 beforeEach(eraseAll);
 
@@ -24,7 +24,7 @@ test('a backup comes back whole, and never replaces something newer', () => {
 });
 
 test('damaged files are refused or repaired, never stored as they are', () => {
-  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":9,"records":[]}']) expect(() => readBackup(text)).toThrow("isn't a Bhinzi backup");
+  for (const text of ['', '{}', '[]', 'null', '{"bhinzi":0,"records":[]}', '{"bhinzi":"4","records":[]}']) expect(() => readBackup(text)).toThrow("isn't a Bhinzi backup");
   expect(clean({ id: '__proto__', type: 'bag' })).toBeNull();
   expect(clean({ id: 'x', type: 'recipe', steps: [] })).toBeNull();
   expect(clean({ id: 'x', type: 'cup', params: null, rating: 99, taste: 7 })).toMatchObject({ rating: 5, taste: null, params: { dose: 15 } });
@@ -154,4 +154,46 @@ test('what a backup brought is counted by kind, without what was thrown away', (
   const gone = { ...bag(), deletedAt: 1 };
   expect(tally([bag(), bag(), recipe(), gone])).toBe('2 bags and 1 recipe');
   expect(tally([gone])).toBe('');
+});
+
+test('a backup from a newer app is refused, and an older one is not', () => {
+  const file = JSON.parse(exportText().text);
+  expect(() => readBackup(JSON.stringify({ ...file, bhinzi: file.bhinzi + 1 }))).toThrow('newer Bhinzi');
+  for (let n = 1; n <= file.bhinzi; n++) expect(() => readBackup(JSON.stringify({ ...file, bhinzi: n }))).not.toThrow();
+});
+
+// If this fails, backups have changed. Would an older app lose or alter something? Then raise FORMAT in backup.ts,
+// and either way make sure older backups are still read. Then update this with: npx vitest run -u
+test('what is in a backup, at this format', () => {
+  const steps = [{ name: 'Pour', to: 50, secs: 10, note: '', elsewhere: true }];
+  const params = { dose: 15 };
+  const base = { id: 'x', createdAt: 1, updatedAt: 1, deletedAt: null, sample: true, inverted: true };
+  const fields = (r: object) => Object.keys(clean({ ...base, ...r })!).sort().join(' ');
+  expect({
+    format: JSON.parse(exportText().text).bhinzi,
+    bag: fields({ type: 'bag', fixes: [] }),
+    recipe: fields({ type: 'recipe', steps }),
+    cup: fields({ type: 'cup', steps, espresso: true }),
+    gear: fields({ type: 'gear', kind: 'brewer' }),
+    settings: fields({ type: 'settings', id: 'settings' }),
+    step: Object.keys((clean({ ...base, type: 'recipe', steps }) as Recipe).steps[0]).sort().join(' '),
+    seed: Object.keys((clean({ ...base, type: 'recipe', steps, seeds: [{ params, steps }] }) as Recipe).seeds[0]).sort().join(' '),
+    params: Object.keys((clean({ ...base, type: 'cup', params }) as Cup).params).sort().join(' '),
+    colours: HUES.join(' '),
+    brewing: BREWS.join(' '),
+  }).toMatchInlineSnapshot(`
+    {
+      "bag": "createdAt deletedAt finishedAt fixes gone hue id link name notes origin price process roast roasted roaster sample size type updatedAt",
+      "brewing": "pourover drip espresso aeropress french release moka other",
+      "colours": "sunrise lake clay savanna indigo caramel dusk latte cobalt mist paper charcoal cherry rose plum leaf",
+      "cup": "adjust aim at bagId body brewerId coffee createdAt day deletedAt espresso fine grindWord grinderId hue id inverted method note params rating recipeId roaster sample secs steps taste tossed type updatedAt",
+      "format": 4,
+      "gear": "brewing createdAt deletedAt filters finer holds id inverted kind max min name sample start step type updatedAt",
+      "params": "dose grind nudge temp water",
+      "recipe": "brewerId createdAt deletedAt dose filter grind grindWord grinderId id inverted name sample seeds steps temp type updatedAt",
+      "seed": "at coffee params phase steps",
+      "settings": "bagId bagUnit createdAt deletedAt dials facts grinderId id kettleId live lowBy lowCups lowWeight recipeId sample sampled sound temp type updatedAt welcomed",
+      "step": "elsewhere name note secs to",
+    }
+  `);
 });

@@ -3,10 +3,16 @@ import { adoptGrinds, current, everything, put, undoable } from './db';
 import { brewingOf, upgrade } from './upgrade';
 import { ageOn, BREWS, coffeeKey, HUES, isoDay, type Axis, type Base, type Hue, type Params, type Phase, type Rec, type Seed, type Settings, scaleSteps, tagged, type Step } from './model';
 
+/**
+ * Raise this when a backup gains something that an older app would drop or change without a word: a field, or a new
+ * choice for one. Older apps then say to update first. Every number up to this one must go on being read.
+ */
+const FORMAT = 4;
+
 export function exportText(now = Date.now()) {
   // A brew in progress belongs to this device, not to the backup.
   const records = everything().map((r) => (r.type === 'settings' ? { ...r, live: null, dials: {}, before: null } : r));
-  return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: 3, exportedAt: now, records }) };
+  return { name: `bhinzi-${isoDay(now)}.json`, text: JSON.stringify({ bhinzi: FORMAT, exportedAt: now, records }) };
 }
 
 type Raw = Record<string, any>;
@@ -161,8 +167,9 @@ export function readBackup(text: string): Rec[] {
   } catch {
     throw new Error("That file isn't a Bhinzi backup.");
   }
-  if (!file || !Array.isArray(file.records) || ![1, 2, 3].includes(file.bhinzi)) throw new Error("That file isn't a Bhinzi backup.");
-  const rows = file.bhinzi === 3 ? file.records : fromPrototype1(file.records);
+  if (!file || !Array.isArray(file.records) || !Number.isInteger(file.bhinzi) || file.bhinzi < 1) throw new Error("That file isn't a Bhinzi backup.");
+  if (file.bhinzi > FORMAT) throw new Error('That backup is from a newer Bhinzi. Close and reopen the app to update it, then try again.');
+  const rows = file.bhinzi >= 3 ? file.records : fromPrototype1(file.records);
   // Upgraded rows come later and win over the ones they replace.
   const latest = new Map([...rows, ...upgrade(rows)].filter((r) => r && typeof r === 'object').map((r) => [r.id, r]));
   return [...latest.values()].map(clean).filter((r: Rec | null) => r !== null);

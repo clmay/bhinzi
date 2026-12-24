@@ -559,7 +559,7 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export function toast(text: string, undo?: () => void, action = 'Undo') {
   clearTimeout(toastTimer);
   setToast({ text, undo, action });
-  toastTimer = setTimeout(() => setToast(null), undo ? 7000 : 3500);
+  toastTimer = setTimeout(() => setToast(null), undo ? 7000 : Math.max(3500, text.length * 80));
 }
 
 export function clearToast() {
