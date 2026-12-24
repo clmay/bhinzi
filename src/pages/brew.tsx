@@ -224,7 +224,7 @@ function Because() {
     if (!s || !r) return '';
     if (tweaked()) return `${bag() ? 'Changed for these beans' : 'Changed for this cup'}, ${ratio(p())}`;
     if (s.seeded) return 'From your dial-in for these beans';
-    if (!s.cup) return bag() ? 'First cup with these beans, so from the method' : 'From the method';
+    if (!s.cup) return bag() ? 'First cup with these beans, starting from defaults' : 'Starting from defaults';
     if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the method’s grind';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
     const change = wanted && changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine);
@@ -238,7 +238,7 @@ function Because() {
         <button type="button" onClick={() => toast('Reset to suggested', undoableTweak(untweak))}>Reset</button>
       </Show>
       <Show when={!tweaked() && bag() && !start()?.cup && !start()?.seeded && pastCoffees(cups(), recipe()!, bag()).length}>
-        <button type="button" onClick={openStartFrom}>Start from another</button>
+        <button type="button" onClick={openStartFrom}>Customize</button>
       </Show>
     </p>
   );
