@@ -13,7 +13,8 @@
     "lint": "oxlint && knip",
     "check": "tsc --noEmit && tsc --noEmit -p tsconfig.tools.json && npm run lint && npm test && npm run test:e2e",
     "gear": "node scripts/gear.mjs",
-    "credits": "node scripts/credits.mjs"
+    "credits": "node scripts/credits.mjs",
+    "pictures": "node scripts/pictures.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
