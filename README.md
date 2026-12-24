@@ -38,3 +38,18 @@ npm run build
 Nothing is published unless every check passes. Pushing `main` publishes the landing page in `site/` at https://www.clm.dev/bhinzi/ and the app at https://www.clm.dev/bhinzi/app/. The prototypes it grew out of are in the history.
 
 Animal silhouettes are from [PhyloPic](https://www.phylopic.org), all CC0 or public domain.
+
+## One way to do each thing
+
+Every screen follows these. `e2e/accessibility.spec.ts` and `e2e/saving.spec.ts` check most of them.
+
+- **Words:** beans, method (never recipe), brewer, grinder, kettle, cup. A record's own name is its "Name". "Temp" and "Time" everywhere.
+- **Names:** `titleOf` for a method and `brewedWith` for a cup, so an AeroPress always says which way up it goes.
+- **Adding:** a plus and "Add"; the sheet is called "Add a …" and its button "Add …", or "Name it to add it" until it has a name. Then "… added", with Undo.
+- **Changing:** nothing is kept until Save. Leaving with changes asks. Enter is only done with the field. Then "Saved", with Undo.
+- **Deleting:** at once, with Undo. Only what can't be undone asks first.
+- **Choosing:** the sheet is called "Which …?", what's in use has a tick, and what can be changed has "Edit".
+- **Two or three answers** are side by side (`Choice`), yes or no is a switch at the right, and more is a menu.
+- **Text with usual answers** offers them (`src/suggest.ts`). Placeholders say what goes there and never look like an answer.
+- **Lists** go by name; beans and cups go by date. A row that opens something has an arrow.
+- **Facts** in a line are kept apart by " · ".
