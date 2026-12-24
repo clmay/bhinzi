@@ -90,7 +90,7 @@ export function loadSample(now = Date.now()) {
       made.push({
         ...fresh(), createdAt: at, sample: true, type: 'cup', bagId: pick.bag.id, coffee: pick.bag.name, roaster: pick.bag.roaster, hue: pick.bag.hue, recipeId: r.id, brewerId: g?.id ?? null, method: g?.name ?? '', at,
         day: ageOn(pick.bag.roasted, at), params, steps: scaleSteps(r.steps, params.water), grindWord: r.grindWord, grinderId: mill?.id ?? null, fine: fineOf(mill),
-        secs: Math.max(15, Math.round(aim + (roll() - 0.4) * (shot ? 5 : 24))), ...(shot ? { espresso: true, aim } : {}), tossed: day === 8 && hour === 14,
+        secs: Math.max(15, Math.round(aim + (roll() - 0.4) * (shot ? 5 : 24))), ...(shot ? { espresso: true } : {}), tossed: day === 8 && hour === 14,
         rating: early ? 2 + Math.round(roll()) : 4 + Math.round(roll() * 0.7), taste: early ? -1 : 0, body: roll() > 0.88 ? -1 : 0, adjust: early, note: roll() > 0.62 ? notes[Math.floor(roll() * notes.length)] : '',
       });
     }

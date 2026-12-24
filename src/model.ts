@@ -180,6 +180,8 @@ export interface Dial {
   steps?: Step[];
   /** The grinder a changed grind was for. */
   grinderId: string | null;
+  /** How fresh the beans were when these numbers were settled on, if that wasn't at the last cup. */
+  stage?: Phase;
 }
 
 export type Rec = Bag | Recipe | Cup | Gear | Settings;
@@ -548,6 +550,65 @@ export function startFor(bag: Bag | null | undefined, recipe: Recipe, cups: Cup[
   };
 }
 
+/** Dial-ins from prototype 1, when some of them were made for one stage of freshness and not another. */
+export function stagedSeeds(recipe: Recipe, bag: Bag | null | undefined): Seed[] {
+  const all = recipe.seeds.filter((s) => bag && sameCoffee(s.coffee, coffeeKey(bag)));
+  const print = (s: Seed) => (['dose', 'temp', 'grind', 'nudge'] as const).map((k) => s.params[k]).join();
+  return new Set(all.map(print)).size > 1 ? all : [];
+}
+
+/** Older beans give up less, and a finer grind makes up for it: this many steps finer than at their peak. */
+const FINER: Record<Phase, number> = { Resting: 0, Peak: 0, Fading: 1, Stale: 2 };
+
+export interface Freshen {
+  change: Partial<Params>;
+  /** What it goes by: what was done with this coffee before, or only a rule of thumb. */
+  why: 'cups' | 'dial-in' | 'rule';
+}
+
+/**
+ * What to change in these numbers now that the beans have gone from one stage of freshness to another. Only ever offered.
+ * What was done with this coffee before comes first, even if that was nothing; failing that, a rule of thumb for the grind.
+ */
+export function freshen(a: { bag: Bag; recipe: Recipe; cups: Cup[]; params: Params; from: Phase | null; to: Phase | null; grinder: Gear | null }): Freshen | null {
+  const { recipe, params: p, from, to, grinder } = a;
+  if (!from || !to || from === to) return null;
+  const mill = grinder?.id ?? null;
+  const byNumber = p.grind !== null;
+  /** From one set of numbers to another. A cup of another size says nothing about strength. */
+  const between = (x: Params, y: Params, grind = true): Partial<Params> => ({
+    ...(x.water === y.water ? { dose: y.dose - x.dose } : {}),
+    ...(x.temp !== null && y.temp !== null ? { temp: y.temp - x.temp } : {}),
+    ...(grind && x.grind !== null && y.grind !== null ? { grind: y.grind - x.grind } : {}),
+    ...(grind && !byNumber ? { nudge: y.nudge - x.nudge } : {}),
+  });
+  const known = (): { by: Partial<Params>; why: Freshen['why'] } => {
+    const mine = a.cups
+      .filter((c) => c.bagId && !c.tossed && informs(c, recipe) && cupOf(c, a.bag) && c.grinderId === mill && (c.params.grind !== null) === byNumber)
+      .sort((x, y) => y.at - x.at);
+    // The last cup at each stage is where it was left. Both from one bag, so nothing else had changed.
+    for (const id of new Set(mine.map((c) => c.bagId))) {
+      const last = (stage: Phase) => mine.find((c) => c.bagId === id && phaseOf(c.day) === stage);
+      const [x, y] = [last(from), last(to)];
+      if (x && y) return { by: between(x.params, y.params), why: 'cups' };
+    }
+    const seeds = stagedSeeds(recipe, a.bag);
+    const [x, y] = [from, to].map((stage) => seeds.find((s) => s.phase === stage));
+    if (x && y) return { by: between(x.params, y.params, recipe.grinderId === mill), why: 'dial-in' };
+    const finer = FINER[to] - FINER[from];
+    return { by: byNumber ? { grind: finer * fineOf(grinder) } : { nudge: -finer }, why: 'rule' };
+  };
+  const { by, why } = known();
+  const change: Partial<Params> = {
+    ...(by.dose ? { dose: Math.max(0.5, tidy(p.dose + by.dose)) } : {}),
+    ...(by.temp && p.temp !== null ? { temp: Math.min(100, Math.max(0, p.temp + by.temp)) } : {}),
+    ...(by.grind && p.grind !== null ? { grind: onDial(grinder, p.grind + by.grind) } : {}),
+    ...(by.nudge ? { nudge: p.nudge + by.nudge } : {}),
+  };
+  for (const k of Object.keys(change) as (keyof Params)[]) if (change[k] === p[k]) delete change[k];
+  return Object.keys(change).length ? { change, why } : null;
+}
+
 /** The latest cup of every other coffee brewed with this recipe, most recent first. */
 export function pastCoffees(cups: Cup[], recipe: Recipe, bag: Bag | null | undefined): Cup[] {
   const out: Cup[] = [];
@@ -676,7 +737,7 @@ export function grindText(p: Pick<Params, 'grind' | 'nudge'>, word: string): str
 }
 
 /** What changes from one set of numbers to the next, in words. */
-export function changeText(from: Params, to: Partial<Params>, fine = -1): string {
+export function changeText(from: Params, to: Partial<Params>, fine = -1, unit: 'C' | 'F' = 'C'): string {
   const out: string[] = [];
   if (to.grind != null && from.grind !== null && to.grind !== from.grind)
     out.push(`grind ${to.grind < from.grind === fine < 0 ? 'finer' : 'coarser'}, ${num(from.grind, 2)} → ${num(to.grind, 2)}`);
@@ -684,6 +745,8 @@ export function changeText(from: Params, to: Partial<Params>, fine = -1): string
   if (to.dose !== undefined && to.dose !== from.dose)
     out.push(`${to.dose > from.dose ? 'more' : 'less'} coffee, ${num(from.dose)} → ${grams(to.dose)}`);
   if (to.water !== undefined && to.water !== from.water) out.push(`${to.water > from.water ? 'more' : 'less'} out, ${num(from.water)} → ${grams(to.water)}`);
+  if (to.temp != null && from.temp !== null && to.temp !== from.temp) out.push(`${to.temp > from.temp ? 'hotter' : 'cooler'}, ${degrees(from.temp, unit).replace(/°.*/, '')} → ${degrees(to.temp, unit)}`);
+  // With commas inside them already, "and" between each reads better than a list.
   const text = out.join(' and ');
   return text && text[0].toUpperCase() + text.slice(1);
 }

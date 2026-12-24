@@ -2,7 +2,7 @@
 import { PLAIN } from './colour';
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import { bagOf, adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted, methodOf, saysWay, roastWord } from './model';
+import { ageOn, type Bag, brewSeconds, freshen, type Phase, phaseOf, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, sameSteps, scaleSteps, type Settings, startFor, type Step, isInverted, methodOf, saysWay, roastWord } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
@@ -57,7 +57,7 @@ export function undoableTweak(fn: () => void): () => void {
   };
 }
 
-export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked } = createRoot(() => {
+export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked, stage, aged } = createRoot(() => {
   const openBags = createMemo(() => bags().filter((b) => !b.finishedAt));
   const bag = createMemo((): Bag | null => {
     const picked = settings().bagId;
@@ -101,14 +101,29 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
   });
   const left = createMemo(() => (bag() ? leftIn(bag()!, cups()) : null));
   const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: steps(), brewer: brewer(), kettle: kettle(), left: left() }) : []));
-  return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked };
+  const stage = createMemo(() => phaseOf(bag() ? ageOn(bag()!.roasted, now()) : null));
+  /** The beans have moved on since these numbers were settled on, and there's something to suggest. */
+  const aged = createMemo(() => {
+    const cup = start()?.cup;
+    // A grind that's new to this grinder wasn't settled on at any stage.
+    const from = dial()?.stage ?? (cup && !start()!.moved ? phaseOf(cup.day) : null);
+    const offer = bag() && recipe() && params() && freshen({ bag: bag()!, recipe: recipe()!, cups: cups(), params: params()!, from, to: stage(), grinder: grinder() });
+    return offer ? { ...offer, from: from!, to: stage()!, sameBag: !!dial()?.stage || cup?.bagId === bag()!.id } : null;
+  });
+  return { openBags, bag, recipe, brewer, grinder, kettle, start, params, steps, problems, tweaked, stage, aged };
 });
 
 /** The grind is worked out, not published or used before, and it hasn't been changed since. */
 export const estimated = () => !!start()?.estimated && params()?.grind === start()!.params.grind;
 
-/** Change the next cup of this coffee, and the ones that follow from it. `pours` go with the water they add up to. */
-export function tweak(change: Partial<Params>, pours?: Step[]) {
+/** Settle on numbers for beans as fresh as they are now: with the change that suggests, or as they were. */
+export const settle = (change: Partial<Params> = {}) => tweak(change, undefined, stage());
+
+/**
+ * Change the next cup of this coffee, and the ones that follow from it. `pours` go with the water they add up to. `fresh`:
+ * how fresh the beans were, or are, for numbers that don't come from the last cup. Choosing a grind settles that too.
+ */
+export function tweak(change: Partial<Params>, pours?: Step[], fresh?: Phase | null) {
   const key = keyOf(bag()?.id, recipe()?.id);
   const dials = dialsNow();
   const old = dials[key] as Dial | undefined;
@@ -116,7 +131,8 @@ export function tweak(change: Partial<Params>, pours?: Step[]) {
   const { grind, nudge, ...rest } = old?.params ?? ({} as Partial<Params>);
   const kept = old?.grinderId === mill ? { ...(grind === undefined ? {} : { grind }), ...(nudge === undefined ? {} : { nudge }) } : {};
   const its = pours ?? old?.steps;
-  setDials({ ...dials, [key]: { grinderId: mill, params: { ...rest, ...kept, ...change }, ...(its ? { steps: plain(its) } : {}) } });
+  const at = fresh ?? ('grind' in change ? stage() : null) ?? old?.stage;
+  setDials({ ...dials, [key]: { grinderId: mill, params: { ...rest, ...kept, ...change }, ...(its ? { steps: plain(its) } : {}), ...(at ? { stage: at } : {}) } });
 }
 
 /** A recipe to make this cup again with: the one it came from, or another for the same method. */
@@ -131,7 +147,7 @@ export function makeAgain(cup: Cup) {
   if (!r) return;
   patchSettings({ recipeId: r.id });
   const { grind, nudge, ...rest } = cup.params;
-  tweak(cup.grinderId === (grinder()?.id ?? null) ? { ...rest, grind, nudge } : rest, cup.steps ?? scaleSteps(r.steps, rest.water));
+  tweak(cup.grinderId === (grinder()?.id ?? null) ? { ...rest, grind, nudge } : rest, cup.steps ?? scaleSteps(r.steps, rest.water), phaseOf(cup.day) ?? stage());
 }
 
 /** Off the shelf, and on to the next one. */

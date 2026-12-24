@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
+  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, freshen, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
@@ -467,4 +467,39 @@ test('what a step is called changes nothing', () => {
   const called = (name: string) => r.steps.map((s) => ({ ...s, name }));
   const all = (steps: typeof r.steps) => JSON.stringify([needs(steps), fromKettle(steps), lengthOf(steps), scaleSteps(steps, 100).map((s) => s.to), problemsWith({ params: baseParams(r), steps, brewer: gear({ holds: 100 }), kettle: null, left: 5 })]);
   for (const name of ['Pour', 'Top up', 'Fill', 'Brew', 'Shot', '']) expect(all(called(name)), name).toBe(all(called('Anything')));
+});
+
+test('beans that reach another stage of freshness get a suggestion, from their own cups before a rule of thumb', () => {
+  const g = encore();
+  const r = recipe();
+  const old = bag({ roasted: '2026-10-01' });
+  const now = bag();
+  const params = { ...baseParams(r), grind: 12 };
+  const ask = (x: Partial<Parameters<typeof freshen>[0]> = {}) => freshen({ bag: now, recipe: r, cups: [], params, from: 'Peak', to: 'Fading', grinder: g, ...x });
+  const rule = (grind: number) => ({ change: { grind }, why: 'rule' });
+  expect(ask()).toEqual(rule(11));
+  expect(ask({ to: 'Stale' })).toEqual(rule(10));
+  expect(ask({ from: 'Stale', to: 'Peak' })).toEqual(rule(14));
+  // Finer is a higher number on some, and some are only ever a word.
+  expect(ask({ grinder: encore({ finer: 'high' }) })).toEqual(rule(13));
+  expect(ask({ params: { ...params, grind: null } })).toEqual({ change: { nudge: -1 }, why: 'rule' });
+  // Nothing to go by, nothing new, or no further the dial can go.
+  expect(ask({ from: 'Resting', to: 'Peak' })).toBeNull();
+  expect(ask({ to: 'Peak' })).toBeNull();
+  expect(ask({ from: null })).toBeNull();
+  expect(ask({ to: null })).toBeNull();
+  expect(ask({ params: { ...params, grind: 1 } })).toBeNull();
+
+  const at = (day: string, x: object, more: Partial<Cup> = {}) => cup(old, r, noon(day), { grinderId: g.id, params: { ...params, ...x }, ...more });
+  const peak = at('2026-10-15', { grind: 14 });
+  const fading = at('2026-10-28', { grind: 11, dose: 18 });
+  // The change is what carries over, not the old numbers.
+  expect(ask({ cups: [peak, fading] })).toEqual({ change: { grind: 9, dose: params.dose + 1 }, why: 'cups' });
+  // Having changed nothing is an answer too.
+  expect(ask({ cups: [peak, at('2026-10-28', { grind: 14 })] })).toBeNull();
+  // Not from a thrown-out cup, another grinder's, another coffee's, or one stage alone.
+  for (const x of [{ tossed: true }, { grinderId: 'other' }, { coffee: 'Other' }]) expect(ask({ cups: [peak, { ...fading, ...x }] })).toEqual(rule(11));
+  expect(ask({ cups: [peak] })).toEqual(rule(11));
+  // A cup of another size says nothing about strength.
+  expect(ask({ cups: [peak, at('2026-10-28', { grind: 13, dose: 30, water: 500 })] })).toEqual({ change: { grind: 11 }, why: 'cups' });
 });

@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 import { type Gear, grams, grindText, heatsItself, lengthOf, mentions, onDial, type Params, pastCoffees, ratio, type Recipe, scaleSteps, standing, startFor, type Step, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { print } from '../draft';
-import { aboutCoffee, bag, brewer, dropDials, estimated, grinder, keepDials, params, pickRecipe, recipe, recipesByName, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { aboutCoffee, bag, brewer, dropDials, estimated, grinder, keepDials, params, pickRecipe, recipe, recipesByName, stage, steps, titleOf, tryDials, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { DoseInput, Field, NumberInput, Pick, TempInput, toast } from '../ui';
 import { Swatch } from '../scene';
 import { addBrewer } from './brew';
@@ -43,7 +43,7 @@ function PastCoffees() {
 const numbers = (x: Params) => [grams(x.dose), grams(x.water), x.grind === null ? grindText(x, recipe()?.grindWord ?? '') : `Grind ${grindText(x, '')}`];
 
 function take(name: string, to: Params, its: Step[]) {
-  const undo = undoableTweak(() => tweak(plain(to), scaleSteps(plain(its), to.water)));
+  const undo = undoableTweak(() => tweak(plain(to), scaleSteps(plain(its), to.water), stage()));
   closeSheet(() => toast(`Starting from ${name}`, undo));
 }
 

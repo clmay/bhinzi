@@ -4,7 +4,7 @@ import { HUES } from './colour';
 import { cups, current, eraseAll, patch, put, remove } from './db';
 import { bag, cup, noon, recipe } from './fixtures';
 import { upgrade } from './upgrade';
-import { type Bag, BREWS, type Cup, type Recipe, startFor } from './model';
+import { type Bag, BREWS, type Cup, type Recipe, freshen, startFor } from './model';
 
 beforeEach(eraseAll);
 
@@ -60,6 +60,8 @@ test('prototype 1 data becomes bags, recipes, and cups', () => {
   // The dial-in's freshness stage decides the dose until there's a cup.
   expect(startFor(b, r, [], noon('2026-12-10')).params.dose).toBe(17);
   expect(startFor(b, r, [], noon('2026-12-28')).params.dose).toBe(18);
+  // Once it's being brewed, the next stage is offered instead.
+  expect(freshen({ bag: b, recipe: r, cups: [], params: { dose: 17, water: 280, temp: 90, grind: 12, nudge: 0 }, from: 'Peak', to: 'Fading', grinder: null })).toEqual({ change: { dose: 18 }, why: 'dial-in' });
   // A coffee without a bag comes along as a finished one, and different pours become a recipe of their own.
   const more = fromPrototype1([
     ...rows,

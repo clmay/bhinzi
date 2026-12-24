@@ -4,10 +4,10 @@ import { createMemo, For, Show } from 'solid-js';
 import { cups, gear, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Freshen, type Gear, grams, fineOf, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, type Phase, phaseOf, plural, ratio, scaleSteps, stagedSeeds, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
+import { aged, bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { Beans, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
@@ -160,7 +160,7 @@ function Because() {
     const r = recipe();
     if (!s || !r) return '';
     if (tweaked()) return `${bag() ? 'Changed for these beans' : 'Changed for this cup'}, ${ratio(p())}`;
-    if (s.seeded) return 'From your dial-in for these beans';
+    if (s.seeded) return `From your dial-in for these beans${stagedSeeds(r, bag()).length ? ' at this freshness' : ''}`;
     if (!s.cup) return bag() ? 'First cup with these beans, starting from defaults' : 'Starting from defaults';
     if (s.moved) return grinder() ? `Like your last cup, with a starting grind for the ${grinder()!.name}` : 'Like your last cup, with the method’s grind';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
@@ -180,6 +180,38 @@ function Because() {
   );
 }
 
+const STAGE: Record<Phase, string> = { Resting: 'resting', Peak: 'at their peak', Fading: 'fading', Stale: 'stale' };
+
+const WHY: Record<Freshen['why'], string> = {
+  cups: 'As you’ve done with these beans before',
+  'dial-in': 'From your dial-in for these beans',
+  rule: 'A rule of thumb: the older the beans, the finer the grind',
+};
+
+/** The beans have reached another stage of freshness: what that asks for, to be taken or left. */
+const Aged = () => (
+  <Show when={aged()}>
+    {(a) => (
+      <div class="aged" role="group" aria-label="Freshness">
+        <p>
+          {a().sameBag ? `These beans are now ${STAGE[a().to]}. Your numbers are from when they were ${STAGE[a().from]}.` : `These beans are ${STAGE[a().to]}. Your numbers are from a bag that was ${a().from === 'Peak' ? 'at its peak' : STAGE[a().from]}.`}
+        </p>
+        <p>
+          <strong>{changeText(p(), a().change, fineOf(grinder()), settings().temp)}</strong>
+          <small>{WHY[a().why]}</small>
+        </p>
+        <div>
+          <button type="button" class="pill" onClick={() => { const { change } = a(); toast('Numbers changed', undoableTweak(() => settle(change))); }}>
+            Use it
+          </button>
+          <button type="button" class="pill" onClick={() => toast('Numbers kept', undoableTweak(() => settle()))}>
+            Keep mine
+          </button>
+        </div>
+      </div>
+    )}
+  </Show>
+);
 
 export function BrewPage() {
   const unrated = createMemo(() => {
@@ -257,7 +289,7 @@ export function BrewPage() {
             </Show>
           </div>
           <Amounts />
-          <Show when={problems().length} fallback={<Because />}>
+          <Show when={problems().length} fallback={<><Because /><Aged /></>}>
             <div class="trouble" role="status">
               <For each={problems()}>{(x) => <p>{x.text}</p>}</For>
               <div>

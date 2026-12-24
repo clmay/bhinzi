@@ -214,6 +214,10 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .because { font-size: 0.9375rem; font-weight: 500; line-height: 1.3; text-wrap: balance; }
 .because button { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; padding: 8px; margin: -8px 0; }
 /* What stands in the way, on the card itself. */
+.aged { display: grid; gap: 10px; padding: 13px 15px; border-radius: 20px; background: color-mix(in oklab, var(--on) 12%, transparent); font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
+.aged strong { display: block; font-size: 1.0625rem; }
+.aged small { display: block; font-size: 0.875rem; }
+.aged > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .trouble { display: grid; gap: 10px; padding: 13px 15px; border-radius: 20px; background: var(--on); color: var(--a); font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
 .trouble > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .trouble .pill { background: var(--a); color: var(--on); }

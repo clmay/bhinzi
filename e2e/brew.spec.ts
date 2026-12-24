@@ -326,3 +326,37 @@ test('a grind that was worked out says so, until it’s changed', async ({ page 
   await page.getByRole('button', { name: 'All set' }).click();
   await expect(page.getByText('First, my own word to').first()).toBeVisible();
 });
+
+test('beans that start fading get a suggestion, to be used or not', async ({ page }) => {
+  await page.goto('./');
+  const now = Date.now();
+  const day = (n: number) => new Date(now - n * 86_400_000).toISOString().slice(0, 10);
+  const base = { createdAt: now, updatedAt: now, deletedAt: null };
+  const gear = { ...base, type: 'gear', holds: null, filters: [], min: null, max: null, step: 1, finer: 'low', start: {} };
+  const steps = [{ name: 'Steep', to: 250, secs: 60, note: '' }];
+  const records = [
+    { ...gear, id: 'gg', kind: 'grinder', name: 'Mill', brewing: 'other', min: 1, max: 40 },
+    { ...gear, id: 'gb', kind: 'brewer', name: 'Clever', brewing: 'release' },
+    { ...base, id: 'r', type: 'recipe', name: 'Clever', brewerId: 'gb', grinderId: null, dose: 15, temp: 93, grind: null, grindWord: 'Medium', filter: 'Paper', steps, seeds: [] },
+    { ...base, id: 'b', type: 'bag', name: 'Guji', roaster: '', origin: '', roasted: day(26), size: 340, gone: 0, roast: null, process: '', notes: [], link: '', hue: 'sunrise', finishedAt: null },
+    { ...base, id: 'c', type: 'cup', bagId: 'b', coffee: 'Guji', roaster: '', hue: 'sunrise', recipeId: 'r', brewerId: 'gb', method: 'Clever', at: now - 8 * 86_400_000, day: 18, params: { dose: 15, water: 250, temp: 93, grind: 20, nudge: 0 }, steps, grindWord: 'Medium', grinderId: 'gg', fine: -1, secs: 60, tossed: false, rating: 4, taste: 0, body: 0, adjust: true, note: '' },
+  ];
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ bhinzi: 5, exportedAt: now, records })) });
+  const offer = page.getByRole('group', { name: 'Freshness' });
+  const grind = (n: number) => page.getByRole('button', { name: `Grind, ${n}. Change` });
+  await expect(offer).toContainText('These beans are now fading. Your numbers are from when they were at their peak.');
+  await expect(offer).toContainText('Grind finer, 20 → 19');
+  await expect(offer).toContainText('A rule of thumb');
+  await expect(grind(20)).toBeVisible();
+  await offer.getByRole('button', { name: 'Use it' }).click();
+  await expect(grind(19)).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(grind(20)).toBeVisible();
+  await offer.getByRole('button', { name: 'Keep mine' }).click();
+  await expect(offer).toHaveCount(0);
+  // It doesn't ask again.
+  await page.reload();
+  await expect(grind(20)).toBeVisible();
+  await expect(offer).toHaveCount(0);
+});
