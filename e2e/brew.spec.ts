@@ -53,12 +53,14 @@ test('a step can wait for a tap, and take water from somewhere other than the ke
   await expect(page.getByRole('checkbox', { name: /^Have 160 g of other water ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
   await page.getByRole('button', { name: 'Start the clock' }).click();
-  // No time, so no clock. Only how long the brew has been going, at the top.
-  await expect(page.locator('.live-count time').first()).toHaveText(/0:0[1-9]/);
+  // No time, so no clock, and the time at the top holds still.
+  await page.waitForTimeout(1500);
+  await expect(page.locator('.live-count time').first()).toHaveText('0:00');
   await expect(page.getByRole('timer')).toHaveCount(0);
   // The next one has a time, and a clock.
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByRole('timer')).toHaveCount(1);
+  await expect(page.locator('.live-count time').first()).toHaveText(/0:0[1-9]/);
 });
 
 test('a top-up is a step like any other', async ({ page }) => {

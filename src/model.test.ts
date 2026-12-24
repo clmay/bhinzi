@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
   ageOn, type Bag, baseParams, brewSeconds, changeText, clock, coffeeText, cupsLeft, fineOf, fixFor, freshen, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
-  parseClock, parseNumber, parseSpoons, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, spoonsText, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
+  parseClock, parseNumber, parseSpoons, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, spoonsText, standing, startFor, startOn, suggestion, tagged, timedSoFar, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
 import { prepFor } from './prep';
@@ -117,6 +117,20 @@ test('how long a brew took, late last step and all', () => {
   expect(momentAt(l, 95_000)).toMatchObject({ index: 1, left: -5, progress: 1 });
   expect(brewSeconds(l, 95_000)).toBe(95);
   expect(brewSeconds(l, 3 * 3_600_000)).toBe(90);
+});
+
+test('a step with no time adds nothing to how long a brew took, wherever it comes', () => {
+  // Pressed at 2:05, then left on the top-up.
+  const topping = live(inverted.steps, { took: { 0: 30, 1: 60, 2: 35 } });
+  for (const at of [125, 126, 400, 9000]) {
+    expect(timedSoFar(topping, at * 1000)).toBe(125);
+    expect(brewSeconds(topping, at * 1000)).toBe(125);
+  }
+  const [bloom, steep, press] = inverted.steps;
+  const stirred = live([bloom, { name: 'Stir', to: null, secs: null, note: '' }, steep, press], { took: { 0: 30, 1: 45, 2: 60 } });
+  expect(brewSeconds(stirred, 155_000)).toBe(110);
+  // Nothing timed, nothing to tell.
+  expect(brewSeconds(live([{ ...bloom, secs: null }]), 50_000)).toBeNull();
 });
 
 test('one chime is planned: the end of the present step', () => {
@@ -263,8 +277,8 @@ test('beans that turn up were there all along', () => {
   expect(lefts({ gone: -10, fixes: [more(10)] }, [2, 4])).toEqual([170, 163, 146, 146]);
 });
 
-test('a total time is only given when it can be known', () => {
-  expect(lengthOf(inverted.steps)).toBe('2:00+');
+test('a total time counts only the steps that have one', () => {
+  expect(lengthOf(inverted.steps)).toBe('2:00');
   expect(lengthOf(TECHNIQUES.find((t) => t.brewing === 'moka')!.steps)).toBe('');
 });
 

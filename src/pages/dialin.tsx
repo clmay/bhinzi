@@ -15,7 +15,7 @@ import { beginWith } from './welcome';
 
 export type Spot = 'dose' | 'water' | 'grind' | 'temp';
 
-/** "4 steps", "2:00+" */
+/** "4 steps", "2:00" */
 export const stepFacts = (r: Pick<Recipe, 'steps'>) => [plural(r.steps.length, 'step'), lengthOf(r.steps)];
 
 /** Every recipe is here, and every brewer that hasn't got one yet: whatever they own can be brewed with. */

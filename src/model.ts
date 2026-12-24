@@ -425,8 +425,8 @@ const informs = (c: Cup, r: Recipe) => (c.brewerId || r.brewerId ? c.brewerId ==
 
 export const stepName = (s: Step, i: number) => s.name.trim() || `Step ${i + 1}`;
 
-/** How long a recipe takes: "2:00", or "1:40+" when some of its steps take as long as they take. */
-export const lengthOf = (steps: Step[]) => (timeOf(steps) ? `${clock(timeOf(steps))}${steps.some((s) => s.secs === null) ? '+' : ''}` : '');
+/** How long a recipe takes: "2:00". Only steps with a time count. */
+export const lengthOf = (steps: Step[]) => (timeOf(steps) ? clock(timeOf(steps)) : '');
 
 export const timeOf = (steps: Step[]) => steps.reduce((n, s) => n + (s.secs ?? 0), 0);
 
@@ -687,11 +687,19 @@ export function timeUp(l: Live, now: number): { at: number; last: boolean } | nu
   return left === null || left <= 0 ? null : { at: now + left * 1000, last: index === l.steps.length - 1 };
 }
 
-/** How long the brew took, ignoring a finish tapped long after the fact. */
-export function brewSeconds(l: Live, now: number): number {
-  const m = momentAt(l, now);
-  const waited = m.left === null ? m.into : Math.max(0, -m.left);
-  return Math.max(0, Math.round(waited > 600 ? m.t - waited : m.t));
+/** Seconds spent so far on the steps that have a time; it holds still during the others. null = none of them has one. */
+export function timedSoFar(l: Live, now: number): number | null {
+  if (!timeOf(l.steps)) return null;
+  const { index, into } = momentAt(l, now);
+  return l.steps.slice(0, index + 1).reduce((n, s, i) => (s.secs === null ? n : n + (i === index ? into : l.took[i])), 0);
+}
+
+/** How long the brew took, going by the steps that have a time, and ignoring a finish tapped long after the fact. */
+export function brewSeconds(l: Live, now: number): number | null {
+  const t = timedSoFar(l, now);
+  if (t === null) return null;
+  const late = Math.max(0, -(momentAt(l, now).left ?? 0));
+  return Math.round(late > 600 ? t - late : t);
 }
 
 // ---------- Words and numbers ----------

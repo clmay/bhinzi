@@ -3,7 +3,7 @@ import { Dynamic } from '@solidjs/web';
 import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from 'solid-js';
 import { cups, current, find, patchSettings, plain, settings } from '../db';
 import { Icon } from '../icons';
-import { type Bag, clock, cupsLeft, degrees, type Gear, grams, grindText, isInverted, isLow, leftIn, type Live, momentAt, plural, type Recipe, type Step, stepName, timeUp, weight } from '../model';
+import { type Bag, clock, cupsLeft, degrees, type Gear, grams, grindText, isInverted, isLow, leftIn, type Live, momentAt, plural, type Recipe, type Step, stepName, timedSoFar, timeUp, weight } from '../model';
 import { guardBack, unguard } from '../nav';
 import { abandonBrew, changeLive, finishBag, finishBrew, grinder, kettle, titleOf } from '../next';
 import { buzz, cancelChimes, keepAwake, planChimes, unlockSound } from '../platform';
@@ -24,6 +24,7 @@ export function LivePage(props: { live: Live }) {
   const [now, setNow] = createSignal(Date.now());
   const m = createMemo(() => momentAt(props.live, now()));
   const index = createMemo(() => m().index);
+  const timed = createMemo(() => timedSoFar(props.live, now()));
   const step = () => props.live.steps[index()];
   const next = () => props.live.steps[index() + 1] as Step | undefined;
   /** The numbers are up, the clock isn't running. */
@@ -354,8 +355,8 @@ export function LivePage(props: { live: Live }) {
         </button>
         <span class="live-count">
           {ready() ? recipe() && titleOf(recipe()!) : `${index() + 1} of ${props.live.steps.length}`}
-          <Show when={!ready()}>
-            <time>{clock(Math.floor(m().t))}</time>
+          <Show when={!ready() && timed() !== null}>
+            <time>{clock(Math.floor(timed()!))}</time>
           </Show>
         </span>
         <button
@@ -375,7 +376,7 @@ export function LivePage(props: { live: Live }) {
         <Show when={!ready()} fallback={<Ready />}>
           <p class="live-name">{step().to === null ? '\u00a0' : `${stepName(step(), index())} to`}</p>
           <h1>{step().to === null ? order(step(), index()) : grams(step().to!)}</h1>
-          {/* A step with no time has no clock. How long the brew has been going is at the top. */}
+          {/* A step with no time has no clock. The time at the top holds still for it too. */}
           <Show when={m().left !== null}>
             <Clock text={m().left! > 0 ? clock(Math.ceil(m().left!)) : `+${clock(Math.floor(-m().left!))}`} />
           </Show>
