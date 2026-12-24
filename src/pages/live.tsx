@@ -11,7 +11,7 @@ import { factsFor, sceneFor } from '../origin';
 import { prepFor } from '../prep';
 import { loadScene } from '../scenes';
 import type { Scene as Scenery } from '../scenes/scene';
-import { allowTilt, mustAsk, offerTilt, slosher, tiltWanted } from '../tilt';
+import { allowTilt, mustAsk, offerTilt, slosher, surface, tiltWanted } from '../tilt';
 import { ask, toast } from '../ui';
 import { openCup } from './journal';
 
@@ -138,35 +138,36 @@ export function LivePage(props: { live: Live }) {
       // Dry land until the clock starts; then the water comes in.
       base += ((props.live.startAt === null ? 0 : 0.06) - base) * 0.04;
       const level = base + shown * (1 - base);
-      const y = h * (1 - level);
       // Permission can come while the screen is open.
       if (!water && untrack(tiltWanted)) water = slosher();
       const { angle, chop } = water && !calm.matches ? water.step(t) : { angle: 0, chop: 0 };
-      const height = calm.matches ? 0 : Math.min(9 * (1 + chop), y / 2, (h - y) / 2);
       /** Level with the ground, whichever way the screen leans. */
-      const slope = -Math.tan(angle) * Math.min(1, (h - y) / 60);
-      const at = (x: number) => y + (x - w / 2) * slope;
+      const s = surface(w, h, level, angle);
+      const height = calm.matches ? 0 : Math.min(9 * (1 + chop), s.above / 2, s.depth / 2);
+      const point = (k: number, d: number) => `${(s.x + s.along.x * k + s.down.x * d).toFixed(1)}px ${(s.y + s.along.y * k + s.down.y * d).toFixed(1)}px`;
+      const far = Math.hypot(w, h);
       const points: string[] = [];
       const behind: string[] = [];
-      for (let i = 0; i <= 28; i++) {
-        const x = (i / 28) * w;
-        const dy = Math.sin(x / 95 + t / 900) * height + Math.sin(x / 41 - t / 1300) * height * 0.35;
-        points.push(`${x.toFixed(1)}px ${(at(x) + dy).toFixed(1)}px`);
-        const dz = Math.sin(x / 80 - t / 1100 + 2) * height * 1.3 - height;
-        behind.push(`${x.toFixed(1)}px ${(at(x) + dz).toFixed(1)}px`);
+      for (let i = 0; i <= 56; i++) {
+        const k = (i / 28 - 1) * far;
+        const x = k + w / 2;
+        points.push(point(k, Math.sin(x / 95 + t / 900) * height + Math.sin(x / 41 - t / 1300) * height * 0.35));
+        behind.push(point(k, Math.sin(x / 80 - t / 1100 + 2) * height * 1.3 - height));
       }
-      fill.style.clipPath = `polygon(${points.join(',')},${w}px ${h}px,0 ${h}px)`;
-      swell.style.clipPath = `polygon(${behind.join(',')},${w}px ${h}px,0 ${h}px)`;
+      const bed = `${point(far, far * 2)},${point(-far, far * 2)}`;
+      fill.style.clipPath = `polygon(${points.join(',')},${bed})`;
+      swell.style.clipPath = `polygon(${behind.join(',')},${bed})`;
       // Coming up takes the whole brew, far slower than the water. Going down, it's gone by the time the water reaches the ridge.
       const low = rising ? 1 - level : Math.min(1, level / 0.56);
       page.style.setProperty('--low', low.toFixed(4));
       if (shine) {
-        shine.style.transform = `translateY(${y.toFixed(1)}px)`;
-        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.82 - level) * 8)));
+        shine.style.transform = `translateY(${(h * (1 - level)).toFixed(1)}px)`;
+        shine.style.opacity = String(props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (1 - low) * 3, (0.82 - level) * 8, 4 * Math.cos(angle) - 2.6)));
       }
-      const bob = `translateY(${(y + Math.sin(t / 900) * height * 0.5).toFixed(1)}px) rotate(${Math.atan(slope).toFixed(4)}rad)`;
+      const up = Math.sin(t / 900) * height * 0.5;
+      const bob = `translate(${(s.middle.x - w / 2 + s.down.x * up).toFixed(1)}px, ${(s.middle.y + s.down.y * up).toFixed(1)}px) rotate(${(-angle).toFixed(4)}rad)`;
       // Out of sight before the start, and gone again before it bumps into the buttons at the top.
-      const seen = props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (y - 70) / 60));
+      const seen = props.live.startAt === null ? 0 : Math.max(0, Math.min(1, (s.above - 70) / 60));
       for (const el of floats) {
         el.style.transform = bob;
         el.style.opacity = String(seen);
