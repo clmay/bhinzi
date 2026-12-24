@@ -25,6 +25,8 @@ jobs:
 
   browsers:
     strategy:
+      # One browser's trouble shouldn't hide another's.
+      fail-fast: false
       matrix:
         project: [android, iphone, firefox]
     name: ${{ matrix.project }}
