@@ -56,7 +56,7 @@ export function prepFor(a: {
 
   if (b === 'drip') add('go', 'Switch the machine on');
   else if (b === 'moka') add('basket', 'Fill the basket', 'Level the coffee, but don’t press down');
-  else if (b === 'espresso') add('scale', 'Put the cup on the scale and set the scale to zero');
-  else add('scale', `Add the coffee, put the ${b === 'aeropress' || b === 'french' ? 'press' : 'brewer'} on the scale, and set the scale to zero`);
+  else if (b === 'espresso') add('scale', 'Put the cup on the scale and zero the scale');
+  else add('scale', `Add the coffee, put the ${b === 'aeropress' || b === 'french' ? 'press' : 'brewer'} on the scale, and zero the scale`);
   return out;
 }
