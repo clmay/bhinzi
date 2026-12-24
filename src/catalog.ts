@@ -87,32 +87,33 @@ export const az = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }
 
 /**
  * By make, then model. What fits as typed comes before what fits with a slip or two, and that before what fits only in part:
- * those are guesses, and nothing is taken for certain. With nothing typed, it's everything there is for that way of brewing.
+ * those are guesses, and nothing is taken for certain. With nothing typed, it's everything there is. Asked for one way of
+ * brewing, it's never anything else, whatever is typed.
  */
 export function search(all: Model[], query: string, brewing?: Brewing): Match[] {
   const words = fold(query).split(' ').filter(Boolean);
   const joined = words.join('');
   if (query.trim() && !words.length) return [];
-  const found: { m: Model; other: number; missed: number; slipped: number }[] = [];
+  const found: { m: Model; missed: number; slipped: number }[] = [];
   for (const m of all) {
-    const other = !brewing || m.gear.brewing === brewing ? 0 : 1;
+    if (brewing && m.gear.brewing !== brewing) continue;
     if (!words.length) {
-      if (!other) found.push({ m, other, missed: 0, slipped: 0 });
+      found.push({ m, missed: 0, slipped: 0 });
       continue;
     }
     const name = fold(m.name).split(' ');
     if (joined.length > 2 && name.join('').includes(joined)) {
-      found.push({ m, other, missed: 0, slipped: 0 });
+      found.push({ m, missed: 0, slipped: 0 });
       continue;
     }
     const hits = words.map((w) => fits(w, name));
     const missed = hits.filter((h) => !h).length;
     // At least half of it, and more than a stray letter or number.
     if (missed === words.length || missed * 2 > words.length || (words.length > 1 && !words.some((w, i) => hits[i] && w.length > 2))) continue;
-    found.push({ m, other, missed, slipped: hits.some((h) => h === 1) ? 1 : 0 });
+    found.push({ m, missed, slipped: hits.some((h) => h === 1) ? 1 : 0 });
   }
   return found
-    .sort((a, b) => a.other - b.other || a.missed - b.missed || a.slipped - b.slipped || az(a.m.make, b.m.make) || az(a.m.model, b.m.model))
+    .sort((a, b) => a.missed - b.missed || a.slipped - b.slipped || az(a.m.make, b.m.make) || az(a.m.model, b.m.model))
     .map(({ m, missed }) => ({ m, sure: !missed }));
 }
 

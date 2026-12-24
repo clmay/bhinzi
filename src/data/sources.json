@@ -343,11 +343,6 @@
    "n": 3
   },
   {
-   "name": "cafune.ca",
-   "url": "https://cafune.ca/products/delter-coffee-press",
-   "n": 3
-  },
-  {
    "name": "cosori.com",
    "url": "https://cosori.com/products/cosori-1-7l-electric-kettle-with-tea-infuser-temperature-control",
    "n": 3
@@ -455,6 +450,11 @@
   {
    "name": "cafemystiquecoffeeshop.com",
    "url": "https://cafemystiquecoffeeshop.com/product/bodum-eileen-french-press-3cups/",
+   "n": 2
+  },
+  {
+   "name": "cafune.ca",
+   "url": "https://cafune.ca/products/cafec-tsubame-drip-pot-pro",
    "n": 2
   },
   {

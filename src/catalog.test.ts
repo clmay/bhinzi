@@ -44,3 +44,12 @@ test('never takes a guess for an answer', async () => {
   expect(search(all, 'ハリオ')).toEqual([]);
   expect(search(all, 'chemx')[0]?.sure).not.toBe(false);
 });
+
+test('a list for one way of brewing holds nothing else, whatever is typed', async () => {
+  const all = await catalogue('brewer');
+  const ways = [...new Set(all.map((m) => m.gear.brewing))];
+  const typed = ['', ...new Set(all.flatMap((m) => [m.make, m.name, m.make.slice(0, 3)])), 'espresso', 'press', 'coffee', '12'];
+  for (const way of ways) for (const q of typed) expect(search(all, q, way).filter((x) => x.m.gear.brewing !== way).map((x) => x.m.name), `${way}: ${q}`).toEqual([]);
+  expect(search(all, 'breville', 'espresso').length).toBeGreaterThan(5);
+  expect(search(all, 'breville', 'drip').length).toBeGreaterThan(1);
+});
