@@ -2,7 +2,7 @@
 import { PLAIN, wear } from '../colour';
 import type { JSX } from '@solidjs/web';
 import { createMemo, For, Show } from 'solid-js';
-import { cups, find, gear, patchSettings, plain, recipes, settings } from '../db';
+import { cups, find, gear, gearByName, patchSettings, plain, recipes, settings } from '../db';
 import { Icon } from '../icons';
 import {
   ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
@@ -77,7 +77,7 @@ function pickBeans() {
 
 /** Every recipe, and every brewer that hasn't got one yet: whatever they own can be brewed with. */
 function pickRecipe() {
-  const bare = () => gear('brewer').filter((g) => !recipes().some((r) => r.brewerId === g.id));
+  const bare = () => gearByName('brewer').filter((g) => !recipes().some((r) => r.brewerId === g.id));
   const way = (id: string | null) => find<Gear>('gear', id)?.brewing ?? 'other';
   openSheet({
     title: 'How are you brewing?',

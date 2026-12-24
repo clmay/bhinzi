@@ -1,7 +1,7 @@
 // Every cup, and the one sheet that rates, notes, and corrects it.
 import { PLAIN, wear } from '../colour';
 import { createMemo, For, Show } from 'solid-js';
-import { bagOf, bags, cups, current, find, gear, patch, settings } from '../db';
+import { bagOf, bags, cups, current, find, gearByName, patch, settings } from '../db';
 import { Icon } from '../icons';
 import {
   ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, isoDay, methodOf, onDial, parseClock, plural, ratio, roastWord, suggestion, timeOfDay, toC, toF,
@@ -22,7 +22,7 @@ const about = (c: Cup) => {
 
 /** Every brewer, and an AeroPress both ways up. */
 const methods = () =>
-  gear('brewer').flatMap((g) => [{ value: g.id, label: g.name }, ...(g.brewing === 'aeropress' ? [{ value: `${g.id}|inverted`, label: `${g.name}, inverted` }] : [])]);
+  gearByName('brewer').flatMap((g) => [{ value: g.id, label: g.name }, ...(g.brewing === 'aeropress' ? [{ value: `${g.id}|inverted`, label: `${g.name}, inverted` }] : [])]);
 
 /** `justMade`: opened to be rated, so the rest stays out of the way. */
 export function openCup(id: string, justMade = false, then?: () => void) {

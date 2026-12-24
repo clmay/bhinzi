@@ -168,6 +168,8 @@ export const gear = (kind?: GearKind) =>
   list<Gear>('gear')
     .filter((g) => !kind || g.kind === kind)
     .sort((a, b) => a.createdAt - b.createdAt);
+/** To choose from: names begin with the make. */
+export const gearByName = (kind: GearKind) => gear(kind).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 export const trash = () =>
   Object.values(state.recs)
     .filter((r) => r.deletedAt !== null)

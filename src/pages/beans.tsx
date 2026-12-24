@@ -95,7 +95,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
           </button>
         )}
       </Show>
-      <TextField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} known={known((b) => b.roaster)} />
+      <TextField label="Roaster" value={props.bag.roaster} onChange={(roaster) => props.edit({ roaster })} known={known((b) => b.roaster).sort((a, b) => a.localeCompare(b))} />
       <SearchField label="Origin" value={props.bag.origin} onChange={(origin) => props.edit({ origin })} search={(typed) => searchPlaces(typed, known((b) => b.origin))} placeholder="Where it grew" hint={lacksCountry(props.bag.origin) ? 'Add the country to see its landscape while you brew.' : undefined} />
       <Field label="Roasted on">
         {(id) => (
@@ -112,7 +112,7 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
         </summary>
         <Words label="Tasting notes" value={props.bag.notes} known={known((b) => b.notes)} onChange={(notes) => props.edit({ notes })} placeholder="peach, cinnamon" />
         <RoastSlider value={props.bag.roast} onChange={(roast) => props.edit({ roast })} />
-        <TextField label="Process" value={props.bag.process} onChange={(process) => props.edit({ process })} known={known((b) => b.process)} placeholder="Washed, natural" />
+        <TextField label="Process" value={props.bag.process} onChange={(process) => props.edit({ process })} known={known((b) => b.process).sort((a, b) => a.localeCompare(b))} placeholder="Washed, natural" />
         <Field label="Price">
           {(id) => (
             <NumberInput

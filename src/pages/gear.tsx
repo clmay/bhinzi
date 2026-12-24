@@ -1,7 +1,7 @@
 // Brewers, grinders, and kettles: find yours by typing, or describe it by hand.
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js';
 import { blankGear, catalogue, factOf, type Match, type Model, search } from '../catalog';
-import { current, find, gear, patch, patchSettings, recipes, undoable } from '../db';
+import { current, find, gear, gearByName, patch, patchSettings, recipes, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, type Gear, type GearKind, type Recipe } from '../model';
 import { closeSheet, openSheet } from '../nav';
@@ -83,7 +83,7 @@ export function openGearSearch(
   let last: { all: Model[]; text: string; out: Match[] } | undefined;
   const found = () => {
     const now = { all: all(), text: text() };
-    if (last?.all !== now.all || last.text !== now.text) last = { ...now, out: search(now.all, now.text, options.brewing).slice(0, 40) };
+    if (last?.all !== now.all || last.text !== now.text) last = { ...now, out: search(now.all, now.text, options.brewing) };
     return last.out;
   };
   openSheet({
@@ -282,7 +282,7 @@ export function openGrinders() {
     title: 'Your grinders',
     view: () => (
       <div class="picks">
-        <For each={gear('grinder')}>
+        <For each={gearByName('grinder')}>
           {(g) => (
             <div class={['pick', { on: grinder()?.id === g.id }]}>
               <button type="button" class="pick-main" onClick={() => { use(g); closeSheet(); }}>
@@ -332,7 +332,7 @@ export function GearList() {
         </div>
       ),
     });
-  const rows = createMemo(() => [...gear('brewer'), ...gear('grinder'), ...gear('kettle')]);
+  const rows = createMemo(() => [...gearByName('brewer'), ...gearByName('grinder'), ...gearByName('kettle')]);
   return (
     <section>
       <div class="section-head">

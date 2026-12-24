@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest';
-import { catalogue, search } from './catalog';
+import { catalogue, type Model, search } from './catalog';
+import type { Brewing } from './model';
+
+const az = new Intl.Collator('en', { numeric: true, sensitivity: 'base' }).compare;
 
 test('finding gear the way people type it', async () => {
   const brewers = await catalogue('brewer');
@@ -14,8 +17,24 @@ test('finding gear the way people type it', async () => {
   expect(top('encore', grinders)).toBe('Baratza Encore');
   expect(top('barratza', grinders)).toMatch(/Baratza/);
   expect(top('commandante', grinders)).toMatch(/Comandante/);
-  // The best known of each make, not every model of one.
-  expect(search(grinders, '').slice(0, 6).map((x) => x.m.name)).toContain('Baratza Encore');
+});
+
+test('gear is listed by make, then model', async () => {
+  const order = (q: string, all: Model[], b?: Brewing) => search(all, q, b).map((x) => x.m);
+  const sorted = (all: Model[]) => all.every((m, i) => !i || az(all[i - 1].make, m.make) < 0 || (all[i - 1].make === m.make && az(all[i - 1].model, m.model) <= 0));
+  for (const kind of ['brewer', 'grinder', 'kettle'] as const) {
+    const all = await catalogue(kind);
+    expect(order('', all)).toHaveLength(all.length);
+    expect(sorted(order('', all)), kind).toBe(true);
+  }
+  const brewers = await catalogue('brewer');
+  const presses = order('', brewers, 'french');
+  expect(presses.length).toBeGreaterThan(5);
+  expect(presses.every((m) => m.gear.brewing === 'french') && sorted(presses)).toBe(true);
+  expect(sorted(order('hario', brewers))).toBe(true);
+  // As typed, before near misses.
+  const near = search(brewers, 'melita').findIndex((x) => x.m.make !== 'Melitta');
+  expect(near === -1 || near > 0).toBe(true);
 });
 
 test('never takes a guess for an answer', async () => {

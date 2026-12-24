@@ -1,7 +1,7 @@
 // Recipes: start from a ready-made one, change anything.
 import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
-import { cups, current, find, fresh, gear, patch, patchSettings, put, recipes, settings, undoable } from '../db';
+import { cups, current, find, fresh, gear, gearByName, patch, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, settleTopUp, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, openSheet } from '../nav';
@@ -37,7 +37,7 @@ export function openNewRecipe(then: (id: string) => void) {
     view: () => (
       <div class="picks">
         <p class="lead">What is it for?</p>
-        <For each={gear('brewer')}>
+        <For each={gearByName('brewer')}>
           {(g) => (
             <button type="button" class="pick" onClick={() => closeSheet(() => openTechniques(g, then))}>
               <WayIcon brewing={g.brewing} />
@@ -207,7 +207,7 @@ export function openRecipe(id: string, drop?: () => void) {
                   }}
                 >
                   <option value="">Not set</option>
-                  <For each={gear('brewer')}>{(g) => <option value={g.id}>{g.name}</option>}</For>
+                  <For each={gearByName('brewer')}>{(g) => <option value={g.id}>{g.name}</option>}</For>
                   <option value="+">Another brewer…</option>
                 </select>
               )}
