@@ -640,7 +640,8 @@ details[open] summary svg { rotate: 180deg; }
 .row, .card.bag { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .head-btns { display: flex; align-items: center; gap: 20px; }
 .away { visibility: hidden; }
-[inert] { opacity: 0.4; }
+/* The water on the brew screen is inert as well, but only because it's a picture. */
+[inert]:not(.live-fill) { opacity: 0.4; }
 .mark { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 13px; box-shadow: inset 0 0 0 2px var(--soft); }
 .mark svg { opacity: 0; }
 [aria-pressed='true'] > .mark { background: var(--ink); color: var(--page); box-shadow: none; }
