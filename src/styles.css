@@ -563,6 +563,7 @@ details[open] summary svg { rotate: 180deg; }
 .live-clock .colon { width: 0.3em; }
 .live-clock.quiet { opacity: 0.8; }
 .live-note { font-size: 1.25rem; font-weight: 500; line-height: 1.3; min-height: 2.6em; max-width: 26em; text-wrap: balance; }
+.live h1 + .live-note { margin-top: 12px; }
 /* Something to read, kept quiet: it must never compete with the step. */
 .fact-place { display: flex; align-items: flex-end; min-height: 72px; margin-bottom: 14px; }
 .fact { width: fit-content; max-width: 100%; margin: 0; padding: 11px 15px; border-radius: 16px; background: color-mix(in srgb, var(--sky) 72%, transparent); font-size: 1.0625rem; font-weight: 500; line-height: 1.35; text-wrap: balance; animation: show 0.8s; }

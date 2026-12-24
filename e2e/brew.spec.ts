@@ -52,8 +52,28 @@ test('a step can wait for a tap, and take water from somewhere other than the ke
   await expect(page.getByRole('checkbox', { name: /^Have 160 g of other water ready/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
   await page.getByRole('button', { name: 'Start the clock' }).click();
-  // Counts up from nothing, with no time to run out.
-  await expect(page.getByRole('timer').or(page.locator('.live')).first()).toContainText(/0\s*:\s*0\s*[1-3]/);
+  // No time, so no clock. Only how long the brew has been going, at the top.
+  await expect(page.locator('.live-count time').first()).toHaveText(/0:0[1-9]/);
+  await expect(page.getByRole('timer')).toHaveCount(0);
+  // The next one has a time, and a clock.
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.getByRole('timer')).toHaveCount(1);
+});
+
+test('a top-up is a step like any other', async ({ page }) => {
+  await withAeroPress(page);
+  await page.getByRole('button', { name: /^Water, 200 g/ }).click();
+  await sheet(page).getByRole('button', { name: 'Add a step' }).click();
+  const top = sheet(page, 'Dial in').getByRole('listitem').last();
+  await top.getByRole('combobox').fill('Top up');
+  await top.getByLabel('Pour').fill('50');
+  const time = top.getByLabel('Time');
+  await expect(time).toHaveAttribute('placeholder', 'Until I tap');
+  await time.fill('0:20');
+  await time.press('Enter');
+  await expect(time).toHaveValue('0:20');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Top up' })).toContainText('0:20');
 });
 
 test('Back closes a sheet and leaves the page where it was', async ({ page }) => {

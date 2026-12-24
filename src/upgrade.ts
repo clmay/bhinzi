@@ -1,5 +1,5 @@
 // Tags weren't always lower case, and a roast was one of three words. Prototype 2 kept a brewer's size on the recipe and knew nothing of grinders. Bring its records up to date.
-import { type Brewing, isInverted, scaleSteps, settleTopUp, tagged } from './model';
+import { type Brewing, isInverted, scaleSteps, tagged } from './model';
 
 type Raw = Record<string, any>;
 
@@ -114,10 +114,9 @@ function reworded(r: Raw): Raw {
       return { ...s, secs: 10, note: SETTLES[s.note] };
     }
     const hit = REWORDED.find(([name, was, , secs]) => s.name === name && s.note === was && (secs === undefined || secs === s.secs));
-    const now: Raw = settleTopUp({ ...s, name: s.name, ...(hit ? { note: hit[2], ...(hit[3] ? { secs: null } : {}) } : {}) });
-    if (!hit && now.secs === s.secs && now.elsewhere === s.elsewhere) return s;
+    if (!hit) return s;
     changed = true;
-    return now;
+    return { ...s, note: hit[2], ...(hit[3] ? { secs: null } : {}) };
   });
   const seeds = Array.isArray(r?.seeds) ? r.seeds.map(reworded) : [];
   const reseed = seeds.some((s: Raw, i: number) => s !== r.seeds[i]);

@@ -267,7 +267,7 @@ export function LivePage(props: { live: Live }) {
     <>
       <p class="live-name">{step().to === null ? 'First' : `First, ${lead(step())[0].toLowerCase()}${lead(step()).slice(1)}`}</p>
       <h1>{step().to === null ? order(step(), 0) : grams(step().to!)}</h1>
-      <Clock text={clock(step().secs ?? 0)} quiet />
+      <Show when={step().secs}>{(secs) => <Clock text={clock(secs())} quiet />}</Show>
       <p class="live-note">{advice(step())}</p>
     </>
   );
@@ -379,7 +379,8 @@ export function LivePage(props: { live: Live }) {
         <Show when={!ready()} fallback={<Ready />}>
           <p class="live-name">{step().to === null ? '\u00a0' : lead(step())}</p>
           <h1>{step().to === null ? order(step(), index()) : grams(step().to!)}</h1>
-          <Show when={m().left !== null} fallback={<Clock text={clock(Math.floor(m().into))} quiet />}>
+          {/* A step with no time has no clock. How long the brew has been going is at the top. */}
+          <Show when={m().left !== null}>
             <Clock text={m().left! > 0 ? clock(Math.ceil(m().left!)) : `+${clock(Math.floor(-m().left!))}`} />
           </Show>
           <p class="live-note">{advice(step())}</p>

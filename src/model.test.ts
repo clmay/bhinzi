@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, isTopUp, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay, settleTopUp,
+  ageOn, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
   parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
@@ -437,13 +437,10 @@ test('only a step that the clock ends or paces has a time', () => {
   ]);
 });
 
-test('nothing ready-made is topped up, a top-up is never from the kettle to begin with, and what we wrote is already in today’s words', () => {
+test('nothing ready-made is topped up, and what we wrote is already in today’s words', () => {
   for (const t of TECHNIQUES) {
-    for (const s of t.steps) expect(isTopUp(s) || !!s.elsewhere, `${t.how} ${s.name}`).toBe(false);
+    for (const s of t.steps) expect(/^top/i.test(s.name) || !!s.elsewhere, `${t.how} ${s.name}`).toBe(false);
     const r = { id: 'r', type: 'recipe', brewerId: null, dose: t.dose, steps: t.steps, seeds: [] };
     expect(upgrade([r]), t.how).toEqual([]);
   }
-  expect(settleTopUp({ name: 'Top up', secs: 20 })).toEqual({ name: 'Top up', secs: null, elsewhere: true });
-  expect(['Top off', 'top-up', 'Bypass', 'Topping up'].every((name) => isTopUp({ name }))).toBe(true);
-  expect(['Stop', 'Pour', 'Top of the pour', ''].some((name) => isTopUp({ name }))).toBe(false);
 });

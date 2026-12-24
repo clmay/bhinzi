@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { factOf } from '../catalog';
 import { cups, current, find, fresh, gear, gearByName, patchSettings, put, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
-import { type Brewing, clock, type Gear, grams, isInverted, isTopUp, lengthOf, onDial, parseClock, poured, type Recipe, repour, sameSteps, saysWay, scaleSteps, settleTopUp, type Step, toC, toF, waterOf } from '../model';
+import { type Brewing, clock, type Gear, grams, isInverted, lengthOf, onDial, parseClock, poured, type Recipe, repour, sameSteps, saysWay, scaleSteps, type Step, toC, toF, waterOf } from '../model';
 import { closeSheet, type Form, leave, openSheet } from '../nav';
 import { brewer, deleteWithUndo, grinder, recipe, titleOf } from '../next';
 import { type NewRecipe, recipeFor, type Technique, TECHNIQUES } from '../presets';
@@ -129,7 +129,7 @@ function openTechniques(g: Gear, then: (id: string) => void) {
 
 /** Every step with its pour, what the scale reads after it, and its time. Used for a recipe and for a coffee's dial-in. */
 export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn: (all: Step[]) => Step[]) => void }) {
-  const set = (i: number, change: Partial<Step>) => props.change((all) => all.map((s, k) => (k === i ? settleTopUp({ ...s, ...change }) : s)));
+  const set = (i: number, change: Partial<Step>) => props.change((all) => all.map((s, k) => (k === i ? { ...s, ...change } : s)));
   /** Machines and pots take their water in one go. */
   const pours = () => !['espresso', 'drip', 'moka'].includes(props.brewing ?? 'other');
   /** A scale only counts up. */
@@ -145,16 +145,14 @@ export function StepList(props: { steps: Step[]; brewing?: Brewing; change: (fn:
                 <IconButton icon="up" label="Move up" disabled={i === 0} onClick={() => props.change((all) => all.map((x, k) => (k === i - 1 ? all[i] : k === i ? all[i - 1] : x)))} />
                 <IconButton icon="trash" label="Remove step" disabled={props.steps.length === 1} onClick={() => props.change((all) => all.filter((_, k) => k !== i))} />
               </div>
-              <div class={['grid', { three: pours() && !isTopUp(s()) }]}>
+              <div class={['grid', { three: pours() }]}>
                 <Show when={pours()}>
                   <Field label="Pour">{(f) => <NumberInput id={f} unit="g" placeholder="None" value={falls(i) ? null : poured(props.steps, i)} onChange={(n) => props.change((all) => repour(all, i, n))} />}</Field>
                 </Show>
                 <Field label={props.brewing === 'espresso' ? 'Out' : 'Scale reads'}>{(f) => <NumberInput id={f} unit="g" placeholder={pours() ? '–' : 'No water'} value={s().to} onChange={(to) => set(i, { to: to || null })} />}</Field>
-                <Show when={!isTopUp(s())}>
-                  <Field label="Time">
-                    {(f) => <NumberInput id={f} placeholder="Until I tap" parse={parseClock} format={clock} value={s().secs} onChange={(secs) => set(i, { secs: secs || null })} />}
-                  </Field>
-                </Show>
+                <Field label="Time">
+                  {(f) => <NumberInput id={f} placeholder="Until I tap" parse={parseClock} format={clock} value={s().secs} onChange={(secs) => set(i, { secs: secs || null })} />}
+                </Field>
               </div>
               <Show when={falls(i)}>
                 <p class="warn">An earlier step already reads more than this.</p>
