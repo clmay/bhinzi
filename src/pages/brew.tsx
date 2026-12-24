@@ -302,26 +302,24 @@ export function BrewPage() {
             </div>
           </Show>
           <Weave hue={bag()?.hue ?? PLAIN} />
-          <div class="method">
-            <WayIcon brewing={brewer()?.brewing ?? 'other'} />
-            <span class="method-name">
-              <strong>{titleOf(recipe()!)}</strong>
-              <Show when={recipe()!.filter}>
-                <small>{recipe()!.filter} filter</small>
-              </Show>
-            </span>
-            <button type="button" class="pill" onClick={pickRecipe}>
-              <Icon name="swap" size={17} />
-              Method
+          <div class="setup">
+            <button type="button" class="tool method" aria-label={`Method ${titleOf(recipe()!)}${recipe()!.filter ? ` ${recipe()!.filter} filter` : ''}. Change`} onClick={pickRecipe}>
+              <WayIcon brewing={brewer()?.brewing ?? 'other'} />
+              <span class="method-name">
+                <strong>{titleOf(recipe()!)}</strong>{' '}
+                <Show when={recipe()!.filter}>
+                  <small>{recipe()!.filter} filter</small>
+                </Show>
+              </span>
             </button>
+            <Show when={brewer()?.brewing === 'aeropress'}>
+              <div class="flip" role="group" aria-label="Which way up">
+                <button type="button" aria-pressed={isInverted(recipe()!) ? 'false' : 'true'} onClick={() => turnOver(false)}>Upright</button>
+                <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
+              </div>
+            </Show>
+            <Tools />
           </div>
-          <Show when={brewer()?.brewing === 'aeropress'}>
-            <div class="flip" role="group" aria-label="Which way up">
-              <button type="button" aria-pressed={isInverted(recipe()!) ? 'false' : 'true'} onClick={() => turnOver(false)}>Upright</button>
-              <button type="button" aria-pressed={isInverted(recipe()!) ? 'true' : 'false'} onClick={() => turnOver(true)}>Inverted</button>
-            </div>
-          </Show>
-          <Tools />
           <Amounts />
           <Show when={problems().length} fallback={<Because />}>
             <div class="trouble" role="status">

@@ -2,7 +2,7 @@ import { expect, sheet, tab, test, withAeroPress, withSample } from './app';
 
 test('from nothing to a rated cup in the journal, still there after a reload', async ({ page }) => {
   await withAeroPress(page);
-  await expect(page.getByRole('button', { name: 'Inverted' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Inverted', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Start brewing' }).click();
   await expect(page.getByRole('checkbox', { name: /^Stand the press upside down/ })).toBeVisible();
   await page.getByRole('button', { name: 'All set' }).click();
@@ -70,10 +70,10 @@ test('two methods for one AeroPress are told apart everywhere, and neither is to
   await withAeroPress(page);
   const main = page.getByRole('main');
   await expect(main.getByText('AeroPress Original, inverted')).toBeVisible();
-  await page.getByRole('button', { name: 'Upright' }).click();
+  await page.getByRole('button', { name: 'Upright', exact: true }).click();
   await expect(main.getByText('AeroPress Original, upright')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Method', exact: true }).click();
+  await page.getByRole('button', { name: /^Method / }).click();
   for (const way of ['inverted', 'upright']) await expect(sheet(page).getByText(`AeroPress Original, ${way}`)).toBeVisible();
   // A new one is upright or inverted, and that's all there is to choose.
   await sheet(page).getByRole('button', { name: 'Add a method', exact: true }).click();
@@ -129,7 +129,7 @@ test('a machine that heats its own water asks for no kettle', async ({ page }) =
   await withSample(page);
   const main = page.getByRole('main');
   await expect(main.getByRole('button', { name: /^Kettle / })).toBeVisible();
-  await main.getByRole('button', { name: 'Method', exact: true }).click();
+  await main.getByRole('button', { name: /^Method / }).click();
   await sheet(page).getByRole('button', { name: /Bambino|Gaggia|espresso/i }).first().click();
   await expect(main.getByRole('button', { name: /^Grinder / })).toBeVisible();
   await expect(main.getByRole('button', { name: /^Kettle / })).toHaveCount(0);

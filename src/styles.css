@@ -186,20 +186,22 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .no-beans .btn { width: 100%; min-height: 66px; border-radius: 20px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
 .no-beans p { font-size: 0.9375rem; font-weight: 500; }
 .pill { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; background: color-mix(in srgb, var(--on) 11%, transparent); font-size: 0.9375rem; font-weight: 600; }
-.method { display: flex; align-items: center; gap: 10px; margin-right: -4px; }
-.method .way { width: 38px; height: 38px; margin-left: -4px; color: inherit; }
-.method-name { flex: 1; min-width: 0; line-height: 1.15; }
-.method strong { display: block; font-size: 1.1875rem; font-weight: 700; letter-spacing: -0.02em; }
-.method small { font-weight: 500; }
-.flip { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 18px; background: color-mix(in srgb, var(--on) 12%, transparent); }
-.flip button { min-height: 44px; border-radius: 14px; font-size: 0.9375rem; font-weight: 600; text-align: center; }
-.flip [aria-pressed='true'] { background: var(--on); color: var(--a); }
-/* The grinder and kettle: buttons like the pills, quieter than the method above them. */
+/* What it's made with: the method across the card, and the grinder and kettle under it. */
+.setup { display: grid; gap: 8px; }
 .tools { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .tool { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 14px 0 10px; border-radius: 22px; background: color-mix(in srgb, var(--on) 11%, transparent); font-size: 0.9375rem; font-weight: 600; }
 .tool svg { flex: none; }
 .tool .way { width: 26px; height: 26px; color: inherit; }
 .tool span { min-width: 0; }
+/* The filter is there if there's room for it beside the name; if not, it drops out of sight below. */
+.method .method-name { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 10px; height: 1.4em; font-size: 1.0625rem; line-height: 1.4; }
+.method strong { max-width: 100%; font-weight: 700; letter-spacing: -0.02em; }
+.method small { font-size: 0.875rem; font-weight: 500; }
+/* Slim to the eye, but not to the finger. */
+.flip { display: grid; grid-template-columns: 1fr 1fr; padding: 2px; border-radius: 15px; background: color-mix(in srgb, var(--on) 12%, transparent); }
+.flip button { position: relative; min-height: 26px; border-radius: 13px; font-size: 0.8125rem; font-weight: 600; text-align: center; }
+.flip button::after { content: ''; position: absolute; inset: -6px 0; }
+.flip [aria-pressed='true'] { background: var(--on); color: var(--a); }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .tile { position: relative; display: grid; align-content: space-between; min-width: 0; min-height: 64px; padding: 8px 14px 7px; border-radius: 18px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); }
