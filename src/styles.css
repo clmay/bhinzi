@@ -180,9 +180,12 @@ a.text-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .hero-top .roaster { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero > * { min-width: 0; }
 /* One line each, however long the name: enough to see it's the right one. */
-.hero h2, .method strong, .tool span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hero h2 { font-size: clamp(26px, 8vw, 34px); font-weight: 800; line-height: 1.2; letter-spacing: -0.04em; margin: 0 0 2px; }
+.bag-name span, .method strong, .tool span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero h2 { display: flex; font-size: clamp(26px, 8vw, 34px); font-weight: 800; line-height: 1.2; letter-spacing: -0.04em; margin: 0 0 2px; }
 .hero h2.long { font-size: 1.5rem; }
+/* The padding is more to tap, and takes up no room. */
+.bag-name { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 0 12px; margin: -4px 0 -12px; }
+.bag-name span { min-width: 0; }
 .no-beans { display: grid; justify-items: center; gap: 8px; padding: 4px 0 2px; }
 .no-beans .btn { width: 100%; min-height: 66px; border-radius: 20px; background: color-mix(in srgb, #fff var(--pane, 34%), transparent); font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
 .no-beans p { font-size: 0.9375rem; font-weight: 500; }

@@ -264,7 +264,16 @@ export function BrewPage() {
               </button>
             </div>
             <div>
-              <h2 class={{ long: (bag()?.name.length ?? 0) > 24 }}>{bag()?.name ?? 'No beans picked'}</h2>
+              <h2 class={{ long: (bag()?.name.length ?? 0) > 24 }}>
+                <Show when={bag()} fallback="No beans picked">
+                  {(b) => (
+                    <button type="button" class="bag-name" onClick={() => openBag(b().id)}>
+                      <span>{b().name}</span>
+                      <Icon name="right" size={20} />
+                    </button>
+                  )}
+                </Show>
+              </h2>
               <Show when={bag()}>{(b) => <BagFacts bag={b()} dose={p().dose} />}</Show>
             </div>
           </Show>

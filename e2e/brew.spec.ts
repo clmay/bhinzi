@@ -426,3 +426,14 @@ test.describe('on a slow connection', () => {
     await page.waitForTimeout(300);
   });
 });
+
+test('the coffee’s name on the card opens its bag', async ({ page }) => {
+  await withSample(page);
+  const name = page.getByRole('region', { name: 'Your next cup' }).getByRole('heading').getByRole('button');
+  const coffee = await name.innerText();
+  await name.click();
+  await expect(sheet(page).getByRole('combobox', { name: 'Name' })).toHaveValue(coffee);
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(name).toBeVisible();
+});
