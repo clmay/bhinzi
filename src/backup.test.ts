@@ -209,7 +209,7 @@ test('what is in a backup, at this format', () => {
       "params": "dose grind nudge temp water",
       "recipe": "brewerId createdAt deletedAt dose filter grind grindWord grinderId id inverted name sample seeds steps temp type updatedAt",
       "seed": "at coffee params phase steps",
-      "settings": "bagId bagUnit createdAt deletedAt dials facts grinderId id kettleId live lowBy lowCups lowWeight recipeId sample sampled sound temp type updatedAt welcomed",
+      "settings": "bagId bagUnit createdAt deletedAt dials facts grinderId id kettleId live lowBy lowCups lowWeight recipeId sample sampled sound spoon temp type updatedAt welcomed",
       "step": "elsewhere name note secs to",
     }
   `);

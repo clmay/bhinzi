@@ -133,6 +133,8 @@ export interface Cup extends Base {
   grinderId: string | null;
   /** What one step finer adds to the grind on that grinder (−1 on most). */
   fine: number;
+  /** Grams in the tablespoon the coffee was measured with, if it was. */
+  spoon?: number;
   /** Seconds the brew took; null if it was logged without the timer. */
   secs: number | null;
   /** Espresso: `water` is what came out. */
@@ -152,6 +154,8 @@ export interface Settings extends Base {
   type: 'settings';
   temp: 'C' | 'F';
   bagUnit: 'g' | 'oz';
+  /** Grams of coffee in a tablespoon, for those who measure it that way; null to weigh it. Amounts are kept in grams either way. */
+  spoon: number | null;
   sound: boolean;
   /** Something to read while a step runs. */
   facts: boolean;
@@ -350,9 +354,10 @@ export interface Problem {
 
 
 /** Everything that would spoil this cup half-way, found while it can still be put right. */
-export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear | null; kettle?: Gear | null; left: number | null }): Problem[] {
+export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear | null; kettle?: Gear | null; left: number | null; spoon?: number | null }): Problem[] {
   const out: Problem[] = [];
   const { params: p, brewer, kettle, left } = a;
+  const coffee = (g: number) => coffeeText(g, a.spoon);
   const espresso = brewer?.brewing === 'espresso';
   const steps = scaleSteps(a.steps, p.water);
   const water = espresso ? 0 : needs(steps);
@@ -370,14 +375,14 @@ export function problemsWith(a: { params: Params; steps: Step[]; brewer?: Gear |
     out.push({
       what: 'beans',
       stop: true,
-      text: left < 1 ? 'This bag is empty.' : `This takes ${grams(p.dose)} of coffee, and the bag has ${grams(left)}.`,
+      text: left < 1 ? 'This bag is empty.' : `This takes ${coffee(p.dose)} of coffee, and the bag has ${a.spoon ? coffee((Math.floor((left / a.spoon) * 4) / 4) * a.spoon) : grams(left)}.`,
       // Half a basket doesn't make half a shot.
       fix: dose >= 6 && !espresso ? { dose, water: Math.round((p.water * dose) / p.dose / 5) * 5 } : undefined,
     });
   }
   // A gram over is common practice.
   if (espresso && brewer.holds && p.dose > brewer.holds + 1)
-    out.push({ what: 'brewer', stop: false, text: `This basket is made for ${grams(brewer.holds)}, and this is ${grams(p.dose)}.`, fix: { dose: brewer.holds, water: Math.round((p.water * brewer.holds) / p.dose) } });
+    out.push({ what: 'brewer', stop: false, text: `This basket is made for ${coffee(brewer.holds)}, and this is ${coffee(p.dose)}.`, fix: { dose: brewer.holds, water: Math.round((p.water * brewer.holds) / p.dose) } });
   if (brewer?.holds && water > brewer.holds) {
     // Water runs out of a dripper as you pour, and a valve can be opened; the rest hold it all at once.
     const drains = ['pourover', 'release', 'other'].includes(brewer.brewing);
@@ -476,7 +481,7 @@ export const ratio = (p: Params) => (p.dose > 0 ? `1:${Math.round((p.water / p.d
 // ---------- Dialling in ----------
 
 /** The change a review asks for, and nothing but the review. One grind step for flavour, about 6% more or less coffee for strength. */
-export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | 'espresso'>): Partial<Params> | null {
+export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | 'espresso' | 'spoon'>): Partial<Params> | null {
   const out: Partial<Params> = {};
   const p = c.params;
   const { taste } = c;
@@ -487,7 +492,12 @@ export function suggestion(c: Pick<Cup, 'params' | 'taste' | 'body' | 'fine' | '
   }
   // The basket decides the coffee in a shot, so strength is a matter of how much comes out.
   if (c.body && c.espresso) out.water = p.water + c.body * Math.max(1, Math.round(p.water * 0.1));
-  else if (c.body) out.dose = Math.max(0.5, p.dose - c.body * Math.max(0.5, half(p.dose * 0.06)));
+  else if (c.body && c.spoon) {
+    // A spoon can't be filled more finely than to a quarter.
+    const quarter = c.spoon / 4;
+    const now = Math.round(p.dose / quarter);
+    out.dose = Math.max(1, now - c.body * Math.max(1, Math.round(now * 0.06))) * quarter;
+  } else if (c.body) out.dose = Math.max(0.5, p.dose - c.body * Math.max(0.5, half(p.dose * 0.06)));
   return Object.keys(out).length ? out : null;
 }
 
@@ -688,6 +698,22 @@ export function brewSeconds(l: Live, now: number): number {
 
 const num = (n: number, digits = 1) => String(Math.round(n * 10 ** digits) / 10 ** digits);
 export const grams = (n: number) => `${num(n)} g`;
+
+const QUARTERS = ['', '¼', '½', '¾'];
+/** Tablespoons, to the nearest quarter: "3½". There's always some. */
+export const spoonsText = (n: number) => {
+  const q = Math.max(1, Math.round(n * 4));
+  return `${Math.floor(q / 4) || ''}${QUARTERS[q % 4]}`;
+};
+/** "3½", "3 1/2", or "3.5" */
+export function parseSpoons(text: string): number | null {
+  const sign = /^(\d*)\s*([¼½¾])$/.exec(text.trim());
+  if (sign) return Number(sign[1]) + QUARTERS.indexOf(sign[2]) / 4;
+  const slash = /^(?:(\d+)\s+)?(\d+)\/([1-9]\d*)$/.exec(text.trim());
+  return slash ? Number(slash[1] ?? 0) + Number(slash[2]) / Number(slash[3]) : parseNumber(text);
+}
+/** An amount of coffee, weighed or in tablespoons. */
+export const coffeeText = (g: number, spoon?: number | null) => (spoon ? `${spoonsText(g / spoon)} tbsp` : grams(g));
 export const OZ = 28.349523125;
 
 export const weight = (g: number, unit: 'g' | 'oz') => (unit === 'oz' ? `${num(g / OZ)} oz` : `${num(g, 0)} g`);
@@ -730,13 +756,13 @@ export function grindText(p: Pick<Params, 'grind' | 'nudge'>, word: string): str
 }
 
 /** What changes from one set of numbers to the next, in words. */
-export function changeText(from: Params, to: Partial<Params>, fine = -1, unit: 'C' | 'F' = 'C'): string {
+export function changeText(from: Params, to: Partial<Params>, fine = -1, unit: 'C' | 'F' = 'C', spoon?: number | null): string {
   const out: string[] = [];
   if (to.grind != null && from.grind !== null && to.grind !== from.grind)
     out.push(`grind ${to.grind < from.grind === fine < 0 ? 'finer' : 'coarser'}, ${num(from.grind, 2)} → ${num(to.grind, 2)}`);
   if (to.nudge !== undefined && to.nudge !== from.nudge) out.push(`grind a touch ${to.nudge < from.nudge ? 'finer' : 'coarser'}`);
   if (to.dose !== undefined && to.dose !== from.dose)
-    out.push(`${to.dose > from.dose ? 'more' : 'less'} coffee, ${num(from.dose)} → ${grams(to.dose)}`);
+    out.push(`${to.dose > from.dose ? 'more' : 'less'} coffee, ${coffeeText(from.dose, spoon).replace(/ \w+$/, '')} → ${coffeeText(to.dose, spoon)}`);
   if (to.water !== undefined && to.water !== from.water) out.push(`${to.water > from.water ? 'more' : 'less'} out, ${num(from.water)} → ${grams(to.water)}`);
   if (to.temp != null && from.temp !== null && to.temp !== from.temp) out.push(`${to.temp > from.temp ? 'hotter' : 'cooler'}, ${degrees(from.temp, unit).replace(/°.*/, '')} → ${degrees(to.temp, unit)}`);
   // With commas inside them already, "and" between each reads better than a list.

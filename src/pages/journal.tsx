@@ -1,7 +1,7 @@
 // Every cup, and the one sheet that rates, notes, and corrects it.
 import { PLAIN, wear } from '../colour';
 import { createMemo, For, Show } from 'solid-js';
-import { bagOf, bags, cups, current, find } from '../db';
+import { bagOf, bags, cups, current, find, settings } from '../db';
 import { Icon } from '../icons';
 import {
   ageOn, type Axis, type Bag, changeText, clock, type Cup, dayName, type Gear, heatsItself, isoDay, onDial, parseClock, plural, ratio, suggestion, timeOfDay,
@@ -31,7 +31,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
     const mill = find<Gear>('gear', c.grinderId);
     const next = to && (to.grind == null ? to : { ...to, grind: onDial(mill, to.grind) });
     // At the end of the dial there is nowhere further to go.
-    return next && changeText(c.params, next, c.fine) ? next : null;
+    return next && changeText(c.params, next, c.fine, settings().temp, settings().spoon) ? next : null;
   };
   const hadTemp = c().params.temp !== null;
   const itsBrewer = () => find<Gear>('gear', c().brewerId);
@@ -82,7 +82,7 @@ export function openCup(id: string, justMade = false, then?: () => void) {
               <label class="next-time">
                 <span>
                   <small>Next time</small>
-                  <strong>{changeText(c().params, to(), c().fine)}</strong>
+                  <strong>{changeText(c().params, to(), c().fine, settings().temp, settings().spoon)}</strong>
                 </span>
                 <input type="checkbox" class="switch" checked={c().adjust} onChange={(e) => edit({ adjust: e.currentTarget.checked })} />
               </label>

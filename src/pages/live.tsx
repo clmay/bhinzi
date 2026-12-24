@@ -12,7 +12,7 @@ import { prepFor } from '../prep';
 import { loadScene } from '../scenes';
 import type { Scene as Scenery } from '../scenes/scene';
 import { allowTilt, mustAsk, offerTilt, slosher, STILL, surface, tiltWanted } from '../tilt';
-import { ask, toast } from '../ui';
+import { ask, coffee, toast } from '../ui';
 import { openCup } from './journal';
 
 /** "Bloom to 45 g": the step by its own name, and what the scale should read after it. */
@@ -35,6 +35,7 @@ export function LivePage(props: { live: Live }) {
     const brewing = find<Gear>('gear', r?.brewerId)?.brewing ?? 'other';
     const word = r?.grindWord ?? '';
     return prepFor({
+      spoon: settings().spoon,
       params: props.live.params,
       steps: props.live.steps,
       brewing,
@@ -79,7 +80,7 @@ export function LivePage(props: { live: Live }) {
 
   const stop = () => {
     if (props.live.startAt === null) return prepping() ? leave(false) : changeLive((l) => void (l.ready = false));
-    const dose = grams(props.live.params.dose);
+    const dose = coffee(props.live.params.dose);
     if (find<Bag>('bag', props.live.bagId))
       ask(
         'Did you use the coffee?',

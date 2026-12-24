@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
 import { bag, cup, encore, gear, inverted, noon, recipe } from './fixtures';
 import {
-  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, cupsLeft, fineOf, fixFor, freshen, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
-  parseClock, parseNumber, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
+  ageOn, type Bag, baseParams, brewSeconds, changeText, clock, coffeeText, cupsLeft, fineOf, fixFor, freshen, fromKettle, grindText, isInverted, isLow, leftIn, type Live, lengthOf, levelsOf, momentAt, needs, nextParams, onDial, paceOf, problemsWith, saysWay,
+  parseClock, parseNumber, parseSpoons, phaseOf, mentions, pastCoffees, poured, repour, resize, roastWord, sameSteps, scaleSteps, spoonsText, standing, startFor, startOn, suggestion, tagged, timeUp, waterOf,
 } from './model';
 import type { Cup, Gear, Step } from './model';
 import { prepFor } from './prep';
@@ -497,4 +497,23 @@ test('beans that reach another stage of freshness get a suggestion, from their o
   expect(ask({ cups: [peak] })).toEqual(rule(11));
   // A cup of another size says nothing about strength.
   expect(ask({ cups: [peak, at('2026-10-28', { grind: 13, dose: 30, water: 500 })] })).toEqual({ change: { grind: 11 }, why: 'cups' });
+});
+
+test('coffee can be measured in tablespoons, to the nearest quarter', () => {
+  expect([3, 3.4, 3.5, 0.75, 0.01, 2.9].map(spoonsText)).toEqual(['3', '3½', '3½', '¾', '¼', '3']);
+  expect(['3½', '3 1/2', '1/2', '½', '3.5', '3,5', '3', '', 'x', '1/0'].map(parseSpoons)).toEqual([3.5, 3.5, 0.5, 0.5, 3.5, 3.5, 3, null, null, null]);
+  for (let q = 1; q < 60; q++) expect(parseSpoons(spoonsText(q / 4))).toBe(q / 4);
+  expect([coffeeText(17.5, 5), coffeeText(17.5), coffeeText(17.5, null)]).toEqual(['3½ tbsp', '17.5 g', '17.5 g']);
+});
+
+test('a stronger or weaker cup is always a change a tablespoon can make', () => {
+  const p = { dose: 15, water: 250, temp: 93, grind: null, nudge: 0 };
+  for (const dose of [2, 5, 10, 12, 15, 17, 30, 60])
+    for (const body of [-1, 1] as const) {
+      const to = suggestion(cup(null, recipe(), 1, { params: { ...p, dose }, body, spoon: 5 }))!;
+      const [a, b] = [spoonsText(dose / 5), spoonsText(to.dose! / 5)].map((x) => parseSpoons(x)!);
+      expect(Math.sign(b - a), `${dose} ${body}`).toBe(-body);
+    }
+  expect(changeText(p, { dose: 16.25 }, -1, 'C', 5)).toBe('More coffee, 3 → 3¼ tbsp');
+  expect(changeText(p, { dose: 16 })).toBe('More coffee, 15 → 16 g');
 });

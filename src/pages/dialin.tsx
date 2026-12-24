@@ -6,7 +6,7 @@ import { type Gear, grams, grindText, heatsItself, lengthOf, mentions, onDial, t
 import { closeSheet, openSheet } from '../nav';
 import { print } from '../draft';
 import { aboutCoffee, bag, brewer, defaults, dropDials, estimated, grinder, keepDials, last, params, pickRecipe, recipe, recipesByName, source, titleOf, tryDials, tweak, useCoffee, useDefaults, useLast } from '../next';
-import { DoseInput, Field, NumberInput, Pick, TempInput, toast } from '../ui';
+import { coffee, DoseInput, Field, NumberInput, Pick, TempInput, toast } from '../ui';
 import { Swatch } from '../scene';
 import { addBrewer } from './brew';
 import { WayIcon } from './gear';
@@ -53,7 +53,7 @@ export function pickMethod() {
   });
 }
 
-const numbers = (x: Params) => [grams(x.dose), grams(x.water), x.grind === null ? grindText(x, recipe()?.grindWord ?? '') : `Grind ${grindText(x, '')}`];
+const numbers = (x: Params) => [coffee(x.dose), grams(x.water), x.grind === null ? grindText(x, recipe()?.grindWord ?? '') : `Grind ${grindText(x, '')}`];
 
 /** Whose numbers to brew with: this coffee's last cup, the method's defaults, or those of another coffee from the same brewer. */
 export function pickDialIn() {

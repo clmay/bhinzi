@@ -128,6 +128,17 @@ export function SettingsPage() {
         <Choice label="Temperature" options={[{ value: 'C', label: 'Celsius' }, { value: 'F', label: 'Fahrenheit' }]} value={settings().temp} onChange={(temp) => patchSettings({ temp })} />
         <Choice label="Bag weight" options={[{ value: 'g', label: 'Grams' }, { value: 'oz', label: 'Ounces' }]} value={settings().bagUnit} onChange={(bagUnit) => patchSettings({ bagUnit })} />
         <div class="stack low">
+          <Choice label="Measure coffee in" options={[{ value: 'g', label: 'Grams' }, { value: 'tbsp', label: 'Tablespoons' }]} value={settings().spoon ? 'tbsp' : 'g'} onChange={(by) => patchSettings({ spoon: by === 'tbsp' ? (settings().spoon ?? 5) : null })} />
+          <Show when={settings().spoon}>
+            {(spoon) => (
+              <div class="remaining">
+                <NumberInput label="Grams in a tablespoon" unit="g" by={0.5} value={spoon()} onChange={(n) => n && patchSettings({ spoon: Math.min(20, Math.max(1, n)) })} />
+                <span>per tablespoon</span>
+              </div>
+            )}
+          </Show>
+        </div>
+        <div class="stack low">
           <Choice
             label="Say when a bag is running low"
             options={[{ value: 'never', label: 'Never' }, { value: 'cups', label: 'By cups' }, { value: 'weight', label: 'By weight' }]}

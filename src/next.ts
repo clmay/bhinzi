@@ -2,7 +2,7 @@
 import { PLAIN } from './colour';
 import { createMemo, createRoot, createSignal } from 'solid-js';
 import { bagOf, adoptGrinds, bags, cups, current, find, fresh, gear, patch, patchSettings, plain, put, recipes, remove, settings, undoable } from './db';
-import { ageOn, type Bag, brewSeconds, freshen, type Phase, phaseOf, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, grams, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor, isInverted, methodOf, saysWay, roastWord } from './model';
+import { ageOn, type Bag, brewSeconds, freshen, type Phase, phaseOf, coffeeKey, type Cup, cupOf, type Dial, fineOf, type Gear, coffeeText, leftIn, type Live, type Params, problemsWith, type Recipe, sameCoffee, scaleSteps, type Settings, startFor, isInverted, methodOf, saysWay, roastWord } from './model';
 import { askToKeep } from './keep';
 import { cancelChimes, unlockSound } from './platform';
 import { clearToast, now, toast } from './ui';
@@ -97,7 +97,7 @@ const next = createRoot(() => {
     return !!s && (Object.entries(tweaks()) as [keyof Params, number][]).some(([k, v]) => s.params[k] !== v);
   });
   const left = createMemo(() => (bag() ? leftIn(bag()!, cups()) : null));
-  const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: steps(), brewer: brewer(), kettle: kettle(), left: left() }) : []));
+  const problems = createMemo(() => (params() ? problemsWith({ params: params()!, steps: steps(), brewer: brewer(), kettle: kettle(), left: left(), spoon: settings().spoon }) : []));
   const stage = createMemo(() => phaseOf(bag() ? ageOn(bag()!.roasted, now()) : null));
   /** The beans have moved on since these numbers were settled on, and there's something to suggest. */
   const aged = createMemo(() => {
@@ -209,6 +209,7 @@ function newCup(b: Bag | null, r: Recipe | undefined, l: Pick<Live, 'recipeId' |
     grindWord: r?.grindWord ?? '',
     grinderId: grinder()?.id ?? null,
     fine: fineOf(grinder()),
+    ...(settings().spoon ? { spoon: settings().spoon! } : {}),
     secs: null,
     ...(r && find<Gear>('gear', r.brewerId)?.brewing === 'espresso' ? { espresso: true } : {}),
     tossed: false,
@@ -267,7 +268,7 @@ export function abandonBrew(l: Live, used: boolean) {
   if (!used) return patchSettings({ live: null });
   const undo = undoable(() => put({ ...newCup(current<Bag>(l.bagId ?? '') ?? null, current<Recipe>(l.recipeId), l, l.startAt ?? Date.now()), id: l.cupId, tossed: true, adjust: false }));
   patchSettings({ live: null });
-  toast(`${grams(l.params.dose)} taken off the bag`, undo);
+  toast(`${coffeeText(l.params.dose, settings().spoon)} taken off the bag`, undo);
 }
 
 /** Log a cup that was brewed without the timer. */

@@ -205,3 +205,37 @@ test('the chart holds a bag that was marked empty, then found to have more', asy
   expect(heights).toEqual([...heights].sort((x, y) => x - y));
   expect(heights[0]).toBe(top);
 });
+
+test('coffee is measured in tablespoons everywhere once that’s chosen, and prices are in the local money', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await withSample(page);
+  await tab(page, 'Settings');
+  await page.getByRole('group', { name: 'Measure coffee in' }).getByRole('button', { name: 'Tablespoons' }).click();
+  await expect(page.getByLabel('Grams in a tablespoon')).toHaveValue('5');
+  await tab(page, 'Brew');
+  await page.getByRole('button', { name: /^Coffee, .* tbsp. Change/ }).click();
+  const dose = sheet(page, 'Dial in').getByLabel('Coffee');
+  await dose.fill('3 1/2');
+  await dose.press('Enter');
+  await expect(dose).toHaveValue('3½');
+  await sheet(page).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Coffee, 3½ tbsp. Change' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start brewing' }).click();
+  await expect(page.getByRole('checkbox', { name: /^Measure 3½ tbsp of coffee/ })).toBeVisible();
+  await page.goBack();
+  await tab(page, 'Journal');
+  await page.getByRole('main').getByRole('button', { name: /out of 5/ }).first().click();
+  await expect(sheet(page).locator('.numbers')).toContainText('tbsp');
+  await page.goBack();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Weighed again, it's the same coffee.
+  await tab(page, 'Settings');
+  await page.getByRole('group', { name: 'Measure coffee in' }).getByRole('button', { name: 'Grams' }).click();
+  await tab(page, 'Brew');
+  await expect(page.getByRole('button', { name: 'Coffee, 17.5 g. Change' })).toBeVisible();
+
+  await tab(page, 'Beans');
+  await page.getByRole('button', { name: /Tanzania Aviv Estate/ }).click();
+  const price = sheet(page).locator('.number').filter({ has: page.getByLabel('Price') });
+  await expect(price).toContainText('$');
+});

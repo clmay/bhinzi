@@ -1,5 +1,5 @@
 // What to do before the clock starts: slow things first, so nothing waits on the kettle.
-import { type Brewing, fromKettle, grams, poured, stepName, waterOf, type Params, type Step } from './model';
+import { type Brewing, coffeeText, fromKettle, grams, poured, stepName, waterOf, type Params, type Step } from './model';
 
 export interface Task {
   id: string;
@@ -17,6 +17,8 @@ export function prepFor(a: {
   temp: string;
   grind: string;
   coffee?: string;
+  /** Grams in a tablespoon, if that's how the coffee is measured. */
+  spoon?: number | null;
   grinder?: string;
   kettle?: string;
 }): Task[] {
@@ -38,7 +40,7 @@ export function prepFor(a: {
     });
   }
 
-  add('weigh', `Weigh ${grams(p.dose)} of coffee`, a.coffee);
+  add('weigh', `${a.spoon ? 'Measure' : 'Weigh'} ${coffeeText(p.dose, a.spoon)} of coffee`, a.coffee);
   add('grind', p.grind === null ? `Grind the coffee ${a.grind.toLowerCase()}` : `Set the grinder to ${a.grind}`, a.grinder);
 
   if (b === 'pourover' || b === 'release') {

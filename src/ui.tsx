@@ -3,7 +3,7 @@ import type { JSX } from '@solidjs/web';
 import { createMemo, createSignal, createUniqueId, For, onSettled, Show } from 'solid-js';
 import { Icon, type IconName } from './icons';
 import { settings } from './db';
-import { clock, type Cup, degrees, grams, grindText, parseNumber, roastWord, tagged, toC, toF } from './model';
+import { clock, coffeeText, type Cup, degrees, grams, grindText, parseNumber, parseSpoons, roastWord, spoonsText, tagged, toC, toF } from './model';
 import { askUnsavedWith, closeSheet, leave, type OpenSheet, openSheet, saveSheet, sheets } from './nav';
 import { Bean, Weave } from './scene';
 
@@ -220,6 +220,8 @@ export function NumberInput(props: {
   format?: (n: number) => string;
   /** What the up and down arrows add. */
   by?: number;
+  /** The number pad will do, though it reads more than plain numbers. */
+  pad?: boolean;
   focus?: boolean;
 }) {
   const show = (n: number | null) =>
@@ -231,7 +233,7 @@ export function NumberInput(props: {
         id={props.id}
         aria-label={props.label}
         type="text"
-        inputmode={props.parse ? 'text' : 'decimal'}
+        inputmode={props.parse && !props.pad ? 'text' : 'decimal'}
         autocomplete="off"
         autofocus={props.focus}
         value={typed() ?? show(props.value)}
@@ -268,9 +270,19 @@ export function NumberInput(props: {
 
 const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
-/** Grams of coffee in a cup. There's always some. */
+/** An amount of coffee, the way they measure it. */
+export const coffee = (g: number) => coffeeText(g, settings().spoon);
+
+/** Coffee in a cup: typed the way they measure it, kept in grams. There's always some. */
 export const DoseInput = (props: { id: string; value: number; focus?: boolean; onChange: (n: number) => void }) => (
-  <NumberInput id={props.id} unit="g" by={0.5} focus={props.focus} value={props.value} onChange={(n) => n && props.onChange(within(n, 0.5, 200))} />
+  <Show
+    when={settings().spoon}
+    fallback={<NumberInput id={props.id} unit="g" by={0.5} focus={props.focus} value={props.value} onChange={(n) => n && props.onChange(within(n, 0.5, 200))} />}
+  >
+    {(spoon) => (
+      <NumberInput id={props.id} unit="tbsp" by={0.25} pad parse={parseSpoons} format={spoonsText} focus={props.focus} value={props.value / spoon()} onChange={(n) => n && props.onChange(within(n * spoon(), spoon() / 4, 200))} />
+    )}
+  </Show>
 );
 
 /** Water temperature: typed in the owner's unit, kept in Celsius. */
@@ -496,7 +508,7 @@ export const Rate = (props: { value: number; onChange: (n: number) => void }) =>
 export const CupNumbers = (props: { cup: Cup }) => {
   const rows = () =>
     [
-      ['Coffee', grams(props.cup.params.dose)],
+      ['Coffee', coffee(props.cup.params.dose)],
       [props.cup.espresso ? 'Out' : 'Water', grams(props.cup.params.water)],
       ['Grind', grindText(props.cup.params, props.cup.grindWord)],
       ['Temp', props.cup.params.temp === null ? '' : degrees(props.cup.params.temp, settings().temp)],

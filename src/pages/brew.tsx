@@ -8,7 +8,7 @@ import {
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
 import { aged, bag, brewer, estimated, finishBag, grinder, kettle, logCup, openBags, params, pickBag, pickRecipe, problems, recipe, settle, source, start, startBrew, steps, titleOf, tweak } from '../next';
-import { Beans, now, Pick, toast, Wordmark } from '../ui';
+import { Beans, coffee, now, Pick, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
 import { openDialIn, pickDialIn, pickMethod, type Spot } from './dialin';
@@ -106,7 +106,7 @@ function Amount(props: { label: string; value: string; unit?: string; at: Spot }
   return (
     <div class="tile">
       <span class="tile-top">{props.label}</span>
-      <button type="button" class={['number', { word: !/^[\d.]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openDialIn(props.at)}>
+      <button type="button" class={['number', { word: !/^[\d.¼½¾]+$/.test(props.value) }]} aria-label={`${props.label}, ${props.value}${props.unit ? ` ${props.unit}` : ''}. Change`} onClick={() => openDialIn(props.at)}>
         {props.value}
         <Show when={props.unit}>
           {' '}
@@ -143,7 +143,7 @@ const Tools = () => (
 function Amounts() {
   return (
     <div class="tiles">
-      <Amount label="Coffee" unit="g" at="dose" value={grams(p().dose).replace(' g', '')} />
+      <Amount label="Coffee" unit={settings().spoon ? 'tbsp' : 'g'} at="dose" value={coffee(p().dose).replace(/ \w+$/, '')} />
       <Amount label={espresso() ? 'Out' : 'Water'} unit="g" at="water" value={grams(p().water).replace(' g', '')} />
       <Amount label={estimated() ? 'Grind, est.' : 'Grind'} at="grind" value={grindText(p(), recipe()!.grindWord)} />
       <Show when={p().temp !== null || !heatsItself(brewer()?.brewing)}>
@@ -170,7 +170,7 @@ function DialIn() {
     const s = start();
     if (source() !== 'last' || !s?.cup || s.moved) return '';
     const wanted = s.cup.adjust ? suggestion(s.cup) : null;
-    return wanted ? changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine) : '';
+    return wanted ? changeText(s.cup.params, { ...wanted, ...(wanted.grind == null || s.params.grind === null ? {} : { grind: s.params.grind }) }, s.cup.fine, settings().temp, settings().spoon) : '';
   });
   return (
     <>
@@ -196,7 +196,7 @@ const Aged = () => (
           {a().from} → {a().to}
         </p>
         <p>
-          <strong>{changeText(p(), a().change, fineOf(grinder()), settings().temp)}</strong>
+          <strong>{changeText(p(), a().change, fineOf(grinder()), settings().temp, settings().spoon)}</strong>
           <small>{{ cups: 'From your past cups', 'dial-in': 'From your saved dial-in', rule: 'Rule of thumb' }[a().why]}</small>
         </p>
         <div>
@@ -293,7 +293,7 @@ export function BrewPage() {
                 <Show when={fixFor(problems())}>
                   {(fix) => (
                     <button type="button" class="pill" onClick={() => tweak(plain(fix()))}>
-                      {grams(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
+                      {coffee(fix().dose)} coffee, {grams(fix().water)} {espresso() ? 'out' : 'water'}
                     </button>
                   )}
                 </Show>

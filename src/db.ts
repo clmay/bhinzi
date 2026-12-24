@@ -31,6 +31,7 @@ const DEFAULTS: Settings = {
   deletedAt: null,
   temp: 'C',
   bagUnit: 'g',
+  spoon: null,
   sound: true,
   facts: true,
   bagId: null,

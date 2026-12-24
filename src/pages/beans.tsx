@@ -7,16 +7,18 @@ import { bags, cups, current, find, fresh, patch, patchSettings, put, settings, 
 import { Icon } from '../icons';
 import { lacksCountry, searchPlaces } from '../origin';
 import {
-  type Bag, type Cup, cupOf, grams, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, sameCoffee,
+  type Bag, type Cup, cupOf, isoDay, leftIn, levelsOf, nextHue, OZ, paceOf, plural, usedFrom, weight, coffeeKey, type Recipe, sameCoffee,
 } from '../model';
 import { closeSheet, go, leave, leaveAll, openSheet } from '../nav';
 import { bag as chosen, brewedWith, deleteWithUndo, finishBag, makeAgain, recipeFor, params, pickBag } from '../next';
-import { Choice, CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
+import { Choice, coffee, CupNumbers, Field, Beans, NumberInput, now, type Offer, RoastSlider, SearchField, TextField, Title, toast, Words } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { BagFacts } from './brew';
 import { draftOf, editing } from '../draft';
 import { NOTES, PROCESSES, ROASTERS, suggest } from '../suggest';
 import { ColourField } from './colour';
+
+const money = moneyFor(navigator.language);
 
 /** Every answer given before, most recent first, each once. */
 function known(pick: (b: Bag) => string | string[]): string[] {
@@ -116,8 +118,8 @@ function Fields(props: { bag: Draft; edit: Edit; isNew?: boolean }) {
             <NumberInput
               id={id}
               digits={2}
-              unit={moneyFor(navigator.language)?.symbol}
-              before={moneyFor(navigator.language)?.before}
+              unit={money?.symbol}
+              before={money?.before}
               format={(n) => (Number.isInteger(n) ? String(n) : n.toFixed(2))}
               placeholder="What the bag cost"
               value={props.bag.price ?? null}
@@ -284,7 +286,7 @@ function Drunk(props: { bag: Bag }) {
                 <li>
                   <span>{day(l.at)}</span>
                   <span>{l.cup ? (l.cup.tossed ? 'Stopped' : brewedWith(l.cup)) : 'Corrected'}</span>
-                  <span>{l.cup ? `−${grams(l.cup.params.dose)}` : amount(l.left)}</span>
+                  <span>{l.cup ? `−${coffee(l.cup.params.dose)}` : amount(l.left)}</span>
                 </li>
               )}
             </For>
