@@ -154,3 +154,67 @@ test('a machine that heats its own water asks for no kettle', async ({ page }) =
   await expect(main.getByRole('button', { name: /^Grinder / })).toBeVisible();
   await expect(main.getByRole('button', { name: /^Kettle / })).toHaveCount(0);
 });
+
+test('the dial-in starts from other numbers for the same brewer, and keeps them only on Save', async ({ page }) => {
+  await withAeroPress(page);
+  await tab(page, 'Settings');
+  const now = Date.now();
+  const base = { createdAt: now, updatedAt: now, deletedAt: null };
+  const brewer = (id: string, name: string, brewing: string) => ({ ...base, id, type: 'gear', kind: 'brewer', name, brewing, holds: 400, filters: [], min: null, max: null, step: 1, finer: 'low', start: {} });
+  const recipe = (id: string, name: string, brewerId: string, dose: number) => ({ ...base, id, type: 'recipe', name, brewerId, grinderId: null, dose, temp: 93, grind: null, grindWord: 'Medium', filter: '', steps: [{ name: 'Pour', to: dose * 16, secs: 60, note: '' }], seeds: [] });
+  const bag = (id: string, name: string) => ({ ...base, id, type: 'bag', name, roaster: '', size: 340, gone: 0, notes: [], hue: 'cobalt', finishedAt: null });
+  const cup = (id: string, bagId: string, coffee: string, recipeId: string, brewerId: string, method: string, dose: number) => ({ ...base, id, type: 'cup', at: now - 1000, bagId, coffee, recipeId, brewerId, method, params: { dose, water: dose * 16, temp: 93, grind: null, nudge: 0 }, steps: [{ name: 'Pour', to: dose * 16, secs: 60, note: '' }] });
+  const records = [
+    brewer('g-cone', 'Cone', 'pourover'), brewer('g-press', 'Press', 'french'),
+    recipe('r-cone', 'Cone', 'g-cone', 15), recipe('r-slow', 'Cone, slowly', 'g-cone', 20), recipe('r-press', 'Press', 'g-press', 30),
+    bag('b-old', 'Tanzania'), bag('b-kenya', 'Kenya'), bag('b-new', 'Brand New'),
+    cup('c1', 'b-old', 'Tanzania', 'r-press', 'g-press', 'Press', 31), cup('c2', 'b-kenya', 'Kenya', 'r-cone', 'g-cone', 'Cone', 17),
+  ];
+  await page.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ bhinzi: 5, exportedAt: now, records })) });
+  await expect(page.getByRole('status').filter({ hasText: /^Brought in/ })).toBeVisible();
+  await tab(page, 'Brew');
+  const main = page.getByRole('main');
+  const pick = async (name: string) => {
+    await sheet(page).locator('.pick-main').filter({ has: page.getByText(name, { exact: true }) }).click();
+  };
+  const method = main.getByRole('button', { name: /^Method / });
+  await main.getByRole('button', { name: 'Beans', exact: true }).click();
+  await pick('Brand New');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await method.click();
+  // The card's list is only about what to brew with.
+  await expect(sheet(page).getByText('Kenya')).toHaveCount(0);
+  await pick('Cone');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // A first cup, so the card's own words lead there.
+  await main.getByRole('button', { name: 'Customize' }).click();
+  const dial = sheet(page, 'Dial in');
+  const startFrom = async (name: string) => {
+    await dial.getByRole('button', { name: 'Start from another coffee or method' }).click();
+    // Nothing from the other brewers, nor a coffee only brewed on one of them.
+    await expect(sheet(page, 'Start from').locator('.pick strong')).toHaveText(['Cone', 'Cone, slowly', 'Kenya']);
+    await pick(name);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+  };
+  await startFrom('Cone, slowly');
+  await expect(dial.getByLabel('Coffee')).toHaveValue('20');
+  // Thought better of it: nothing has changed.
+  await dial.getByRole('button', { name: 'Cancel' }).click();
+  await sheet(page, 'Unsaved changes').getByRole('button', { name: /Discard|Don’t save/ }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(method).toHaveAccessibleName('Method Cone. Change');
+
+  await main.getByRole('button', { name: 'Customize' }).click();
+  await startFrom('Kenya');
+  await expect(dial.getByLabel('Coffee')).toHaveValue('17');
+  await dial.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(main.getByRole('button', { name: /^Coffee, 17 g/ })).toBeVisible();
+
+  await main.getByRole('button', { name: /^Coffee, / }).click();
+  await startFrom('Cone, slowly');
+  await dial.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(method).toHaveAccessibleName('Method Cone, slowly. Change');
+});

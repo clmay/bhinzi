@@ -1,21 +1,21 @@
 // Home: the next cup, ready to start.
 import { PLAIN, wear } from '../colour';
 import { createMemo, For, Show } from 'solid-js';
-import { cups, find, gear, gearByName, patchSettings, plain, recipes, settings, undoable } from '../db';
+import { cups, gear, patchSettings, plain, recipes, settings, undoable } from '../db';
 import { Icon } from '../icons';
 import {
-  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, pastCoffees, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, waterOf, isLow, weight,
+  ageOn, type Bag, changeText, clock, cupsLeft, dayName, degrees, type Gear, grams, fixFor, grindText, heatsItself, isInverted, leftIn, lengthOf, phaseOf, plural, ratio, scaleSteps, stepName, suggestion, isLow, weight,
 } from '../model';
 import { closeSheet, openSheet } from '../nav';
-import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak, recipesByName } from '../next';
+import { bag, brewer, finishBag, grinder, kettle, logCup, openBags, params, pickBag, problems, recipe, start, startBrew, steps, titleOf, tweak, tweaked, undoableTweak, untweak } from '../next';
 import { Beans, now, toast, Wordmark } from '../ui';
 import { Cloth, Swatch, Weave } from '../scene';
 import { correctLeft, openBag, openNewBag } from './beans';
-import { openDialIn, openStartFrom, type Spot } from './dialin';
+import { openDialIn, pickMethod, type Spot } from './dialin';
 import { openCup } from './journal';
 import { KeepCard } from './keep';
 import { GearIcon, openTools, WayIcon } from './gear';
-import { openNewRecipe, openRecipe, turnOver } from './recipes';
+import { openNewRecipe, turnOver } from './recipes';
 import { beginWith, Ways, whichWayUp } from './welcome';
 
 /** "Day 9 · Peak · 14 cups left" */
@@ -77,63 +77,6 @@ function pickBeans() {
         <button type="button" class="btn" onClick={() => closeSheet(() => openNewBag((b) => pickBag(b)))}>
           <Icon name="plus" /> Add beans
         </button>
-      </div>
-    ),
-  });
-}
-
-/** Every recipe, and every brewer that hasn't got one yet: whatever they own can be brewed with. */
-function pickRecipe() {
-  const bare = () => gearByName('brewer').filter((g) => !recipes().some((r) => r.brewerId === g.id));
-  const way = (id: string | null) => find<Gear>('gear', id)?.brewing ?? 'other';
-  openSheet({
-    title: 'Which method?',
-    view: () => (
-      <div class="picks">
-        <For each={recipesByName()}>
-          {(r) => (
-            <div class={['pick', { on: recipe()?.id === r.id }]}>
-              <button type="button" class="pick-main" onClick={() => { patchSettings({ recipeId: r.id }); closeSheet(); }}>
-                <WayIcon brewing={way(r.brewerId)} />
-                <span class="pick-text">
-                  <strong>{titleOf(r)}</strong>
-                  <span class="facts">
-                    <span>{grams(r.dose)}</span>
-                    <span>{grams(waterOf(r.steps))}</span>
-                    <Show when={lengthOf(r.steps)}>
-                      <span>{lengthOf(r.steps)}</span>
-                    </Show>
-                  </span>
-                </span>
-                <Show when={recipe()?.id === r.id}>
-                  <Icon name="check" />
-                </Show>
-              </button>
-              <button type="button" class="text-btn" aria-label={`Edit ${titleOf(r)}`} onClick={() => openRecipe(r.id)}>
-                Edit
-              </button>
-            </div>
-          )}
-        </For>
-        <For each={bare()}>
-          {(g) => (
-            <button type="button" class="pick" onClick={() => { beginWith(g); closeSheet(); }}>
-              <WayIcon brewing={g.brewing} />
-              <span class="pick-text">
-                <strong>{g.name}</strong>
-                <span class="facts">Not brewed with yet</span>
-              </span>
-            </button>
-          )}
-        </For>
-        <div class="pair">
-          <button type="button" class="btn" onClick={() => closeSheet(addBrewer)}>
-            <Icon name="plus" size={20} /> Add a brewer
-          </button>
-          <button type="button" class="btn" onClick={() => closeSheet(() => openNewRecipe((id) => patchSettings({ recipeId: id })))}>
-            <Icon name="plus" size={20} /> Add a method
-          </button>
-        </div>
       </div>
     ),
   });
@@ -237,8 +180,8 @@ function Because() {
       <Show when={tweaked()}>
         <button type="button" onClick={() => toast('Reset to suggested', undoableTweak(untweak))}>Reset</button>
       </Show>
-      <Show when={!tweaked() && bag() && !start()?.cup && !start()?.seeded && pastCoffees(cups(), recipe()!, bag()).length}>
-        <button type="button" onClick={openStartFrom}>Customize</button>
+      <Show when={!tweaked() && !start()?.cup && !start()?.seeded}>
+        <button type="button" onClick={() => openDialIn()}>Customize</button>
       </Show>
     </p>
   );
@@ -304,7 +247,7 @@ export function BrewPage() {
           <Weave hue={bag()?.hue ?? PLAIN} />
           <div class="setup">
             <Tools />
-            <button type="button" class="tool method" aria-label={`Method ${titleOf(recipe()!)}${recipe()!.filter ? ` ${recipe()!.filter} filter` : ''}. Change`} onClick={pickRecipe}>
+            <button type="button" class="tool method" aria-label={`Method ${titleOf(recipe()!)}${recipe()!.filter ? ` ${recipe()!.filter} filter` : ''}. Change`} onClick={() => pickMethod()}>
               <WayIcon brewing={brewer()?.brewing ?? 'other'} />
               <span class="method-name">
                 <strong>{titleOf(recipe()!)}</strong>{' '}

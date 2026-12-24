@@ -20,24 +20,27 @@ export const brewedWith = (c: Pick<Cup, 'method' | 'inverted' | 'brewerId'>) =>
 /** Which coffee, brewed which way. */
 const keyOf = (bagId: string | null | undefined, recipeId: string | undefined) => `${bagId ?? ''}|${recipeId ?? ''}`;
 
-/** Numbers being tried out on the dial-in sheet. They only become the coffee's own once saved. */
-let trial: Settings['dials'] | null = null;
-const [trying, setTrying] = createSignal<Settings['dials'] | null>(null);
-const setTrial = (dials: Settings['dials'] | null) => {
-  trial = dials;
-  setTrying(dials);
+/** What's being tried out on the dial-in sheet: numbers, and maybe another recipe. It only becomes the coffee's own once saved. */
+type Trial = { dials: Settings['dials']; recipeId?: string };
+let trial: Trial | null = null;
+const [trying, setTrying] = createSignal<Trial | null>(null);
+const setTrial = (to: Trial | null) => {
+  trial = to;
+  setTrying(to);
 };
-const dialsNow = () => plain(trial ?? settings().dials);
-const setDials = (dials: Settings['dials']) => (trial ? setTrial(dials) : patchSettings({ dials }));
+const dialsNow = () => plain(trial?.dials ?? settings().dials);
+const setDials = (dials: Settings['dials']) => (trial ? setTrial({ ...trial, dials }) : patchSettings({ dials }));
 
-export const tryDials = () => setTrial(plain(settings().dials));
+export const tryDials = () => setTrial({ dials: plain(settings().dials) });
 export const dropDials = () => setTrial(null);
 /** Returns a way to take it back. */
 export function keepDials(): () => void {
-  const dials = trial;
+  const kept = trial;
   setTrial(null);
-  return undoable(() => dials && patchSettings({ dials }));
+  return undoable(() => kept && patchSettings(kept));
 }
+/** Brew by this one, or only try it while the dial-in is open. */
+export const pickRecipe = (recipeId: string) => (trial ? setTrial({ ...trial, recipeId }) : patchSettings({ recipeId }));
 /** Change the numbers, and hand back a way to undo that, whether or not they're only being tried. */
 export function undoableTweak(fn: () => void): () => void {
   if (!trial) return undoable(fn);
@@ -59,7 +62,7 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
   });
   const recipe = createMemo((): Recipe | null => {
     const all = recipes();
-    return all.find((r) => r.id === settings().recipeId) ?? all.find((r) => r.id === cups()[0]?.recipeId) ?? all[0] ?? null;
+    return all.find((r) => r.id === (trying()?.recipeId ?? settings().recipeId)) ?? all.find((r) => r.id === cups()[0]?.recipeId) ?? all[0] ?? null;
   });
   const brewer = createMemo((): Gear | null => find<Gear>('gear', recipe()?.brewerId) ?? null);
   const inUse = (kind: 'grinder' | 'kettle', id: () => string | null) => createMemo((): Gear | null => gear(kind).find((g) => g.id === id()) ?? gear(kind)[0] ?? null);
@@ -69,7 +72,7 @@ export const { openBags, bag, recipe, brewer, grinder, kettle, start, params, st
     const r = recipe();
     return r && startFor(bag(), r, cups(), now(), grinder(), brewer()?.brewing);
   });
-  const dial = () => (trying() ?? settings().dials)[keyOf(bag()?.id, recipe()?.id)] as Dial | undefined;
+  const dial = () => (trying()?.dials ?? settings().dials)[keyOf(bag()?.id, recipe()?.id)] as Dial | undefined;
   const tweaks = (): Partial<Params> => {
     const t = dial();
     if (!t) return {};

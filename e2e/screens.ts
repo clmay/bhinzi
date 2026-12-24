@@ -56,6 +56,10 @@ export const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     await withSample(page);
     await open(/^Water, /)(page);
   },
+  'which method': async (page) => {
+    await withSample(page);
+    await open(/^Method /)(page);
+  },
   'gear search': async (page) => {
     await page.goto('./?empty');
     await page.getByRole('button', { name: /^AeroPress/ }).click();
